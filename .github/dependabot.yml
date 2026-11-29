@@ -9,6 +9,10 @@ updates:
       all-dependencies:
         patterns:
           - "*"
+    ignore:
+      # PHPCS 4 is blocked by WPCS and PHPCompatibility. Remove once both allow it.
+      - dependency-name: "squizlabs/php_codesniffer"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/"
