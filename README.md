@@ -33,7 +33,7 @@ composer install
 npm install
 composer test
 vendor/bin/phpcs
-composer phpstan
+composer stan
 npm run lint
 shellcheck tests/e2e/run.sh
 ```

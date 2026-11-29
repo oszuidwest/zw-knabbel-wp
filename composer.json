@@ -33,10 +33,21 @@
       "dealerdirect/phpcodesniffer-composer-installer": true,
       "phpstan/extension-installer": true
     },
+    "platform": {
+      "php": "8.4.1"
+    },
     "sort-packages": true
   },
   "scripts": {
-    "phpstan": "@php -d memory_limit=2G vendor/bin/phpstan analyse --no-progress",
-    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php';\""
+    "lint": "phpcs",
+    "lint:fix": "phpcbf",
+    "stan": "phpstan analyse --memory-limit=2G",
+    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php';\"",
+    "quality": [
+      "@lint",
+      "@stan",
+      "@test"
+    ],
+    "security": "composer audit --locked --no-interaction"
   }
 }
