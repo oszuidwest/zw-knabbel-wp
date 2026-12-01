@@ -168,17 +168,6 @@ export function radioNewsButton(page: Page): Locator {
     return page.getByRole('switch', { name: 'Radio News', exact: true });
 }
 
-/**
- * Delete a story in Babbel itself, outside WordPress.
- */
-export async function deleteBabbelStory(storyID: string): Promise<void> {
-    const response = await babbelRequest(
-        `/stories/${encodeURIComponent(storyID)}`,
-        { method: 'DELETE' },
-    );
-    expect(response.status(), await response.text()).toBe(204);
-}
-
 export async function controlStory(
     page: Page,
     postID: number,

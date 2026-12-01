@@ -83,7 +83,7 @@ add_action(
 		$processed = 0;
 		if ( 'run' === $operation ) {
 			try {
-				$processed = knabbel_e2e_run_due_actions( 'knabbel_process_story', 'zw-knabbel-wp', array( 'post_id' => $post_id ) );
+				$processed = knabbel_e2e_run_due_actions( 'knabbel_reconcile_story', 'zw-knabbel-wp', array( 'post_id' => $post_id ) );
 			} catch ( Throwable $e ) {
 				wp_send_json_error( array( 'message' => $e->getMessage() ), 500 );
 			}
@@ -93,7 +93,7 @@ add_action(
 
 		$pending = as_get_scheduled_actions(
 			array(
-				'hook'     => 'knabbel_process_story',
+				'hook'     => 'knabbel_reconcile_story',
 				'group'    => 'zw-knabbel-wp',
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
 				'args'     => array( 'post_id' => $post_id ),
