@@ -319,6 +319,16 @@ function save_story_state( int $post_id, array $state ): void {
 }
 
 /**
+ * Deletes the story state of a post that has no story left in Babbel.
+ *
+ * @since 2.2.0
+ * @param int $post_id The post ID.
+ */
+function delete_story_state( int $post_id ): void {
+	delete_post_meta( $post_id, '_zw_knabbel_story_state' );
+}
+
+/**
  * Returns story state data for a post.
  *
  * @since 0.1.0
@@ -474,10 +484,10 @@ function init(): void {
 		cleanup_legacy_data();
 		update_option( 'knabbel_version', KNABBEL_VERSION, false );
 	}
-	// Its own flag, so it runs once whatever version it ships in.
-	if ( ! get_option( 'knabbel_reconcile_states' ) ) {
-		migrate_story_states();
-		update_option( 'knabbel_reconcile_states', true, false );
+	// Its own flag, so it runs once whatever version it ships in; autoloaded, so checking it costs no query. Set after
+	// the pass, so a pass that stops halfway goes on in the next request; requests at the same time skip what is done.
+	if ( ! get_option( 'knabbel_reconcile_states' ) && migrate_story_states() ) {
+		update_option( 'knabbel_reconcile_states', 1, true );
 	}
 
 	// Drop the session of replaced credentials right away instead of at the next login.
@@ -624,32 +634,64 @@ function cleanup_legacy_data(): void {
  * whose story was still being made gets a run, as its queued action may be gone.
  *
  * @since 2.2.0
+ * @return bool True when every state is migrated; false when a post was locked, so a later request runs the pass again.
  */
-function migrate_story_states(): void {
+function migrate_story_states(): bool {
 	global $wpdb;
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One pass over every state.
-	$post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", '_zw_knabbel_story_state' ) );
-	foreach ( $post_ids as $post_id ) {
-		$post_id = (int) $post_id;
-		$state   = get_story_state( $post_id );
-		$post    = get_post( $post_id );
-		if ( ! $post || array_key_exists( 'synced', $state ) ) {
-			continue;
+	// Only states without the serialized 'synced' key, so a pass after one that stopped halfway reads only what is left.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One pass over the states.
+	$rows     = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value NOT LIKE %s",
+			'_zw_knabbel_story_state',
+			'%' . $wpdb->esc_like( 's:6:"synced"' ) . '%'
+		)
+	);
+	$post_ids = array_map( 'intval', $rows );
+	$done     = true;
+	foreach ( array_chunk( $post_ids, 500 ) as $chunk ) {
+		// Loads the posts and their meta in two queries per chunk instead of two per post.
+		_prime_post_caches( $chunk, false, true );
+		foreach ( $chunk as $post_id ) {
+			if ( array_key_exists( 'synced', get_story_state( $post_id ) ) ) {
+				continue;
+			}
+			// Under the lock of a run, so neither overwrites the other. A locked post waits for the next pass.
+			$done = with_post_lock( $post_id, __NAMESPACE__ . '\\migrate_story_state' ) && $done;
 		}
-
-		$pending         = $state['pending_update'] ?? array();
-		$state['synced'] = array(
-			'title' => isset( $pending['title'] ) ? null : $post->post_title,
-			'day'   => isset( $pending['start_date'] ) ? null : substr( $post->post_date, 0, 10 ),
-		);
-		unset( $state['pending_update'] );
-		// Queued first: a request that stops in between leaves the state unmigrated, so the next pass queues again.
-		if ( in_array( $state['status'] ?? '', array( StoryStatus::Scheduled->value, StoryStatus::Processing->value ), true ) ) {
-			queue_reconcile( $post_id );
-		}
-		update_post_meta( $post_id, '_zw_knabbel_story_state', wp_slash( $state ) );
 	}
+	return $done;
+}
+
+/**
+ * Moves one story state from before 2.2.0 to the reconcile format.
+ *
+ * @since 2.2.0
+ * @param int $post_id The post ID.
+ */
+function migrate_story_state( int $post_id ): void {
+	wp_cache_delete( $post_id, 'post_meta' );
+	$state = get_story_state( $post_id );
+	$post  = get_post( $post_id );
+	if ( ! $post || array_key_exists( 'synced', $state ) ) {
+		return;
+	}
+
+	$pending         = $state['pending_update'] ?? array();
+	$state['synced'] = synced_values( $post );
+	if ( isset( $pending['title'] ) ) {
+		$state['synced']['title'] = null;
+	}
+	if ( isset( $pending['start_date'] ) ) {
+		$state['synced']['day'] = null;
+	}
+	unset( $state['pending_update'] );
+	// Queued first: a request that stops in between leaves the state unmigrated, so the next pass queues again.
+	if ( in_array( $state['status'] ?? '', array( StoryStatus::Scheduled->value, StoryStatus::Processing->value ), true ) ) {
+		queue_reconcile( $post_id );
+	}
+	save_story_state( $post_id, $state );
 }
 
 /**

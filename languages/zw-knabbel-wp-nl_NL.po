@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.1.1\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-01T21:09:27+00:00\n"
+"POT-Creation-Date: 2026-12-01T21:57:10+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -320,7 +320,7 @@ msgstr "Laatste statuswijziging"
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:708 includes/reconcile.php:227
+#: includes/admin/settings.php:708 includes/reconcile.php:244
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
@@ -344,7 +344,7 @@ msgstr ""
 msgid "Could not generate speech text"
 msgstr "Kon spreektekst niet genereren"
 
-#: includes/babbel-api.php:51 includes/babbel-api.php:470
+#: includes/babbel-api.php:51 includes/babbel-api.php:463
 msgid "Username and password are required"
 msgstr "Gebruikersnaam en wachtwoord zijn vereist"
 
@@ -356,90 +356,80 @@ msgstr "Inloggen mislukt: "
 msgid "No session cookies received"
 msgstr "Geen sessiecookies ontvangen"
 
-#: includes/babbel-api.php:162
-msgid "Babbel did not say which user is logged in"
-msgstr "Babbel gaf niet door welke gebruiker is ingelogd"
-
-#: includes/babbel-api.php:211
-msgid ""
-"This story was deleted in Babbel. If you want it back, turn off Radio News, "
-"save, turn it on and save again."
-msgstr ""
-"Dit verhaal is verwijderd in Babbel. Wil je het terug? Zet Radionieuws uit, "
-"sla op, zet het weer aan en sla opnieuw op."
+#: includes/babbel-api.php:156 includes/babbel-api.php:406
+#: includes/babbel-api.php:827 includes/babbel-api.php:832
+#: includes/babbel-api.php:902 includes/babbel-api.php:945
+msgid "Invalid API response"
+msgstr "Ongeldige API-respons"
 
 #. translators: %1$d is the HTTP status code, %2$s is the error message.
-#: includes/babbel-api.php:230
+#: includes/babbel-api.php:232
 #, php-format
 msgid "API error: HTTP %1$d - %2$s"
 msgstr "API-fout: HTTP %1$d - %2$s"
 
-#: includes/babbel-api.php:327 includes/babbel-api.php:342
+#: includes/babbel-api.php:330 includes/babbel-api.php:345
 msgid "Could not encode story data"
 msgstr "Kon verhaalgegevens niet coderen"
 
-#: includes/babbel-api.php:368 includes/babbel-api.php:579
-#: includes/babbel-api.php:657 includes/babbel-api.php:763
+#: includes/babbel-api.php:369 includes/babbel-api.php:553
+#: includes/babbel-api.php:623 includes/babbel-api.php:721
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:413 includes/babbel-api.php:507
-#: includes/babbel-api.php:877 includes/babbel-api.php:882
-#: includes/babbel-api.php:964 includes/babbel-api.php:1007
-msgid "Invalid API response"
-msgstr "Ongeldige API-respons"
-
-#: includes/babbel-api.php:432
+#: includes/babbel-api.php:425
 msgid "No story ID received from API"
 msgstr "Geen verhaal-ID ontvangen van API"
 
-#: includes/babbel-api.php:451 includes/reconcile.php:277
+#: includes/babbel-api.php:444 includes/reconcile.php:292
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
-#: includes/babbel-api.php:490
+#: includes/babbel-api.php:481
 msgid "Session verification failed: "
 msgstr "Sessieverificatie mislukt: "
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:514
+#: includes/babbel-api.php:488
 #, php-format
 msgid "Connected as: %s"
 msgstr "Verbonden als: %s"
 
-#: includes/babbel-api.php:538
+#: includes/babbel-api.php:514
 msgid "No data to update"
 msgstr "Geen gegevens om bij te werken"
 
-#: includes/babbel-api.php:547 includes/babbel-api.php:553
+#: includes/babbel-api.php:523 includes/babbel-api.php:529
 msgid "Could not encode update data"
 msgstr "Kon updategegevens niet coderen"
 
-#: includes/babbel-api.php:619
+#: includes/babbel-api.php:586
 msgid "Story updated successfully"
 msgstr "Verhaal succesvol bijgewerkt"
 
-#: includes/babbel-api.php:696
+#: includes/babbel-api.php:656
 msgid "Story deleted successfully"
 msgstr "Verhaal succesvol verwijderd"
 
-#: includes/babbel-api.php:731 includes/babbel-api.php:737
+#: includes/babbel-api.php:691 includes/babbel-api.php:697
 msgid "Could not encode restore data"
 msgstr "Kon herstelgegevens niet coderen"
 
-#: includes/babbel-api.php:804
+#: includes/babbel-api.php:754
 msgid "Story restored successfully"
 msgstr "Verhaal succesvol hersteld"
 
-#: includes/babbel-api.php:821
+#: includes/babbel-api.php:771
 msgid "Babbel API base URL not configured"
 msgstr "Babbel API basis-URL niet geconfigureerd"
 
-#: includes/babbel-api.php:968
+#: includes/babbel-api.php:906
 msgid ""
 "Babbel has a story with this post ID, but its link does not point to this "
 "post on this site."
-msgstr "Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar dit bericht op deze site."
+msgstr ""
+"Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar "
+"dit bericht op deze site."
 
 #: includes/post-hooks.php:94
 msgid "Last Babbel sync error of the post."
@@ -449,38 +439,42 @@ msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
-#: includes/reconcile.php:129
+#: includes/reconcile.php:148
 msgid ""
 "Babbel has no story linked to this post, so its old story cannot be updated."
-msgstr "Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude verhaal kan niet worden bijgewerkt."
+msgstr ""
+"Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude "
+"verhaal kan niet worden bijgewerkt."
 
-#: includes/reconcile.php:194
+#: includes/reconcile.php:213
 msgid "Story deleted from Babbel"
 msgstr "Verhaal verwijderd uit Babbel"
 
-#: includes/reconcile.php:195
+#: includes/reconcile.php:214
 msgid "Story deleted (post trashed)"
 msgstr "Verhaal verwijderd (bericht in prullenbak)"
 
-#: includes/reconcile.php:196
+#: includes/reconcile.php:215
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:336
+#: includes/reconcile.php:353
 msgid ""
 "The story for this post was deleted in Babbel, not by Knabbel. To send it "
 "again, restore it in Babbel."
-msgstr "Het verhaal van dit bericht is in Babbel verwijderd, niet door Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
+msgstr ""
+"Het verhaal van dit bericht is in Babbel verwijderd, niet door Knabbel. Zet "
+"het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:363
+#: includes/reconcile.php:379
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:384
+#: includes/reconcile.php:399
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:407
+#: includes/reconcile.php:421
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 
@@ -504,6 +498,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:668
+#: zw-knabbel-wp.php:679
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"

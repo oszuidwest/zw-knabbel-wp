@@ -8,10 +8,10 @@ import {
     disposeBabbelContext,
     getBabbelStory,
     openEditor,
+    openSidebar,
     radioNewsButton,
     savePost,
     setBabbelEnabled,
-    setSidebar,
 } from './utils';
 
 const runID = Date.now().toString();
@@ -198,7 +198,7 @@ test.describe
             await setBabbelPassword(page, 'definitely-wrong-password');
             try {
                 await openEditor(page, postID);
-                await setSidebar(page, true);
+                await openSidebar(page);
                 await expect(inline).toHaveCount(0);
                 await page.evaluate(() =>
                     window.wp.data
@@ -213,7 +213,7 @@ test.describe
             }
 
             await openEditor(page, postID);
-            await setSidebar(page, true);
+            await openSidebar(page);
             await expect(inline).toContainText('Babbel was not updated');
             await expect(inline).toContainText(message);
             await expect(top).toContainText(message);
@@ -244,7 +244,7 @@ test.describe
             await page.waitForFunction(() =>
                 window.wp?.data?.select('core/editor')?.getCurrentPostId(),
             );
-            await setSidebar(page, true);
+            await openSidebar(page);
             // Core's own Summary rows are drawn by then.
             await expect(
                 page.locator('.editor-post-panel__row').first(),

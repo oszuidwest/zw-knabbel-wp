@@ -65,27 +65,59 @@ function queue_reconcile( int $post_id, int $delay = 0 ): void {
  * @param int $post_id Post ID.
  */
 function reconcile_story( int $post_id ): void {
-	global $wpdb;
-
-	if ( $post_id <= 0 ) {
-		return;
-	}
-
-	// The lock is per database server, so the name includes this site. At most 64 characters.
-	$lock = 'knabbel_' . substr( md5( home_url() ), 0, 12 ) . '_' . $post_id;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
-	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
+	if ( $post_id > 0 && ! with_post_lock( $post_id, __NAMESPACE__ . '\\reconcile_post' ) ) {
 		log( 'info', 'Reconcile', 'Another run holds the post, so this one tries again in a minute', array( 'post_id' => $post_id ) );
 		queue_reconcile( $post_id, MINUTE_IN_SECONDS );
-		return;
 	}
+}
 
+/**
+ * Calls a function with the MySQL lock of a post, unless another request holds it.
+ *
+ * @since 2.2.0
+ * @param int                 $post_id  Post ID.
+ * @param callable(int): void $callback Gets the post ID.
+ * @return bool False when another request holds the lock, so the callback did not run.
+ */
+function with_post_lock( int $post_id, callable $callback ): bool {
+	global $wpdb;
+
+	$lock = reconcile_lock_name( $post_id );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
+	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
+		return false;
+	}
 	try {
-		reconcile_post( $post_id );
+		$callback( $post_id );
 	} finally {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 	}
+	return true;
+}
+
+/**
+ * Returns the name of the MySQL lock a run holds on a post.
+ *
+ * @since 2.2.0
+ * @param int $post_id Post ID.
+ * @return string The lock name: per database server, so it includes this site, and at most 64 characters.
+ */
+function reconcile_lock_name( int $post_id ): string {
+	return 'knabbel_' . substr( md5( home_url() ), 0, 12 ) . '_' . $post_id;
+}
+
+/**
+ * Returns the post as stored now, not as cached earlier in this request.
+ *
+ * @since 2.2.0
+ * @param int $post_id Post ID.
+ * @return \WP_Post|null The post, or null when it was deleted.
+ */
+function fresh_post( int $post_id ): ?\WP_Post {
+	wp_cache_delete( $post_id, 'posts' );
+	wp_cache_delete( $post_id, 'post_meta' );
+	return get_post( $post_id );
 }
 
 /**
@@ -95,9 +127,7 @@ function reconcile_story( int $post_id ): void {
  * @param int $post_id Post ID.
  */
 function reconcile_post( int $post_id ): void {
-	// Also clears the meta cache, so the run reads what other requests wrote.
-	clean_post_cache( $post_id );
-	$post = get_post( $post_id );
+	$post = fresh_post( $post_id );
 	if ( $post && 'post' !== $post->post_type ) {
 		return;
 	}
@@ -105,9 +135,7 @@ function reconcile_post( int $post_id ): void {
 
 	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
 	if ( is_wp_error( $story ) ) {
-		// A story of another site stays there, so trying again finds it again.
-		$other_site = 'other_link' === $story->get_error_code();
-		record_failure( $post_id, $state, $story->get_error_message(), 'update', babbel_error_is_transient( $story ), ! $other_site );
+		record_error( $post_id, $state, 'update', $story );
 		return;
 	}
 	$wanted = $post && post_wants_story( $post );
@@ -174,7 +202,7 @@ function remove_story( int $post_id, ?\WP_Post $post, array $state, ?array $stor
 	if ( null === $story ) {
 		// Nothing in Babbel, so nothing to remember. A deleted post has no state left.
 		if ( $post && array() !== $state ) {
-			delete_post_meta( $post_id, '_zw_knabbel_story_state' );
+			delete_story_state( $post_id );
 		}
 		return;
 	}
@@ -195,16 +223,14 @@ function remove_story( int $post_id, ?\WP_Post $post, array $state, ?array $stor
 		'trash' === $post->post_status                       => __( 'Story deleted (post trashed)', 'zw-knabbel-wp' ),
 		default                                              => __( 'Story deleted (post unpublished)', 'zw-knabbel-wp' ),
 	};
-	save_story_state(
+	record_success(
 		$post_id,
-		array_merge(
-			succeeded( $state ),
-			array(
-				'story_id' => $story['story_id'],
-				'status'   => StoryStatus::Deleted->value,
-				// A story that was already deleted keeps its message.
-				'message'  => $story['deleted'] ? ( $state['message'] ?? $message ) : $message,
-			)
+		$state,
+		array(
+			'story_id' => $story['story_id'],
+			'status'   => StoryStatus::Deleted->value,
+			// A story that was already deleted keeps its message.
+			'message'  => $story['deleted'] ? ( $state['message'] ?? $message ) : $message,
 		)
 	);
 }
@@ -232,10 +258,9 @@ function create_story( \WP_Post $post, array $state ): void {
 	$generated = ai_generate_content( wp_strip_all_tags( $post->post_content ), $post_id );
 
 	// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
-	clean_post_cache( $post_id );
-	$post = get_post( $post_id );
+	$post = fresh_post( $post_id );
 	if ( ! $post || ! post_wants_story( $post ) ) {
-		delete_post_meta( $post_id, '_zw_knabbel_story_state' );
+		delete_story_state( $post_id );
 		return;
 	}
 
@@ -267,36 +292,31 @@ function create_story( \WP_Post $post, array $state ): void {
 	);
 
 	if ( $result['success'] ) {
-		save_story_state(
+		record_success(
 			$post_id,
-			array_merge(
-				succeeded( $state ),
-				array(
-					'story_id'              => $result['story_id'],
-					'status'                => StoryStatus::Sent->value,
-					'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-					'generated_speech_text' => $generated['text'],
-					'synced'                => synced_values( $post ),
-				)
+			$state,
+			array(
+				'story_id'              => $result['story_id'],
+				'status'                => StoryStatus::Sent->value,
+				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
+				'generated_speech_text' => $generated['text'],
+				'synced'                => synced_values( $post ),
 			)
 		);
 		return;
 	}
 
-	if ( $result['duplicate'] ?? false ) {
+	if ( 'story.duplicate' === ( $result['code'] ?? '' ) ) {
 		// An earlier create went through but its answer was lost. Take over that story instead of making another.
 		$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
-		if ( is_array( $story ) ) {
-			// The values of the create whose answer was lost are in the state, so only later changes are sent.
-			sync_story( $post, $state, $story );
-			return;
-		}
 		if ( is_wp_error( $story ) ) {
-			$other_site = 'other_link' === $story->get_error_code();
-			record_failure( $post_id, $state, $story->get_error_message(), 'create', babbel_error_is_transient( $story ), ! $other_site );
-		} else {
+			record_error( $post_id, $state, 'create', $story );
+		} elseif ( null === $story ) {
 			// Gone again since the create said it exists; the retry looks again.
 			record_failure( $post_id, $state, $result['message'], 'create', true );
+		} else {
+			// The values of the create whose answer was lost are in the state, so only later changes are sent.
+			sync_story( $post, $state, $story );
 		}
 		return;
 	}
@@ -323,20 +343,19 @@ function restore_story( \WP_Post $post, array $state ): void {
 	$story_id = (string) $state['story_id'];
 	$event    = babbel_latest_delete_event( $story_id );
 	if ( is_wp_error( $event ) ) {
-		record_failure( $post->ID, $state, $event->get_error_message(), 'restore', babbel_error_is_transient( $event ) );
-		return;
-	}
-
-	$user_id = babbel_current_user_id();
-	if ( is_wp_error( $user_id ) ) {
-		record_failure( $post->ID, $state, $user_id->get_error_message(), 'restore', babbel_error_is_transient( $user_id ) );
+		record_error( $post->ID, $state, 'restore', $event );
 		return;
 	}
 
 	$state['status'] = StoryStatus::Deleted->value;
-	// Only a delete by the account Knabbel uses now counts. Deletes from before Babbel kept an audit have no event, and
-	// nobody can tell who made those.
-	if ( null === $event || $user_id !== $event['user_id'] ) {
+	// Deletes from before Babbel kept an audit have no event, and nobody can tell who made those.
+	$user = null === $event ? null : babbel_current_session();
+	if ( is_wp_error( $user ) ) {
+		record_error( $post->ID, $state, 'restore', $user );
+		return;
+	}
+	// Only a delete by the account Knabbel uses now counts.
+	if ( null === $event || $user['id'] !== $event['user_id'] ) {
 		record_failure(
 			$post->ID,
 			$state,
@@ -351,7 +370,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 	// The window is worked out again on a restore, as the old one may have passed.
 	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ) );
 	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
-	if ( $result['mismatch'] ?? false ) {
+	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
 		// Deleted again since the event was read; the next run reads who did that.
 		queue_reconcile( $post->ID );
 		return;
@@ -361,15 +380,13 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
-	save_story_state(
+	record_success(
 		$post->ID,
-		array_merge(
-			succeeded( $state ),
-			array(
-				'status'  => StoryStatus::Sent->value,
-				'message' => __( 'Story restored in Babbel', 'zw-knabbel-wp' ),
-				'synced'  => synced_values( $post ),
-			)
+		$state,
+		array(
+			'status'  => StoryStatus::Sent->value,
+			'message' => __( 'Story restored in Babbel', 'zw-knabbel-wp' ),
+			'synced'  => synced_values( $post ),
 		)
 	);
 }
@@ -391,12 +408,12 @@ function update_story( \WP_Post $post, array $state ): void {
 		$state['message'] = __( 'Story is in Babbel', 'zw-knabbel-wp' );
 	}
 	if ( array() === $fields ) {
-		save_story_state( $post->ID, succeeded( $state ) );
+		record_success( $post->ID, $state );
 		return;
 	}
 
 	$result = babbel_update_story( (string) $state['story_id'], $fields );
-	if ( $result['deleted'] ?? false ) {
+	if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
 		// Deleted since the lookup; the next run sees that.
 		queue_reconcile( $post->ID );
 		return;
@@ -406,14 +423,12 @@ function update_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
-	save_story_state(
+	record_success(
 		$post->ID,
-		array_merge(
-			succeeded( $state ),
-			array(
-				'message' => __( 'Story updated in Babbel', 'zw-knabbel-wp' ),
-				'synced'  => synced_values( $post ),
-			)
+		$state,
+		array(
+			'message' => __( 'Story updated in Babbel', 'zw-knabbel-wp' ),
+			'synced'  => synced_values( $post ),
 		)
 	);
 }
@@ -502,18 +517,35 @@ function unconfirmed( array $state, array $fields, array $result ): array {
 }
 
 /**
- * Returns the state without the error and the retry count of earlier failed runs.
+ * Stores a run that did what the post wants, which clears the error and the retry count of earlier runs.
  *
  * @since 2.2.0
- * @param array<string, mixed> $state Story state.
- * @return array<string, mixed> The state.
+ * @param int                  $post_id Post ID.
+ * @param array<string, mixed> $state   Story state.
+ * @param array<string, mixed> $changes State values the run changed.
  *
  * @phpstan-param StoryState $state
- * @phpstan-return StoryState
+ * @phpstan-param StoryState $changes
  */
-function succeeded( array $state ): array {
+function record_success( int $post_id, array $state, array $changes = array() ): void {
 	unset( $state['last_sync_error'], $state['attempts'] );
-	return $state;
+	save_story_state( $post_id, array_merge( $state, $changes ) );
+}
+
+/**
+ * Stores a failed Babbel read and retries it later when trying again can help.
+ *
+ * @since 2.2.0
+ * @param int                  $post_id   Post ID.
+ * @param array<string, mixed> $state     Story state to store with the error.
+ * @param string               $operation Sync operation: create, update, restore, or delete.
+ * @param \WP_Error            $error     The error.
+ *
+ * @phpstan-param StoryState $state
+ */
+function record_error( int $post_id, array $state, string $operation, \WP_Error $error ): void {
+	// A story of another site stays there, so saving again finds it again.
+	record_failure( $post_id, $state, $error->get_error_message(), $operation, babbel_is_transient( $error ), 'other_link' !== $error->get_error_code() );
 }
 
 /**
@@ -553,10 +585,10 @@ function record_failure( int $post_id, array $state, string $message, string $op
 	if ( $transient && $attempts < MAX_ATTEMPTS ) {
 		queue_reconcile( $post_id, MINUTE_IN_SECONDS * 2 ** ( $attempts - 1 ) );
 	}
-	$state['last_sync_error'] = build_story_sync_error( $message, $operation, $retry );
-	$state['attempts']        = $attempts;
-	if ( 0 === $attempts ) {
-		unset( $state['attempts'] );
+	unset( $state['attempts'] );
+	if ( $attempts ) {
+		$state['attempts'] = $attempts;
 	}
+	$state['last_sync_error'] = build_story_sync_error( $message, $operation, $retry );
 	save_story_state( $post_id, $state );
 }

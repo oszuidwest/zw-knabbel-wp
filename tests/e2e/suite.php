@@ -201,7 +201,7 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( true, str_contains( $result['message'], 'admin' ), 'Connection result must identify the authenticated user.' );
 		$this->assert_same(
 			$this->babbel_user_id( 'admin' ),
-			KnabbelWP\babbel_current_user_id(),
+			KnabbelWP\babbel_current_session()['id'] ?? null,
 			'The plugin must know its Babbel user, so its own deletes can be undone.'
 		);
 
@@ -1062,7 +1062,7 @@ final class Knabbel_E2E_Suite {
 
 		// Another run, on its own database connection.
 		$other = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
-		$lock  = 'knabbel_' . substr( md5( home_url() ), 0, 12 ) . '_' . $post_id;
+		$lock  = KnabbelWP\reconcile_lock_name( $post_id );
 		$this->assert_same(
 			'1',
 			(string) $other->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ),
@@ -1164,14 +1164,7 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 
-		$get = static function ( string $context, string $fields = '' ) use ( $post_id ): array {
-			$request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id );
-			$request->set_param( 'context', $context );
-			if ( '' !== $fields ) {
-				$request->set_param( '_fields', $fields );
-			}
-			return rest_get_server()->response_to_data( rest_do_request( $request ), false );
-		};
+		$get = fn( string $context, string $fields = '' ): array => $this->rest_post_data( $post_id, $context, $fields );
 
 		$previous_user = get_current_user_id();
 		wp_set_current_user( (int) get_user_by( 'login', 'admin' )->ID );
@@ -1537,16 +1530,31 @@ final class Knabbel_E2E_Suite {
 	 * @return mixed The message of the knabbel_sync_error field, or null when the field is null.
 	 */
 	private function get_sync_warning_field( int $post_id ): mixed {
+		$data = $this->rest_post_data( $post_id, 'edit' );
+		$this->assert_same( true, array_key_exists( 'knabbel_sync_error', $data ), 'The edit context must have the sync warning field.' );
+		return $data['knabbel_sync_error']['message'] ?? null;
+	}
+
+	/**
+	 * Returns a post as the admin gets it from the REST API.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $context REST context.
+	 * @param string $fields  Value for _fields, or '' for all fields.
+	 * @return array<string, mixed> The response data.
+	 */
+	private function rest_post_data( int $post_id, string $context, string $fields = '' ): array {
 		$previous_user = get_current_user_id();
 		wp_set_current_user( (int) get_user_by( 'login', 'admin' )->ID );
 		try {
 			$request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id );
-			$request->set_param( 'context', 'edit' );
+			$request->set_param( 'context', $context );
+			if ( '' !== $fields ) {
+				$request->set_param( '_fields', $fields );
+			}
 			$response = rest_do_request( $request );
 			$this->assert_same( 200, $response->get_status(), 'The editor must be able to read the post.' );
-			$data = $response->get_data();
-			$this->assert_same( true, array_key_exists( 'knabbel_sync_error', $data ), 'The edit context must have the sync warning field.' );
-			return $data['knabbel_sync_error']['message'] ?? null;
+			return rest_get_server()->response_to_data( $response, false );
 		} finally {
 			wp_set_current_user( $previous_user );
 		}
