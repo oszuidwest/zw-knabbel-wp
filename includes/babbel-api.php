@@ -95,12 +95,18 @@ function babbel_get_session_cookies(): array|\WP_Error {
 		$response_code = wp_remote_retrieve_response_code( $response );
 		if ( 201 !== $response_code ) {
 			$error = babbel_error_message( $response_code, wp_remote_retrieve_body( $response ) );
-			return new \WP_Error( 'login_failed', __( 'Login failed: ', 'zw-knabbel-wp' ) . $error );
+			return new \WP_Error( 'login_failed', __( 'Login failed: ', 'zw-knabbel-wp' ) . $error, array( 'status' => $response_code ) );
 		}
 
 		$cookies = wp_remote_retrieve_cookies( $response );
 		if ( empty( $cookies ) ) {
 			return new \WP_Error( 'no_cookies', __( 'No session cookies received', 'zw-knabbel-wp' ) );
+		}
+
+		// Without the user, a delete made with this session could not be recognized as Knabbel's own later.
+		$remembered = babbel_remember_session_user( $credentials['base_url'], $cookies );
+		if ( is_wp_error( $remembered ) ) {
+			return $remembered;
 		}
 
 		// Babbel sessions last 24 hours; renew an hour early. A 401 still forces a new login.
@@ -126,6 +132,63 @@ function babbel_get_session_cookies(): array|\WP_Error {
  */
 function babbel_clear_session_cache(): void {
 	delete_transient( KNABBEL_SESSION_TRANSIENT );
+}
+
+/**
+ * Adds the Babbel user of a new session to the accounts the plugin has used.
+ *
+ * Knabbel restores a deleted story only when one of these accounts deleted it,
+ * also after the plugin moved to another account.
+ *
+ * @since 2.2.0
+ * @param string                      $base_url Babbel API base URL.
+ * @param array<int, \WP_Http_Cookie> $cookies  Cookies of the new session.
+ * @return true|\WP_Error True, or WP_Error when Babbel did not say who the user is.
+ */
+function babbel_remember_session_user( string $base_url, array $cookies ): true|\WP_Error {
+	$response = wp_remote_get(
+		$base_url . '/sessions/current',
+		array(
+			'cookies' => $cookies,
+			'timeout' => 30,
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		return $response;
+	}
+	$status  = (int) wp_remote_retrieve_response_code( $response );
+	$user_id = json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? null;
+	if ( 200 !== $status || ! is_int( $user_id ) ) {
+		return new \WP_Error( 'session_user', __( 'Babbel did not say which user is logged in', 'zw-knabbel-wp' ), array( 'status' => $status ) );
+	}
+
+	$user_ids = babbel_plugin_user_ids();
+	if ( ! in_array( $user_id, $user_ids, true ) ) {
+		$user_ids[] = $user_id;
+		update_option( 'knabbel_babbel_user_ids', $user_ids, false );
+	}
+	return true;
+}
+
+/**
+ * Returns the Babbel users the plugin has logged in as.
+ *
+ * @since 2.2.0
+ * @return list<int> Babbel user IDs.
+ */
+function babbel_plugin_user_ids(): array {
+	return array_values( array_filter( (array) get_option( 'knabbel_babbel_user_ids', array() ), 'is_int' ) );
+}
+
+/**
+ * Reports whether a failed Babbel call can succeed when tried again later.
+ *
+ * @since 2.2.0
+ * @param int $status HTTP status code.
+ * @return bool True for rate limits and server errors.
+ */
+function babbel_is_transient_status( int $status ): bool {
+	return 429 === $status || $status >= 500;
 }
 
 /**
@@ -301,8 +364,9 @@ function babbel_create_story( array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'success'   => false,
+			'message'   => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'transient' => babbel_error_is_transient( $response ),
 		);
 	}
 
@@ -324,6 +388,7 @@ function babbel_create_story( array $story_data ): array {
 		return array(
 			'success'   => false,
 			'message'   => babbel_error_message( $response_code, $body ),
+			'transient' => babbel_is_transient_status( $response_code ),
 			// Babbel already has a story with this external ID.
 			'duplicate' => 409 === $response_code && 'story.duplicate' === ( json_decode( $body, true )['code'] ?? null ),
 		);
@@ -344,8 +409,10 @@ function babbel_create_story( array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'Invalid API response', 'zw-knabbel-wp' ),
+			'success'   => false,
+			'message'   => __( 'Invalid API response', 'zw-knabbel-wp' ),
+			// Babbel made the story; a retry finds it by its external ID.
+			'transient' => true,
 		);
 	}
 
@@ -361,8 +428,9 @@ function babbel_create_story( array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'No story ID received from API', 'zw-knabbel-wp' ),
+			'success'   => false,
+			'message'   => __( 'No story ID received from API', 'zw-knabbel-wp' ),
+			'transient' => true,
 		);
 	}
 
@@ -507,8 +575,9 @@ function babbel_update_story( string $story_id, array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'success'   => false,
+			'message'   => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'transient' => babbel_error_is_transient( $response ),
 		);
 	}
 
@@ -528,9 +597,10 @@ function babbel_update_story( string $story_id, array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => babbel_error_message( $response_code, $body ),
-			'deleted' => 'story.deleted' === ( json_decode( $body, true )['code'] ?? null ),
+			'success'   => false,
+			'message'   => babbel_error_message( $response_code, $body ),
+			'transient' => babbel_is_transient_status( $response_code ),
+			'deleted'   => 'story.deleted' === ( json_decode( $body, true )['code'] ?? null ),
 		);
 	}
 
@@ -583,8 +653,9 @@ function babbel_delete_story( string $story_id ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'success'   => false,
+			'message'   => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'transient' => babbel_error_is_transient( $response ),
 		);
 	}
 
@@ -604,8 +675,9 @@ function babbel_delete_story( string $story_id ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => babbel_error_message( $response_code, $body ),
+			'success'   => false,
+			'message'   => babbel_error_message( $response_code, $body ),
+			'transient' => babbel_is_transient_status( $response_code ),
 		);
 	}
 
@@ -631,19 +703,25 @@ function babbel_delete_story( string $story_id ): array {
  * @since 0.2.0
  * @since 0.8.0 Reports Problem Details errors.
  * @since 1.0.0 Sends the story fields with the restore.
- * @param string                                                                        $story_id   The Babbel story ID.
- * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int} $story_data The story data to apply.
- * @return array{success: bool, message: string} Response with success status and message.
+ * @since 2.2.0 Restores only while the given delete event is the current deletion of the story.
+ * @param string                                                                        $story_id        The Babbel story ID.
+ * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int} $story_data      The story data to apply.
+ * @param int                                                                           $delete_event_id The delete audit event the restore undoes.
+ * @return array{success: bool, message: string, transient?: bool, mismatch?: bool} Success status and message; on failure, whether
+ *                                                                                   trying again can help and whether the story was deleted again.
  *
  * @phpstan-param StoryUpdateData $story_data
  * @phpstan-return BabbelApiResponse
  */
-function babbel_restore_story( string $story_id, array $story_data ): array {
+function babbel_restore_story( string $story_id, array $story_data, int $delete_event_id ): array {
 	$credentials = babbel_get_credentials();
 	$endpoint    = $credentials['base_url'] . '/stories/' . $story_id;
 
-	// An empty deleted_at restores the story.
-	$payload = array( 'deleted_at' => '' ) + $story_data;
+	// An empty deleted_at restores the story, but only while that delete event is its current deletion.
+	$payload = array(
+		'deleted_at'      => '',
+		'delete_event_id' => $delete_event_id,
+	) + $story_data;
 
 	try {
 		$json_body = wp_json_encode( $payload );
@@ -681,8 +759,9 @@ function babbel_restore_story( string $story_id, array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'success'   => false,
+			'message'   => __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message(),
+			'transient' => babbel_error_is_transient( $response ),
 		);
 	}
 
@@ -702,8 +781,11 @@ function babbel_restore_story( string $story_id, array $story_data ): array {
 			)
 		);
 		return array(
-			'success' => false,
-			'message' => babbel_error_message( $response_code, $body ),
+			'success'   => false,
+			'message'   => babbel_error_message( $response_code, $body ),
+			'transient' => babbel_is_transient_status( $response_code ),
+			// The story was deleted again after the delete event was read.
+			'mismatch'  => 'story.delete_event_mismatch' === ( json_decode( $body, true )['code'] ?? null ),
 		);
 	}
 
@@ -724,13 +806,15 @@ function babbel_restore_story( string $story_id, array $story_data ): array {
 }
 
 /**
- * Returns the stories that match a list query.
+ * Returns the items of a Babbel list endpoint that match a query.
  *
  * @since 1.0.0
+ * @since 2.2.0 Renamed from babbel_list_stories(), takes the path, and gives the HTTP status of an error answer as error data.
+ * @param string                    $path  Path under the API base URL, such as '/stories'.
  * @param array<string, int|string> $query Query parameters, such as filters, sort and limit.
- * @return array<int, array<string, mixed>>|\WP_Error Array of story objects or WP_Error on failure.
+ * @return array<int, array<string, mixed>>|\WP_Error The items, or WP_Error on failure.
  */
-function babbel_list_stories( array $query ): array|\WP_Error {
+function babbel_list( string $path, array $query ): array|\WP_Error {
 	$credentials = babbel_get_credentials();
 
 	if ( empty( $credentials['base_url'] ) ) {
@@ -738,7 +822,7 @@ function babbel_list_stories( array $query ): array|\WP_Error {
 	}
 
 	// add_query_arg() does not encode values; an unencoded "+" in an offset decodes as a space.
-	$endpoint = add_query_arg( rawurlencode_deep( $query ), $credentials['base_url'] . '/stories' );
+	$endpoint = add_query_arg( rawurlencode_deep( $query ), $credentials['base_url'] . $path );
 
 	$response = babbel_make_authenticated_request(
 		$endpoint,
@@ -752,8 +836,11 @@ function babbel_list_stories( array $query ): array|\WP_Error {
 		log(
 			'error',
 			'BabbelApi',
-			'Failed to fetch stories',
-			array( 'error' => $response->get_error_message() )
+			'Babbel API list request failed',
+			array(
+				'endpoint' => $path,
+				'error'    => $response->get_error_message(),
+			)
 		);
 		return $response;
 	}
@@ -765,16 +852,14 @@ function babbel_list_stories( array $query ): array|\WP_Error {
 		log(
 			'error',
 			'BabbelApi',
-			'Babbel API stories fetch HTTP error',
+			'Babbel API list HTTP error',
 			array(
+				'endpoint'      => $path,
 				'response_code' => $response_code,
 				'response_body' => substr( $body, 0, 500 ),
 			)
 		);
-		return new \WP_Error(
-			'api_error',
-			babbel_error_message( $response_code, $body )
-		);
+		return new \WP_Error( 'api_error', babbel_error_message( $response_code, $body ), array( 'status' => $response_code ) );
 	}
 
 	try {
@@ -783,18 +868,33 @@ function babbel_list_stories( array $query ): array|\WP_Error {
 		log(
 			'error',
 			'BabbelApi',
-			'Invalid JSON response when fetching stories',
-			array( 'json_error' => $e->getMessage() )
+			'Invalid JSON response from a Babbel list',
+			array(
+				'endpoint'   => $path,
+				'json_error' => $e->getMessage(),
+			)
 		);
-		return new \WP_Error( 'json_error', __( 'Invalid API response', 'zw-knabbel-wp' ) );
+		return new \WP_Error( 'json_error', __( 'Invalid API response', 'zw-knabbel-wp' ), array( 'status' => $response_code ) );
 	}
 
 	if ( ! is_array( $decoded ) || ! isset( $decoded['data'] ) || ! is_array( $decoded['data'] ) ) {
-		log( 'error', 'BabbelApi', 'Invalid story collection in Babbel API response' );
-		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
+		log( 'error', 'BabbelApi', 'Invalid list in Babbel API response', array( 'endpoint' => $path ) );
+		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ), array( 'status' => $response_code ) );
 	}
 
 	return array_values( array_filter( $decoded['data'], 'is_array' ) );
+}
+
+/**
+ * Reports whether a failed Babbel request can succeed when tried again later.
+ *
+ * @since 2.2.0
+ * @param \WP_Error $error Error from a Babbel request.
+ * @return bool True without an answer, and for rate limits and server errors.
+ */
+function babbel_error_is_transient( \WP_Error $error ): bool {
+	$status = $error->get_error_data()['status'] ?? null;
+	return 'http_request_failed' === $error->get_error_code() || ( is_int( $status ) && babbel_is_transient_status( $status ) );
 }
 
 /**
@@ -810,7 +910,8 @@ function babbel_list_stories( array $query ): array|\WP_Error {
  * @return array<int, array<string, mixed>>|\WP_Error Array of story objects or WP_Error on failure.
  */
 function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
-	$stories = babbel_list_stories(
+	$stories = babbel_list(
+		'/stories',
 		array(
 			'sort'                    => '-updated_at',
 			'limit'                   => 100,
@@ -835,12 +936,15 @@ function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
  * Finds the story with an external ID and link, also when it was deleted.
  *
  * @since 1.0.0
+ * @since 2.2.0 Returns null when Babbel has no story with the external ID.
  * @param string $external_id  The external ID the story was created with.
  * @param string $external_url The link the story was created with.
- * @return array{story_id: string, deleted: bool}|\WP_Error The story ID and whether it is deleted, or WP_Error on failure.
+ * @return array{story_id: string, deleted: bool}|null|\WP_Error The story ID and whether it is deleted, null when there is
+ *                                                               no story, or WP_Error on failure.
  */
-function babbel_find_story_by_external_id( string $external_id, string $external_url ): array|\WP_Error {
-	$stories = babbel_list_stories(
+function babbel_find_story_by_external_id( string $external_id, string $external_url ): array|null|\WP_Error {
+	$stories = babbel_list(
+		'/stories',
 		array(
 			'filter[external_id]' => $external_id,
 			'trashed'             => 'with',
@@ -849,20 +953,62 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 	if ( is_wp_error( $stories ) ) {
 		return $stories;
 	}
+	if ( array() === $stories ) {
+		return null;
+	}
 
 	// The external ID is unique in Babbel, so there is at most one story.
-	$story = $stories[0] ?? array();
+	$story = $stories[0];
 	if ( ! is_int( $story['id'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
-		log( 'error', 'BabbelApi', 'No valid story found for an external ID', array( 'post_id' => $external_id ) );
+		log( 'error', 'BabbelApi', 'Invalid story for an external ID', array( 'post_id' => $external_id ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
 	}
 	// A bare post ID is not unique across sites, but the link includes this site's address.
 	if ( ( $story['external_url'] ?? null ) !== $external_url ) {
-		return new \WP_Error( 'other_link', __( 'Its link does not point to this post on this site', 'zw-knabbel-wp' ) );
+		$message = __( 'Babbel has a story with this post ID, but its link does not point to this post on this site.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'other_link', $message );
 	}
 
 	return array(
 		'story_id' => (string) $story['id'],
 		'deleted'  => null !== $story['deleted_at'],
+	);
+}
+
+/**
+ * Returns the latest delete audit event of a story.
+ *
+ * @since 2.2.0
+ * @param string $story_id The Babbel story ID.
+ * @return array{id: int, user_id: int|null}|null|\WP_Error The event ID and its user, null for a story without delete
+ *                                                        events, or WP_Error on failure.
+ */
+function babbel_latest_delete_event( string $story_id ): array|null|\WP_Error {
+	$events = babbel_list(
+		'/audit-events',
+		array(
+			'filter[entity_type]' => 'story',
+			'filter[entity_id]'   => $story_id,
+			'filter[action]'      => 'delete',
+			'sort'                => '-id',
+			'limit'               => 1,
+		)
+	);
+	if ( is_wp_error( $events ) ) {
+		return $events;
+	}
+	if ( array() === $events ) {
+		return null;
+	}
+
+	$event = $events[0];
+	if ( ! is_int( $event['id'] ?? null ) || ! array_key_exists( 'user_id', $event ) || ! ( null === $event['user_id'] || is_int( $event['user_id'] ) ) ) {
+		log( 'error', 'BabbelApi', 'Invalid delete event for a story', array( 'story_id' => $story_id ) );
+		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
+	}
+
+	return array(
+		'id'      => $event['id'],
+		'user_id' => $event['user_id'],
 	);
 }

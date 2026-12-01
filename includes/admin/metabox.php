@@ -83,7 +83,7 @@ function metabox_render_status( \WP_Post $post ): void {
 		$updated    = is_array( $state ) && ! empty( $state['status_changed_at'] ) ? $state['status_changed_at'] : '';
 		$message    = is_array( $state ) && ! empty( $state['message'] ) ? $state['message'] : '';
 		$sync_error = is_array( $state ) ? get_story_sync_error( $state ) : null;
-		$scheduled  = \as_next_scheduled_action( 'knabbel_process_story', array( 'post_id' => $post->ID ), 'zw-knabbel-wp' );
+		$scheduled  = \as_next_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post->ID ), ACTION_GROUP );
 	?>
 		<ul class="knabbel-status-list">
 			<li>

@@ -53,6 +53,28 @@ if ( ! function_exists( 'as_schedule_recurring_action' ) ) {
 	}
 }
 
+if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
+	/**
+	 * Stubs an action query.
+	 *
+	 * @param array<string, mixed> $args            Query arguments.
+	 * @param string               $return_format   OBJECT, ARRAY_A, or 'ids'.
+	 * @return array<int, mixed> The matching actions.
+	 */
+	function as_get_scheduled_actions( array $args = array(), string $return_format = OBJECT ): array {
+		return array();
+	}
+}
+
+if ( ! class_exists( 'ActionScheduler_Store' ) ) {
+	/**
+	 * Stubs the Action Scheduler store for its status constants.
+	 */
+	abstract class ActionScheduler_Store {
+		const STATUS_PENDING = 'pending';
+	}
+}
+
 if ( ! function_exists( 'as_has_scheduled_action' ) ) {
 	/**
 	 * Stubs a scheduled-action lookup.
