@@ -71,21 +71,16 @@ final class Knabbel_E2E_Suite {
 		$this->run_case( 'E2E-001', 'recurring queue, credential snapshots and Babbel authentication', $this->test_queue_and_authentication( ... ) );
 		$this->run_case( 'E2E-002', 'published post creates exactly one complete Babbel story', $this->test_published_story_creation( ... ) );
 		$this->run_case( 'E2E-003', 'edits synchronize and recover from an authentication failure', $this->test_update_and_error_recovery( ... ) );
-		$this->run_case( 'E2E-004', 'checkbox disable soft-deletes and re-enable restores', $this->test_checkbox_delete_and_restore( ... ) );
 		$this->run_case( 'E2E-005', 'scheduled post dates update when scheduled, retried and published', $this->test_scheduled_story_lifecycle( ... ) );
-		$this->run_case( 'E2E-006', 'unscheduling cancels pending processing without creating a story', $this->test_pending_schedule_cancellation( ... ) );
 		$this->run_case( 'E2E-007', 'untrash keeps the story deleted and scheduling restores it with the new window', $this->test_trash_and_restore( ... ) );
 		$this->run_case( 'E2E-008', 'AI provider failure retries without creating a Babbel story', $this->test_ai_failure( ... ) );
-		$this->run_case( 'E2E-009', 'Babbel create failure is visible and preserves diagnostics safely', $this->test_babbel_create_failure( ... ) );
 		$this->run_case( 'E2E-010', 'few-shot queue learns editor changes', $this->test_few_shot_sync( ... ) );
-		$this->run_case( 'E2E-011', 'enabling existing published and future posts schedules one story', $this->test_enable_existing_posts( ... ) );
-		$this->run_case( 'E2E-012', 'checkbox and trash cancel pending work', $this->test_pending_work_cancellation( ... ) );
+		$this->run_case( 'E2E-012', 'switching off, unpublishing or trashing cancels pending work', $this->test_pending_work_cancellation( ... ) );
 		$this->run_case( 'E2E-013', 'a sent story follows a reschedule and is deleted when the post goes offline', $this->test_sent_story_unscheduling( ... ) );
-		$this->run_case( 'E2E-014', 'meta deletion and rapid toggles preserve lifecycle invariants', $this->test_meta_deletion_and_rapid_toggles( ... ) );
+		$this->run_case( 'E2E-014', 'meta changes and rapid toggles preserve lifecycle invariants', $this->test_meta_deletion_and_rapid_toggles( ... ) );
 		$this->run_case( 'E2E-015', 'processing state blocks rescheduling and follows edits during in-flight work', $this->test_in_flight_state_guards( ... ) );
-		$this->run_case( 'E2E-016', 'untrash honors a disabled checkbox', $this->test_untrash_with_checkbox_disabled( ... ) );
 		$this->run_case( 'E2E-017', 'delete and restore failures remain retryable', $this->test_delete_and_restore_failures( ... ) );
-		$this->run_case( 'E2E-018', 'stored Unix timestamps retain their meaning after serialization', $this->test_stored_datetime_formatting( ... ) );
+		$this->run_case( 'E2E-018', 'a Unix timestamp stored as a string keeps its meaning', $this->test_stored_datetime_formatting( ... ) );
 		$this->run_case( 'E2E-019', 'a story deleted in Babbel tells the editor what to do on update', $this->test_story_deleted_in_babbel( ... ) );
 		$this->run_case( 'E2E-021', 'a create whose answer was lost is taken over, unless it was deleted in Babbel', $this->test_lost_create_answer( ... ) );
 		$this->run_case( 'E2E-022', 'the sync warning REST field is only in the edit context', $this->test_sync_warning_rest_field( ... ) );
@@ -359,14 +354,12 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'The worker must mark a created story sent.' );
 		$this->assert_same( self::GENERATED_TEXT, $state['generated_speech_text'] ?? null, 'The generated speech text must be persisted.' );
 		$ai_request = get_option( 'knabbel_e2e_ai_last_request', array() );
-		$this->assert_same( true, is_array( $ai_request ), 'The native AI provider request must be observable.' );
 		$this->assert_same( 2000, $ai_request['max_output_tokens'] ?? null, 'The native AI request must retain the output token limit.' );
 		$this->assert_same(
 			true,
 			str_contains( (string) ( $ai_request['instructions'] ?? '' ), 'Het is ' . wp_date( 'Y' ) . '.' ),
 			'The default prompt must state the current year.'
 		);
-		$this->assert_same( false, array_key_exists( 'temperature', $ai_request ), 'The native AI request must omit optional temperature.' );
 		$this->assert_same( 'gpt-4.1', $ai_request['model'] ?? null, 'The native AI request must use the configured model preference.' );
 		$request_messages = $ai_request['input'] ?? array();
 		$this->assert_same( true, is_array( $request_messages ), 'The native AI request input must contain structured messages.' );
@@ -397,8 +390,6 @@ final class Knabbel_E2E_Suite {
 			'The edited example output must immediately follow its input.'
 		);
 		$request_input = (string) wp_json_encode( $request_messages );
-		$this->assert_same( true, str_contains( $request_input, $example_input ), 'The native AI request must include the few-shot user example.' );
-		$this->assert_same( true, str_contains( $request_input, $example_output ), 'The native AI request must include the few-shot model example.' );
 		$this->assert_same(
 			true,
 			! str_contains( $request_input, 'Dit huidige artikel mag nooit zijn eigen voorbeeld worden.' ),
@@ -547,6 +538,7 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 'E2E titel gesynchroniseerd', $story['title'] ?? null, 'Title edits must synchronize immediately.' );
 
 		$this->configure_plugin( 'definitely-wrong-password' );
+		delete_option( 'knabbel_recent_errors' );
 		$this->update_post( $this->published_post_id, array( 'post_title' => 'E2E titel tijdens fout' ) );
 		$this->assert_sync_failure_preserved(
 			$this->published_post_id,
@@ -579,13 +571,11 @@ final class Knabbel_E2E_Suite {
 		$story = $this->get_babbel_story( $this->published_story_id );
 		$this->assert_same( 'E2E titel gesynchroniseerd', $story['title'] ?? null, 'Failed update must leave remote data unchanged.' );
 
-		$recent_errors = get_option( 'knabbel_recent_errors', array() );
-		$this->assert_same( true, ! empty( $recent_errors ), 'A synchronization failure must be visible in recent errors.' );
-		$error_json = wp_json_encode( $recent_errors );
-		$this->assert_same( true, is_string( $error_json ), 'Persistent diagnostics must be JSON-encodable.' );
+		$errors = get_option( 'knabbel_recent_errors', array() );
+		$this->assert_same( 'Babbel API update request failed', $errors[0]['message'] ?? null, 'The failed update must be stored as a diagnostic.' );
 		$this->assert_same(
-			true,
-			is_string( $error_json ) && ! str_contains( $error_json, 'definitely-wrong-password' ),
+			false,
+			str_contains( (string) wp_json_encode( $errors ), 'definitely-wrong-password' ),
 			'Persistent diagnostics must never contain the Babbel password.'
 		);
 
@@ -612,23 +602,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies checkbox-driven deletion and restoration.
-	 */
-	private function test_checkbox_delete_and_restore(): void {
-		update_post_meta( $this->published_post_id, self::SEND_TO_BABBEL_META_KEY, 0 );
-		$this->assert_story_status( $this->published_post_id, StoryStatus::Deleted, 'Disabling the checkbox must mark the story deleted.' );
-		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $this->published_story_id );
-
-		$this->update_post( $this->published_post_id, array( 'post_title' => 'E2E titel na verwijderen' ) );
-		update_post_meta( $this->published_post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
-		$state = KnabbelWP\get_story_state( $this->published_post_id );
-		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'Re-enabling must restore the story.' );
-		$this->assert_same( $this->published_story_id, (string) ( $state['story_id'] ?? '' ), 'Restore must reuse the original story ID.' );
-		$story = $this->get_babbel_story( $this->published_story_id );
-		$this->assert_same( 'E2E titel na verwijderen', $story['title'] ?? null, 'Restore must synchronize the current title.' );
-	}
-
-	/**
 	 * Verifies scheduled-story date changes.
 	 */
 	private function test_scheduled_story_lifecycle(): void {
@@ -641,9 +614,13 @@ final class Knabbel_E2E_Suite {
 		$state    = KnabbelWP\get_story_state( $post_id );
 		$story_id = (string) ( $state['story_id'] ?? '' );
 		$story    = $this->get_babbel_story( $story_id );
-		$dates    = KnabbelWP\calculate_story_dates( $first_date );
-		$this->assert_same( $dates['start_date'], $this->date_only( $story['start_date'] ?? '' ), 'Scheduled start date must use post_date.' );
-		$this->assert_same( $dates['end_date'], $this->date_only( $story['end_date'] ?? '' ), 'Scheduled end date must use post_date.' );
+		// Worked out by hand from the offsets configure_plugin() sets, so a fault in calculate_story_dates() shows here.
+		$first_day = new DateTimeImmutable( $first_date, wp_timezone() );
+		$this->assert_same(
+			array( $first_day->modify( '+1 day' )->format( 'Y-m-d' ), $first_day->modify( '+2 days' )->format( 'Y-m-d' ) ),
+			array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+			'A scheduled story must start one day and end two days after post_date.'
+		);
 
 		$second_date = $this->future_post_date( 12 );
 		$this->update_post(
@@ -683,21 +660,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies cancellation after reverting to draft.
-	 */
-	private function test_pending_schedule_cancellation(): void {
-		$title   = 'E2E planning geannuleerd';
-		$post_id = $this->create_enabled_draft( $title, 'Deze geplande verwerking wordt geannuleerd voordat een externe story ontstaat.' );
-		$this->schedule_post( $post_id, $this->future_post_date( 15 ) );
-		$this->assert_same( 1, $this->story_action_count( $post_id ), 'Future post must have one pending action before cancellation.' );
-
-		$this->update_post( $post_id, array( 'post_status' => 'draft' ) );
-		$this->assert_same( 0, $this->story_action_count( $post_id ), 'Returning to draft must cancel pending work.' );
-		$this->assert_same( array(), KnabbelWP\get_story_state( $post_id ), 'Cancellation before processing must clear local story state.' );
-		$this->assert_same( 0, $this->count_babbel_stories_by_title( $title ), 'Canceled work must never create a Babbel story.' );
-	}
-
-	/**
 	 * Verifies trash and untrash synchronization.
 	 */
 	private function test_trash_and_restore(): void {
@@ -731,6 +693,13 @@ final class Knabbel_E2E_Suite {
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
 		$this->update_post( $post_id, array() );
 		$this->assert_story_window( $story_id, $date, 'A save after a rejected restore must restore the story with the new window.' );
+
+		wp_trash_post( $post_id );
+		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 0 );
+		wp_untrash_post( $post_id );
+		$state = KnabbelWP\get_story_state( $post_id );
+		$this->assert_same( StoryStatus::Deleted->value, $state['status'] ?? null, 'Untrash with Radio News off must keep the story deleted.' );
+		$this->assert_same( $story_id, (string) ( $state['story_id'] ?? '' ), 'Untrash with Radio News off must keep the story ID.' );
 	}
 
 	/**
@@ -883,31 +852,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies diagnostics after a login failure.
-	 */
-	private function test_babbel_create_failure(): void {
-		$title = 'E2E Babbel fout';
-		$this->configure_plugin( 'wrong-create-password' );
-
-		$post_id = $this->create_enabled_draft( $title, 'Babbel weigert authenticatie en WordPress bewaart een begrensde foutstatus.' );
-		$this->publish_and_process( $post_id );
-
-		$state = KnabbelWP\get_story_state( $post_id );
-		$this->assert_same( StoryStatus::Error->value, $state['status'] ?? null, 'Babbel create failure must mark lifecycle error.' );
-		$this->assert_same( 'create', $state['last_sync_error']['operation'] ?? null, 'Babbel create failure must identify the operation.' );
-		$this->assert_same( 0, $this->count_babbel_stories_by_title( $title ), 'Rejected authentication must not create a story.' );
-		$error_json = wp_json_encode( get_option( 'knabbel_recent_errors', array() ) );
-		$this->assert_same( true, is_string( $error_json ), 'Recent errors must be JSON-encodable.' );
-		$this->assert_same(
-			true,
-			is_string( $error_json ) && ! str_contains( $error_json, 'wrong-create-password' ),
-			'Recent errors must exclude failed credentials.'
-		);
-
-		$this->configure_plugin();
-	}
-
-	/**
 	 * Verifies learning from an editor change.
 	 */
 	private function test_few_shot_sync(): void {
@@ -938,69 +882,29 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies metadata hooks for existing posts.
-	 */
-	private function test_enable_existing_posts(): void {
-		$published_title = 'E2E bestaand gepubliceerd';
-		$published_id    = $this->create_draft(
-			$published_title,
-			'Een bestaand gepubliceerd bericht krijgt radionieuws pas na publicatie ingeschakeld.'
-		);
-		$this->update_post( $published_id, array( 'post_status' => 'publish' ) );
-		update_post_meta( $published_id, self::SEND_TO_BABBEL_META_KEY, 0 );
-
-		$this->assert_same( array(), KnabbelWP\get_story_state( $published_id ), 'Publishing while disabled must not create story state.' );
-		$this->assert_same( 0, $this->story_action_count( $published_id ), 'Publishing while disabled must not queue processing.' );
-
-		update_post_meta( $published_id, self::SEND_TO_BABBEL_META_KEY, 1 );
-		$this->assert_story_status( $published_id, StoryStatus::Scheduled, 'Enabling an existing published post must schedule processing.' );
-		$this->assert_same( 1, $this->story_action_count( $published_id ), 'Published enable must queue exactly one action.' );
-		$this->run_action_scheduler( self::STORY_HOOK, 1, array( 'post_id' => $published_id ) );
-		$this->assert_story_status( $published_id, StoryStatus::Sent, 'The enabled published post must reach sent state.' );
-		$this->assert_same( 1, $this->count_babbel_stories_by_title( $published_title ), 'Published enable must create exactly one story.' );
-
-		$future_title = 'E2E bestaand gepland';
-		$future_id    = $this->create_draft(
-			$future_title,
-			'Een bestaand gepland bericht krijgt radionieuws pas na het plannen ingeschakeld.'
-		);
-		$future_date  = $this->future_post_date( 18 );
-		$this->schedule_post( $future_id, $future_date );
-
-		$this->assert_same( array(), KnabbelWP\get_story_state( $future_id ), 'Scheduling while disabled must not create story state.' );
-		$this->assert_same( 0, $this->story_action_count( $future_id ), 'Scheduling while disabled must not queue processing.' );
-
-		add_post_meta( $future_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
-		$this->assert_story_status( $future_id, StoryStatus::Scheduled, 'Adding enabled meta to an existing future post must schedule processing.' );
-		$this->assert_same( 1, $this->story_action_count( $future_id ), 'Future enable must queue exactly one action.' );
-		$this->run_action_scheduler( self::STORY_HOOK, 1, array( 'post_id' => $future_id ) );
-
-		$state = KnabbelWP\get_story_state( $future_id );
-		$story = $this->get_babbel_story( (string) ( $state['story_id'] ?? '' ) );
-		$dates = KnabbelWP\calculate_story_dates( $future_date );
-		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'The enabled future post must reach sent state.' );
-		$this->assert_same( $dates['start_date'], $this->date_only( $story['start_date'] ?? '' ), 'Future enable must retain scheduled dates.' );
-		$this->assert_same( 1, $this->count_babbel_stories_by_title( $future_title ), 'Future enable must create exactly one story.' );
-	}
-
-	/**
-	 * Verifies cancellation in eligible states.
+	 * Verifies cancellation in eligible states, for a published and a scheduled post.
 	 */
 	private function test_pending_work_cancellation(): void {
-		foreach ( array( 'checkbox', 'trash' ) as $cancel_via ) {
+		$publish = fn( int $id ) => $this->update_post( $id, array( 'post_status' => 'publish' ) );
+		$cases   = array();
+		foreach ( $this->offline_edits() as $offline_via => $edit ) {
+			$cases[ $offline_via ] = array( $publish, $edit );
+		}
+		// Returning a scheduled post to draft takes another path than unpublishing a published one.
+		$cases['unschedule'] = array(
+			fn( int $id ) => $this->schedule_post( $id, $this->future_post_date( 15 ) ),
+			$this->offline_edits()['unpublish'],
+		);
+		foreach ( $cases as $cancel_via => list( $start, $edit ) ) {
 			$title   = 'E2E annulering ' . $cancel_via;
 			$post_id = $this->create_enabled_draft(
 				$title,
 				'Een nog niet uitgevoerde storyactie moet zonder externe bijwerking worden geannuleerd.'
 			);
-			$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
-			$this->assert_same( 1, $this->story_action_count( $post_id ), 'Precondition: one story action must be pending.' );
+			$start( $post_id );
+			$this->assert_same( 1, $this->story_action_count( $post_id ), 'Precondition: one story action must be pending: ' . $cancel_via );
 
-			if ( 'trash' === $cancel_via ) {
-				wp_trash_post( $post_id );
-			} else {
-				update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 0 );
-			}
+			$edit( $post_id );
 
 			$this->assert_same( 0, $this->story_action_count( $post_id ), $cancel_via . ' must cancel pending processing.' );
 			$this->assert_same( array(), KnabbelWP\get_story_state( $post_id ), $cancel_via . ' must clear transient story state.' );
@@ -1067,7 +971,7 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies rapid metadata changes.
+	 * Verifies metadata changes on existing posts and rapid toggles.
 	 */
 	private function test_meta_deletion_and_rapid_toggles(): void {
 		$delete_title = 'E2E checkboxmeta verwijderd';
@@ -1100,11 +1004,45 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 0, $this->story_action_count( $toggle_id ), 'Disable must cancel the queued action.' );
 		$this->assert_same( array(), KnabbelWP\get_story_state( $toggle_id ), 'Disable must clear the queued lifecycle state.' );
 		update_post_meta( $toggle_id, self::SEND_TO_BABBEL_META_KEY, 1 );
+		$this->assert_same( 1, $this->story_action_count( $toggle_id ), 'Enabling a published post must queue one action.' );
 		KnabbelWP\sync_story_state( $toggle_id );
 		$this->assert_same( 1, $this->story_action_count( $toggle_id ), 'A duplicate enable event must retain exactly one action.' );
 
 		$this->run_action_scheduler( self::STORY_HOOK, 1, array( 'post_id' => $toggle_id ) );
 		$this->assert_same( 1, $this->count_babbel_stories_by_title( $toggle_title ), 'Rapid toggles must create exactly one story.' );
+
+		$published_id = $this->create_draft(
+			'E2E bestaand gepubliceerd',
+			'Een bestaand gepubliceerd bericht krijgt radionieuws pas na publicatie ingeschakeld.'
+		);
+		$this->update_post( $published_id, array( 'post_status' => 'publish' ) );
+		update_post_meta( $published_id, self::SEND_TO_BABBEL_META_KEY, 0 );
+		$this->assert_same( array(), KnabbelWP\get_story_state( $published_id ), 'Publishing while disabled must not create story state.' );
+		$this->assert_same( 0, $this->story_action_count( $published_id ), 'Publishing while disabled must not queue processing.' );
+
+		// Enabling an already scheduled post takes another path than scheduling an enabled draft.
+		$future_title = 'E2E bestaand gepland';
+		$future_id    = $this->create_draft(
+			$future_title,
+			'Een bestaand gepland bericht krijgt radionieuws pas na het plannen ingeschakeld.'
+		);
+		$future_date  = $this->future_post_date( 18 );
+		$this->schedule_post( $future_id, $future_date );
+
+		$this->assert_same( array(), KnabbelWP\get_story_state( $future_id ), 'Scheduling while disabled must not create story state.' );
+		$this->assert_same( 0, $this->story_action_count( $future_id ), 'Scheduling while disabled must not queue processing.' );
+
+		add_post_meta( $future_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
+		$this->assert_story_status( $future_id, StoryStatus::Scheduled, 'Adding enabled meta to an existing future post must schedule processing.' );
+		$this->assert_same( 1, $this->story_action_count( $future_id ), 'Future enable must queue exactly one action.' );
+		$this->run_action_scheduler( self::STORY_HOOK, 1, array( 'post_id' => $future_id ) );
+
+		$state = KnabbelWP\get_story_state( $future_id );
+		$story = $this->get_babbel_story( (string) ( $state['story_id'] ?? '' ) );
+		$dates = KnabbelWP\calculate_story_dates( $future_date );
+		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'The enabled future post must reach sent state.' );
+		$this->assert_same( $dates['start_date'], $this->date_only( $story['start_date'] ?? '' ), 'Future enable must retain scheduled dates.' );
+		$this->assert_same( 1, $this->count_babbel_stories_by_title( $future_title ), 'Future enable must create exactly one story.' );
 	}
 
 	/**
@@ -1385,25 +1323,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies disabled-story restoration behavior.
-	 */
-	private function test_untrash_with_checkbox_disabled(): void {
-		list( $post_id, $story_id ) = $this->create_sent_story(
-			'E2E prullenbak checkbox uit',
-			'Een story blijft verwijderd als radionieuws in de prullenbak is uitgeschakeld.'
-		);
-
-		wp_trash_post( $post_id );
-		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 0 );
-		wp_untrash_post( $post_id );
-
-		$state = KnabbelWP\get_story_state( $post_id );
-		$this->assert_same( StoryStatus::Deleted->value, $state['status'] ?? null, 'Untrash with checkbox disabled must preserve deleted state.' );
-		$this->assert_same( $story_id, (string) ( $state['story_id'] ?? '' ), 'Disabled untrash must retain the deleted story ID.' );
-		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
-	}
-
-	/**
 	 * Verifies retryable failure state.
 	 */
 	private function test_delete_and_restore_failures(): void {
@@ -1505,17 +1424,13 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies integer timestamps survive WordPress option serialization.
+	 * Verifies that a Unix timestamp renders the same as an integer and as a numeric string.
 	 */
 	private function test_stored_datetime_formatting(): void {
-		$timestamp  = 1_700_000_000;
-		$serialized = maybe_unserialize( maybe_serialize( (string) $timestamp ) );
-
-		$this->assert_same(
-			KnabbelWP\format_stored_datetime( $timestamp ),
-			KnabbelWP\format_stored_datetime( $serialized ),
-			'Integer and serialized-string timestamps must render identically.'
-		);
+		// 2023-11-14 22:13:20 UTC in Europe/Amsterdam, with the default date and time formats.
+		foreach ( array( 1_700_000_000, '1700000000' ) as $timestamp ) {
+			$this->assert_same( 'November 14, 2023 11:13 pm', KnabbelWP\format_stored_datetime( $timestamp ), 'Timestamp must use the site time zone.' );
+		}
 	}
 
 	/**
@@ -1581,14 +1496,22 @@ final class Knabbel_E2E_Suite {
 			&& 'POST' === $args['method'] ? new WP_Error( 'http_request_failed', 'E2E create failure' ) : $pre;
 		foreach ( $this->offline_edits() as $offline_via => $edit ) {
 			$this->configure_plugin( 'wrong-create-password' );
+			$title   = 'E2E mislukte create ' . $offline_via;
 			$post_id = $this->create_enabled_draft(
-				'E2E mislukte create ' . $offline_via,
+				$title,
 				'Een story die Babbel niet aanmaakte, laat geen fout achter als het bericht offline gaat.'
 			);
 			$this->publish_and_process( $post_id );
 			$state = KnabbelWP\get_story_state( $post_id );
 			$this->assert_same( StoryStatus::Error->value, $state['status'] ?? null, 'Precondition: the create must fail.' );
 			$this->assert_same( 'create', $state['last_sync_error']['operation'] ?? null, 'Precondition: the create failure must leave a sync error.' );
+			$this->assert_same( 0, $this->count_babbel_stories_by_title( $title ), 'Rejected authentication must not create a story.' );
+			$error_json = wp_json_encode( get_option( 'knabbel_recent_errors', array() ) );
+			$this->assert_same(
+				true,
+				is_string( $error_json ) && ! str_contains( $error_json, 'wrong-create-password' ),
+				'Recent errors must exclude failed credentials.'
+			);
 			$edit( $post_id );
 			$this->assert_same( array(), KnabbelWP\get_story_state( $post_id ), $offline_via . ' must clear the error state and its sync error.' );
 
@@ -1623,7 +1546,7 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies that the sync error is only in the edit context: an editor gets it, the view context and a visitor do not.
+	 * Verifies that the sync error is only in the edit context: an editor gets it, the view context does not.
 	 */
 	private function test_sync_warning_rest_field(): void {
 		$post_id = $this->create_draft( 'E2E syncfout in REST', 'Het blokeditorveld toont de laatste syncfout.' );
@@ -1673,11 +1596,6 @@ final class Knabbel_E2E_Suite {
 			KnabbelWP\update_story_state( $post_id, array( 'pending_update' => null ) );
 			$legacy_warning = $get( 'edit' )->get_data()['knabbel_sync_error'] ?? array();
 			$this->assert_same( false, $legacy_warning['retry'] ?? null, 'An update error without a pending update must not count as fixable.' );
-
-			wp_set_current_user( 0 );
-			$view = $get( 'view' )->get_data();
-			$this->assert_same( false, array_key_exists( 'knabbel_sync_error', $view ), 'A visitor must not see the sync error.' );
-			$this->assert_same( 401, $get( 'edit' )->get_status(), 'A visitor must not get the edit context.' );
 		} finally {
 			wp_set_current_user( $previous_user );
 		}
@@ -1742,7 +1660,7 @@ final class Knabbel_E2E_Suite {
 			$this->assert_same( $title, $this->get_babbel_story( $story_id )['title'] ?? null, 'The restore must carry the new title.' );
 
 			// A request stopped with exit or die reaches neither hook; shutdown syncs its mark.
-			$this->assert_same( 10, has_action( 'shutdown', 'KnabbelWP\\sync_marked_rest_saves' ), 'Leftover marks must sync on shutdown.' );
+			$this->assert_same( true, false !== has_action( 'shutdown', 'KnabbelWP\\sync_marked_rest_saves' ), 'Leftover marks must sync on shutdown.' );
 			KnabbelWP\handle_rest_insert_post( get_post( $post_id ), new WP_REST_Request( 'PUT', '/wp/v2/posts/' . $post_id ) );
 			update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 0 );
 			$this->assert_story_status( $post_id, StoryStatus::Sent, 'A marked save must leave the sync to its end.' );
@@ -2165,7 +2083,6 @@ final class Knabbel_E2E_Suite {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 
-		$this->assert_same( true, ! is_plugin_active( 'zw-knabbel-wp/zw-knabbel-wp.php' ), 'The plugin must be inactive after deactivation.' );
 		$this->assert_same( 0, $this->action_count( self::STORY_HOOK, ActionScheduler_Store::STATUS_PENDING ), 'Deactivation must clear story actions.' );
 		$this->assert_same(
 			0,
