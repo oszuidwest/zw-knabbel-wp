@@ -623,15 +623,10 @@ function cleanup_legacy_data(): void {
  * update, so those values count as not sent and go with the next run. A post
  * whose story was still being made gets a run, as its queued action may be gone.
  *
- * Also drops the cached session, so the next login records the plugin's Babbel
- * user, whose deletes the plugin may undo.
- *
  * @since 2.2.0
  */
 function migrate_story_states(): void {
 	global $wpdb;
-
-	babbel_clear_session_cache();
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One pass over every state.
 	$post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", '_zw_knabbel_story_state' ) );

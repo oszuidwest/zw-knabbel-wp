@@ -196,14 +196,13 @@ final class Knabbel_E2E_Suite {
 
 		$this->configure_plugin();
 		KnabbelWP\babbel_clear_session_cache();
-		delete_option( 'knabbel_babbel_user_ids' );
 		$result = KnabbelWP\babbel_test_connection();
 		$this->assert_same( true, $result['success'], 'Valid Babbel credentials must connect.' );
 		$this->assert_same( true, str_contains( $result['message'], 'admin' ), 'Connection result must identify the authenticated user.' );
 		$this->assert_same(
-			array( $this->babbel_user_id( 'admin' ) ),
-			get_option( 'knabbel_babbel_user_ids' ),
-			'A login must remember the Babbel user of the plugin, so its own deletes can be undone.'
+			$this->babbel_user_id( 'admin' ),
+			KnabbelWP\babbel_current_user_id(),
+			'The plugin must know its Babbel user, so its own deletes can be undone.'
 		);
 
 		$this->assert_same( true, ! empty( get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT )['cookies'] ), 'Successful login must cache session cookies.' );
@@ -230,18 +229,6 @@ final class Knabbel_E2E_Suite {
 			'The invalid session cookie must be replaced.'
 		);
 		$this->assert_rate_limited_login_retry();
-
-		// Without the Babbel user of a session, a delete made with it could not be recognized later, so the login fails.
-		KnabbelWP\babbel_clear_session_cache();
-		$no_user = static fn( false|array|WP_Error $pre, array $args, string $url ): false|array|WP_Error
-			=> self::BABBEL_BASE_URL . '/sessions/current' === $url ? new WP_Error( 'http_request_failed', 'E2E no answer' ) : $pre;
-		add_filter( 'pre_http_request', $no_user, 5, 3 );
-		try {
-			$this->assert_same( false, KnabbelWP\babbel_test_connection()['success'], 'A login whose user cannot be read must fail.' );
-		} finally {
-			remove_filter( 'pre_http_request', $no_user, 5 );
-		}
-		$this->assert_same( false, get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ), 'A login whose user cannot be read must not be cached.' );
 	}
 
 	/**
@@ -1314,11 +1301,6 @@ final class Knabbel_E2E_Suite {
 		$calls = $this->babbel_calls( fn() => KnabbelWP\init() );
 		$this->assert_same( array(), $calls, 'The migration must not call Babbel.' );
 		$this->assert_same( true, (bool) get_option( 'knabbel_reconcile_states' ), 'The migration must run once.' );
-		$this->assert_same(
-			false,
-			get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ),
-			'The migration must drop the session, so the next login records the Babbel user.'
-		);
 		$plain   = KnabbelWP\get_story_state( $plain_id );
 		$pending = KnabbelWP\get_story_state( $pending_id );
 		$this->assert_same(

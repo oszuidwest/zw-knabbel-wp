@@ -23,7 +23,6 @@ delete_option( 'knabbel_recent_errors' );
 delete_option( 'knabbel_migration_status_changed_at' );
 delete_option( 'knabbel_few_shot_examples' );
 delete_option( 'knabbel_version' );
-delete_option( 'knabbel_babbel_user_ids' );
 delete_option( 'knabbel_reconcile_states' );
 
 // Clean up any remaining Action Scheduler jobs.

@@ -327,9 +327,16 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
+	$user_id = babbel_current_user_id();
+	if ( is_wp_error( $user_id ) ) {
+		record_failure( $post->ID, $state, $user_id->get_error_message(), 'restore', babbel_error_is_transient( $user_id ) );
+		return;
+	}
+
 	$state['status'] = StoryStatus::Deleted->value;
-	// Deletes from before Babbel kept an audit have no event, and nobody can tell who made those.
-	if ( null === $event || ! in_array( $event['user_id'], babbel_plugin_user_ids(), true ) ) {
+	// Only a delete by the account Knabbel uses now counts. Deletes from before Babbel kept an audit have no event, and
+	// nobody can tell who made those.
+	if ( null === $event || $user_id !== $event['user_id'] ) {
 		record_failure(
 			$post->ID,
 			$state,

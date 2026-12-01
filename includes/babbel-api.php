@@ -103,12 +103,6 @@ function babbel_get_session_cookies(): array|\WP_Error {
 			return new \WP_Error( 'no_cookies', __( 'No session cookies received', 'zw-knabbel-wp' ) );
 		}
 
-		// Without the user, a delete made with this session could not be recognized as Knabbel's own later.
-		$remembered = babbel_remember_session_user( $credentials['base_url'], $cookies );
-		if ( is_wp_error( $remembered ) ) {
-			return $remembered;
-		}
-
 		// Babbel sessions last 24 hours; renew an hour early. A 401 still forces a new login.
 		set_transient(
 			KNABBEL_SESSION_TRANSIENT,
@@ -135,21 +129,16 @@ function babbel_clear_session_cache(): void {
 }
 
 /**
- * Adds the Babbel user of a new session to the accounts the plugin has used.
- *
- * Knabbel restores a deleted story only when one of these accounts deleted it,
- * also after the plugin moved to another account.
+ * Returns the Babbel user the plugin is logged in as.
  *
  * @since 2.2.0
- * @param string                      $base_url Babbel API base URL.
- * @param array<int, \WP_Http_Cookie> $cookies  Cookies of the new session.
- * @return true|\WP_Error True, or WP_Error when Babbel did not say who the user is.
+ * @return int|\WP_Error The Babbel user ID, or WP_Error on failure.
  */
-function babbel_remember_session_user( string $base_url, array $cookies ): true|\WP_Error {
-	$response = wp_remote_get(
-		$base_url . '/sessions/current',
+function babbel_current_user_id(): int|\WP_Error {
+	$response = babbel_make_authenticated_request(
+		babbel_get_credentials()['base_url'] . '/sessions/current',
 		array(
-			'cookies' => $cookies,
+			'method'  => 'GET',
 			'timeout' => 30,
 		)
 	);
@@ -161,23 +150,7 @@ function babbel_remember_session_user( string $base_url, array $cookies ): true|
 	if ( 200 !== $status || ! is_int( $user_id ) ) {
 		return new \WP_Error( 'session_user', __( 'Babbel did not say which user is logged in', 'zw-knabbel-wp' ), array( 'status' => $status ) );
 	}
-
-	$user_ids = babbel_plugin_user_ids();
-	if ( ! in_array( $user_id, $user_ids, true ) ) {
-		$user_ids[] = $user_id;
-		update_option( 'knabbel_babbel_user_ids', $user_ids, false );
-	}
-	return true;
-}
-
-/**
- * Returns the Babbel users the plugin has logged in as.
- *
- * @since 2.2.0
- * @return list<int> Babbel user IDs.
- */
-function babbel_plugin_user_ids(): array {
-	return array_values( array_filter( (array) get_option( 'knabbel_babbel_user_ids', array() ), 'is_int' ) );
+	return $user_id;
 }
 
 /**
