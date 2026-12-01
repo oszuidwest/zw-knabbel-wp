@@ -40,7 +40,7 @@ function register_post_hooks(): void {
 		)
 	);
 
-	// The block editor shows the last sync error; it comes back with every save response, empty while a run is due.
+	// The block editor shows the last sync error; it comes back with every save response, empty while a run is running or due.
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_sync_warning_field' );
 
 	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\\handle_post_saved', 10, 2 );

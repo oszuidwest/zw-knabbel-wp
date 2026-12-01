@@ -27,8 +27,9 @@ delete_option( 'knabbel_reconcile_states' );
 
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
-	as_unschedule_all_actions( 'knabbel_reconcile_story', array(), 'zw-knabbel-wp' );
-	as_unschedule_all_actions( 'knabbel_process_story', array(), 'zw-knabbel-wp' );
+	// Hook only: with a group, only actions without args match, and story runs have the post ID as args.
+	as_unschedule_all_actions( 'knabbel_reconcile_story' );
+	as_unschedule_all_actions( 'knabbel_process_story' );
 	as_unschedule_all_actions( 'knabbel_sync_few_shot_examples', array(), 'zw-knabbel-wp' );
 }
 

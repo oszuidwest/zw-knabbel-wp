@@ -29,7 +29,7 @@ const MAX_ATTEMPTS = 6;
  * Queues a run for a post, unless a pending run will start by then.
  *
  * A running run does not count: it may have read the post before the change.
- * Two requests can both queue a run; the lock makes the second one wait.
+ * Two requests can both queue a run; a run that finds the post locked queues itself a minute later.
  *
  * @since 2.2.0
  * @param int $post_id Post ID.
@@ -359,7 +359,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 		record_failure(
 			$post->ID,
 			$state,
-			__( 'The story for this post was deleted in Babbel, not by Knabbel. To send it again, restore it in Babbel.', 'zw-knabbel-wp' ),
+			__( 'The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel.', 'zw-knabbel-wp' ),
 			'restore',
 			false,
 			false

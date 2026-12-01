@@ -37,7 +37,7 @@ final class Knabbel_E2E_Suite {
 		'username' => 'knabbelother',
 		'password' => 'AndereRedacteur1',
 	);
-	private const DELETED_ELSEWHERE = 'The story for this post was deleted in Babbel, not by Knabbel. To send it again, restore it in Babbel.';
+	private const DELETED_ELSEWHERE = 'The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel.';
 
 	/**
 	 * Session cookies of the independent Babbel clients, keyed by 'admin' and 'other'.
