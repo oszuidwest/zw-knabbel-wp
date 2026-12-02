@@ -612,6 +612,9 @@ final class Knabbel_E2E_Suite {
 	 */
 	private function test_switch_off_and_on(): void {
 		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E uit- en aanzetten', 'Radionieuws gaat uit en weer aan.' );
+		// Published days ago, so a restore that took the post day would send a window in the past.
+		$this->schedule_post( $post_id, wp_date( 'Y-m-d H:i:s', strtotime( '-4 days' ) ) );
+		$this->run_story( $post_id );
 		// As if the story was made days ago: its window has passed, so a restore must work it out again.
 		$this->update_in_babbel(
 			$story_id,
@@ -635,7 +638,11 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( $this->babbel_user_id( 'admin' ), $event['user_id'] ?? null, 'Precondition: the plugin account must have made the delete.' );
 
 		add_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
+		$before = KnabbelWP\calculate_story_dates( 'now' );
 		$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		$after  = KnabbelWP\calculate_story_dates( 'now' );
+		// Midnight can pass during the run; the window of either day is right.
+		$window = ( $writes[0][1]['start_date'] ?? null ) === $after['start_date'] ? $after : $before;
 		$this->assert_same(
 			array(
 				array(
@@ -644,7 +651,7 @@ final class Knabbel_E2E_Suite {
 						array(
 							'deleted_at'      => '',
 							'delete_event_id' => $event['id'] ?? null,
-						) + KnabbelWP\calculate_story_dates( 'now' )
+						) + $window
 					),
 				),
 			),
@@ -657,7 +664,7 @@ final class Knabbel_E2E_Suite {
 			array( $state['status'] ?? null, $state['message'] ?? null, $state['last_sync_error'] ?? null ),
 			'The restored story must be sent without an error.'
 		);
-		$this->assert_story_window( $story_id, 'now', 'The restored story must get the window of today.' );
+		$this->assert_story_dates_in_window( $this->get_babbel_story( $story_id ), $before, $after, 'The restored story must get the window of today.' );
 	}
 
 	/**
@@ -984,6 +991,8 @@ final class Knabbel_E2E_Suite {
 				'The editor must see the error while the retry waits.'
 			);
 
+			$this->assert_retry_delay( $post_id, MINUTE_IN_SECONDS );
+
 			// The title goes back in WordPress while the failed update may have reached Babbel, so the retry sends it.
 			$this->update_post( $post_id, array( 'post_title' => 'E2E tijdelijke fout' ) );
 			$this->assert_same( 2, $this->story_action_count( $post_id ), 'A save must queue a run now next to the waiting retry.' );
@@ -1092,6 +1101,19 @@ final class Knabbel_E2E_Suite {
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
 			'The run queued by the switch-off must have nothing to do.'
 		);
+
+		$title   = 'E2E artikel herschreven tijdens generatie';
+		$post_id = $this->process_with_edit_during_ai_call(
+			$title,
+			fn( int $id ) => $this->update_post( $id, array( 'post_content' => 'Het artikel is herschreven.' ) )
+		);
+		$this->assert_same(
+			array( 0, StoryStatus::Processing->value ),
+			array( $this->count_babbel_stories_by_title( $title ), KnabbelWP\get_story_state( $post_id )['status'] ?? null ),
+			'A post whose article changed during generation must not get a story from the old article.'
+		);
+		$this->run_story( $post_id );
+		$this->assert_same( 1, $this->count_babbel_stories_by_title( $title ), 'The next run must make the story from the new article.' );
 
 		$date     = $this->future_post_date( 10 );
 		$post_id  = $this->process_with_edit_during_ai_call(
@@ -1289,6 +1311,8 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 		$legacy( $scheduled_id, array( 'status' => StoryStatus::Scheduled->value ) );
+		// Queued by the older version before the update.
+		as_schedule_single_action( time(), self::LEGACY_STORY_HOOK, array( 'post_id' => $pending_id ), self::ACTION_GROUP );
 
 		delete_option( 'knabbel_reconcile_states' );
 		$calls = $this->babbel_calls( fn() => KnabbelWP\init() );
@@ -1312,14 +1336,13 @@ final class Knabbel_E2E_Suite {
 			'The migration must record the sent values, and leave the values of a pending update unsent.'
 		);
 		$this->assert_same(
-			array( 0, 0, 1 ),
+			array( 0, 1, 1 ),
 			array( $this->story_action_count( $plain_id ), $this->story_action_count( $pending_id ), $this->story_action_count( $scheduled_id ) ),
-			'The migration must queue a run only for a state whose run had not finished.'
+			'The migration must keep the queued legacy run and queue a run only for a state whose run had not finished.'
 		);
 		$this->run_story( $scheduled_id );
 		$this->assert_story_status( $scheduled_id, StoryStatus::Sent, 'The queued run must create the story of a scheduled legacy state.' );
 
-		as_schedule_single_action( time(), self::LEGACY_STORY_HOOK, array( 'post_id' => $pending_id ), self::ACTION_GROUP );
 		$writes = $this->babbel_writes(
 			function () use ( $pending_id ): void {
 				$this->assert_same(
@@ -1621,11 +1644,24 @@ final class Knabbel_E2E_Suite {
 	 * @param int $delay   Expected seconds from now.
 	 */
 	private function run_retry( int $post_id, int $delay ): void {
-		$args    = array( 'post_id' => $post_id );
+		$this->assert_retry_delay( $post_id, $delay );
+		$args = array( 'post_id' => $post_id );
+		as_unschedule_all_actions( self::STORY_HOOK, $args, self::ACTION_GROUP );
+		as_schedule_single_action( time(), self::STORY_HOOK, $args, self::ACTION_GROUP );
+		$this->run_story( $post_id );
+	}
+
+	/**
+	 * Asserts that one retry is queued for a post, after the given delay.
+	 *
+	 * @param int $post_id Post ID.
+	 * @param int $delay   Expected delay in seconds.
+	 */
+	private function assert_retry_delay( int $post_id, int $delay ): void {
 		$pending = as_get_scheduled_actions(
 			array(
 				'hook'     => self::STORY_HOOK,
-				'args'     => $args,
+				'args'     => array( 'post_id' => $post_id ),
 				'group'    => self::ACTION_GROUP,
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
 				'per_page' => -1,
@@ -1634,10 +1670,6 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 1, count( $pending ), 'One retry must be queued.' );
 		$wait = reset( $pending )->get_schedule()->get_date()->getTimestamp() - time();
 		$this->assert_same( true, abs( $wait - $delay ) <= 10, sprintf( 'The retry must wait %d seconds, not %d.', $delay, $wait ) );
-
-		as_unschedule_all_actions( self::STORY_HOOK, $args, self::ACTION_GROUP );
-		as_schedule_single_action( time(), self::STORY_HOOK, $args, self::ACTION_GROUP );
-		$this->run_story( $post_id );
 	}
 
 	/**

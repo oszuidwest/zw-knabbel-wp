@@ -569,12 +569,13 @@ function babbel_list( string $path, array $query ): array|\WP_Error {
 		return new \WP_Error( 'json_error', __( 'Invalid API response', 'zw-knabbel-wp' ), array( 'status' => $response_code ) );
 	}
 
-	if ( ! is_array( $decoded ) || ! isset( $decoded['data'] ) || ! is_array( $decoded['data'] ) ) {
+	// An item that is not an object makes the whole list unreliable, as a missing story could hide in it.
+	if ( ! is_array( $decoded['data'] ?? null ) || ! array_all( $decoded['data'], static fn( mixed $item ): bool => is_array( $item ) ) ) {
 		log( 'error', 'BabbelApi', 'Invalid list in Babbel API response', array( 'endpoint' => $path ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ), array( 'status' => $response_code ) );
 	}
 
-	return array_values( array_filter( $decoded['data'], 'is_array' ) );
+	return array_values( $decoded['data'] );
 }
 
 /**

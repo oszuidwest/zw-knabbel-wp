@@ -290,21 +290,28 @@ function log( string $level, string $component, string $message, array $context 
  * @since 2.2.0
  * @param int                  $post_id The post ID.
  * @param array<string, mixed> $state   The full story state.
+ * @return bool False when the state could not be written.
  *
  * @phpstan-param StoryState $state
  */
-function save_story_state( int $post_id, array $state ): void {
+function save_story_state( int $post_id, array $state ): bool {
+	global $wpdb;
+
 	$old              = get_story_state( $post_id );
 	$state['post_id'] = $post_id;
 	if ( ( $old['status'] ?? null ) !== ( $state['status'] ?? null ) ) {
 		$state['status_changed_at'] = current_time( 'mysql' );
 	}
 	if ( $state === $old ) {
-		return;
+		return true;
 	}
 
-	// update_post_meta() unslashes the value, which would drop backslashes from a title.
-	update_post_meta( $post_id, '_zw_knabbel_story_state', wp_slash( $state ) );
+	// update_post_meta() unslashes the value, which would drop backslashes from a title. It also gives false for an
+	// unchanged value, so only a query error counts as a failed write.
+	if ( false === update_post_meta( $post_id, '_zw_knabbel_story_state', wp_slash( $state ) ) && '' !== $wpdb->last_error ) {
+		log( 'error', 'Reconcile', 'Could not store a story state', array( 'post_id' => $post_id ) );
+		return false;
+	}
 
 	/**
 	 * Fires when story state is changed.
@@ -316,6 +323,7 @@ function save_story_state( int $post_id, array $state ): void {
 	 * @param array $old       The previous story state array.
 	 */
 	do_action( 'knabbel_story_state_changed', $post_id, $state, $old );
+	return true;
 }
 
 /**
@@ -634,31 +642,40 @@ function cleanup_legacy_data(): void {
  * whose story was still being made gets a run, as its queued action may be gone.
  *
  * @since 2.2.0
- * @return bool True when every state is migrated; false when a post was locked, so a later request runs the pass again.
+ * @return bool True when every state is migrated; false when the query, a post lock or a write failed, so a later
+ *              request runs the pass again.
  */
 function migrate_story_states(): bool {
 	global $wpdb;
 
-	// Only states without the serialized 'synced' key, so a pass after one that stopped halfway reads only what is left.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One pass over the states.
-	$rows     = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value NOT LIKE %s",
-			'_zw_knabbel_story_state',
-			'%' . $wpdb->esc_like( 's:6:"synced"' ) . '%'
-		)
-	);
-	$post_ids = array_map( 'intval', $rows );
-	$done     = true;
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", '_zw_knabbel_story_state' ) );
+	if ( '' !== $wpdb->last_error ) {
+		return false;
+	}
+	// Only the states without synced values, so a pass after one that stopped halfway loads only what is left.
+	$post_ids = array();
+	foreach ( $rows as $row ) {
+		$state = maybe_unserialize( $row->meta_value );
+		if ( ! is_array( $state ) || ! array_key_exists( 'synced', $state ) ) {
+			$post_ids[] = (int) $row->post_id;
+		}
+	}
+
+	$done = true;
 	foreach ( array_chunk( $post_ids, 500 ) as $chunk ) {
-		// Loads the posts and their meta in two queries per chunk instead of two per post.
-		_prime_post_caches( $chunk, false, true );
+		// Loads the posts in one query per chunk instead of one per post.
+		_prime_post_caches( $chunk, false, false );
 		foreach ( $chunk as $post_id ) {
-			if ( array_key_exists( 'synced', get_story_state( $post_id ) ) ) {
-				continue;
-			}
-			// Under the lock of a run, so neither overwrites the other. A locked post waits for the next pass.
-			$done = with_post_lock( $post_id, __NAMESPACE__ . '\\migrate_story_state' ) && $done;
+			// Under the lock of a run, so neither overwrites the other. A locked post or a failed write waits for the next pass.
+			$migrated = false;
+			$locked   = with_post_lock(
+				$post_id,
+				static function ( int $id ) use ( &$migrated ): void {
+					$migrated = migrate_story_state( $id );
+				}
+			);
+			$done     = $locked && $migrated && $done;
 		}
 	}
 	return $done;
@@ -669,13 +686,14 @@ function migrate_story_states(): bool {
  *
  * @since 2.2.0
  * @param int $post_id The post ID.
+ * @return bool False when the run could not be queued or the state not written.
  */
-function migrate_story_state( int $post_id ): void {
+function migrate_story_state( int $post_id ): bool {
 	wp_cache_delete( $post_id, 'post_meta' );
 	$state = get_story_state( $post_id );
 	$post  = get_post( $post_id );
 	if ( ! $post || array_key_exists( 'synced', $state ) ) {
-		return;
+		return true;
 	}
 
 	$pending         = $state['pending_update'] ?? array();
@@ -688,10 +706,11 @@ function migrate_story_state( int $post_id ): void {
 	}
 	unset( $state['pending_update'] );
 	// Queued first: a request that stops in between leaves the state unmigrated, so the next pass queues again.
-	if ( in_array( $state['status'] ?? '', array( StoryStatus::Scheduled->value, StoryStatus::Processing->value ), true ) ) {
-		queue_reconcile( $post_id );
+	$unfinished = in_array( $state['status'] ?? '', array( StoryStatus::Scheduled->value, StoryStatus::Processing->value ), true );
+	if ( $unfinished && ! queue_reconcile( $post_id ) ) {
+		return false;
 	}
-	save_story_state( $post_id, $state );
+	return save_story_state( $post_id, $state );
 }
 
 /**

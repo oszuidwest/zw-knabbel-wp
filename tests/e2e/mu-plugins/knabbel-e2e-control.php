@@ -16,6 +16,9 @@ if ( ! function_exists( 'wp_get_environment_type' ) || 'local' !== wp_get_enviro
 	return;
 }
 
+// Only a control run executes queued work, so a test sees the queue as a save left it.
+add_filter( 'action_scheduler_allow_async_request_runner', '__return_false' );
+
 /**
  * Runs due actions and fails on errors.
  *

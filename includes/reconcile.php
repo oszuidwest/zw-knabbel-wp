@@ -34,8 +34,9 @@ const MAX_ATTEMPTS = 6;
  * @since 2.2.0
  * @param int $post_id Post ID.
  * @param int $delay   Seconds from now.
+ * @return bool False when the run could not be queued.
  */
-function queue_reconcile( int $post_id, int $delay = 0 ): void {
+function queue_reconcile( int $post_id, int $delay = 0 ): bool {
 	$at      = time() + $delay;
 	$pending = \as_get_scheduled_actions(
 		array(
@@ -49,13 +50,11 @@ function queue_reconcile( int $post_id, int $delay = 0 ): void {
 		),
 		'ids'
 	);
-	if ( array() !== $pending ) {
-		return;
+	if ( array() !== $pending || \as_schedule_single_action( $at, RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
+		return true;
 	}
-
-	if ( ! \as_schedule_single_action( $at, RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
-		log( 'error', 'Reconcile', 'Could not queue a story run', array( 'post_id' => $post_id ) );
-	}
+	log( 'error', 'Reconcile', 'Could not queue a story run', array( 'post_id' => $post_id ) );
+	return false;
 }
 
 /**
@@ -255,12 +254,18 @@ function create_story( \WP_Post $post, array $state ): void {
 	);
 	save_story_state( $post_id, $state );
 
-	$generated = ai_generate_content( wp_strip_all_tags( $post->post_content ), $post_id );
+	$article   = wp_strip_all_tags( $post->post_content );
+	$generated = ai_generate_content( $article, $post_id );
 
 	// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
 	$post = fresh_post( $post_id );
 	if ( ! $post || ! post_wants_story( $post ) ) {
 		delete_story_state( $post_id );
+		return;
+	}
+	if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
+		// The text was made from the old article; the next run makes it again.
+		queue_reconcile( $post_id );
 		return;
 	}
 
