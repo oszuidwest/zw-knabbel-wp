@@ -281,6 +281,65 @@ function babbel_make_authenticated_request( string $url, array $args = array() )
 }
 
 /**
+ * Sends a story write to Babbel.
+ *
+ * @since 2.2.0
+ * @param string                    $method   HTTP method.
+ * @param string                    $path     Path under the API base URL.
+ * @param array<string, mixed>|null $payload  JSON body, or null for none.
+ * @param int                       $expected HTTP status of a success.
+ * @param array<string, mixed>      $context  Log context, such as the post or story ID.
+ * @param string                    $done     Message of a success.
+ * @return array{success: bool, message: string, transient?: bool, code?: string, body?: string} The result, with the answer
+ *                                                                                              body on success.
+ *
+ * @phpstan-return BabbelApiResponse
+ */
+function babbel_write( string $method, string $path, ?array $payload, int $expected, array $context, string $done ): array {
+	$context['endpoint'] = babbel_get_credentials()['base_url'] . $path;
+	$args                = array(
+		'method'  => $method,
+		'timeout' => 30,
+	);
+	if ( null !== $payload ) {
+		$json = wp_json_encode( $payload );
+		if ( false === $json ) {
+			log( 'error', 'BabbelApi', 'Could not encode a Babbel request', $context );
+			return array(
+				'success' => false,
+				'message' => __( 'Could not encode story data', 'zw-knabbel-wp' ),
+			);
+		}
+		$args['headers'] = array( 'Content-Type' => 'application/json' );
+		$args['body']    = $json;
+	}
+
+	$response = babbel_make_authenticated_request( $context['endpoint'], $args );
+	if ( is_wp_error( $response ) ) {
+		log( 'error', 'BabbelApi', "Babbel API $method request failed", $context + array( 'error' => $response->get_error_message() ) );
+		return babbel_failure( $response, __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message() );
+	}
+
+	$status = (int) wp_remote_retrieve_response_code( $response );
+	$body   = wp_remote_retrieve_body( $response );
+	if ( $expected !== $status ) {
+		$context += array(
+			'response_code' => $status,
+			'response_body' => substr( $body, 0, 500 ),
+		);
+		log( 'error', 'BabbelApi', "Babbel API $method HTTP error", $context );
+		return babbel_failure( $status, babbel_error_message( $status, $body ), $body );
+	}
+
+	log( 'info', 'BabbelApi', "Babbel API $method succeeded", $context );
+	return array(
+		'success' => true,
+		'message' => $done,
+		'body'    => $body,
+	);
+}
+
+/**
  * Creates a story through the Babbel API.
  *
  * @since 0.1.0
@@ -295,9 +354,6 @@ function babbel_make_authenticated_request( string $url, array $args = array() )
  * @phpstan-return BabbelApiResponse
  */
 function babbel_create_story( array $story_data ): array {
-	$credentials = babbel_get_credentials();
-	$endpoint    = $credentials['base_url'] . '/stories';
-
 	$payload = array(
 		'title'        => $story_data['title'],
 		'text'         => $story_data['text'],
@@ -308,143 +364,33 @@ function babbel_create_story( array $story_data ): array {
 		'external_id'  => $story_data['external_id'],
 		'external_url' => $story_data['external_url'],
 	);
-
-	// Add metadata if provided.
 	if ( isset( $story_data['metadata'] ) ) {
 		$payload['metadata'] = $story_data['metadata'];
 	}
 
-	try {
-		$json_body = wp_json_encode( $payload );
-		if ( false === $json_body ) {
-			log(
-				'error',
-				'BabbelApi',
-				'Could not encode story data',
-				array(
-					'post_id' => $story_data['external_id'],
-				)
-			);
-			return array(
-				'success' => false,
-				'message' => __( 'Could not encode story data', 'zw-knabbel-wp' ),
-			);
-		}
-	} catch ( \JsonException $e ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Could not encode story data',
-			array(
-				'post_id'    => $story_data['external_id'],
-				'json_error' => $e->getMessage(),
-			)
-		);
-		return array(
-			'success' => false,
-			'message' => __( 'Could not encode story data', 'zw-knabbel-wp' ),
-		);
+	$context = array( 'post_id' => $story_data['external_id'] );
+	$result  = babbel_write( 'POST', '/stories', $payload, 201, $context, __( 'Story created successfully', 'zw-knabbel-wp' ) );
+	if ( ! $result['success'] ) {
+		return $result;
 	}
 
-	$args = array(
-		'method'  => 'POST',
-		'headers' => array( 'Content-Type' => 'application/json' ),
-		'body'    => $json_body,
-		'timeout' => 30,
-	);
-
-		$response = babbel_make_authenticated_request( $endpoint, $args );
-
-	if ( is_wp_error( $response ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API request failed',
-			array(
-				'post_id'  => $story_data['external_id'],
-				'endpoint' => $endpoint,
-				'error'    => $response->get_error_message(),
-			)
-		);
-		return babbel_failure( $response, __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message() );
-	}
-
-		$response_code = wp_remote_retrieve_response_code( $response );
-		$body          = wp_remote_retrieve_body( $response );
-
-	if ( 201 !== $response_code ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API HTTP error',
-			array(
-				'post_id'       => $story_data['external_id'],
-				'endpoint'      => $endpoint,
-				'response_code' => $response_code,
-				'response_body' => substr( $body, 0, 500 ),
-			)
-		);
-		return babbel_failure( $response_code, babbel_error_message( $response_code, $body ), $body );
-	}
-
-	try {
-		$decoded = json_decode( $body, true, 512, JSON_THROW_ON_ERROR );
-	} catch ( \JsonException $e ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Invalid JSON response from Babbel API',
-			array(
-				'post_id'       => $story_data['external_id'],
-				'endpoint'      => $endpoint,
-				'response_body' => substr( $body, 0, 500 ),
-				'json_error'    => $e->getMessage(),
-			)
-		);
+	$id = json_decode( $result['body'] ?? '', true )['id'] ?? null;
+	if ( ! is_int( $id ) ) {
+		log( 'error', 'BabbelApi', 'No story ID in Babbel API response', $context + array( 'response_body' => substr( $result['body'] ?? '', 0, 500 ) ) );
 		return array(
 			'success'   => false,
-			'message'   => __( 'Invalid API response', 'zw-knabbel-wp' ),
+			'message'   => __( 'No story ID received from API', 'zw-knabbel-wp' ),
 			// Babbel made the story; a retry finds it by its external ID.
 			'transient' => true,
 		);
 	}
 
-	if ( ! is_int( $decoded['id'] ?? null ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'No story ID in Babbel API response',
-			array(
-				'post_id'  => $story_data['external_id'],
-				'endpoint' => $endpoint,
-				'response' => $decoded,
-			)
-		);
-		return array(
-			'success'   => false,
-			'message'   => __( 'No story ID received from API', 'zw-knabbel-wp' ),
-			'transient' => true,
-		);
-	}
-
-		// Log successful story creation.
-		log(
-			'info',
-			'BabbelApi',
-			'Story successfully created in Babbel API',
-			array(
-				'story_id' => $decoded['id'],
-				'endpoint' => $endpoint,
-			)
-		);
-
-		return array(
-			'success'  => true,
-			'story_id' => (string) $decoded['id'],
-			'message'  => __( 'Story created successfully', 'zw-knabbel-wp' ),
-		);
+	return array(
+		'success'  => true,
+		'message'  => $result['message'],
+		'story_id' => (string) $id,
+	);
 }
-
 
 /**
  * Tests the Babbel API connection.
@@ -505,86 +451,8 @@ function babbel_test_connection(): array {
  * @phpstan-return BabbelApiResponse
  */
 function babbel_update_story( string $story_id, array $story_data ): array {
-	$credentials = babbel_get_credentials();
-	$endpoint    = $credentials['base_url'] . '/stories/' . $story_id;
-
-	if ( array() === $story_data ) {
-		return array(
-			'success' => false,
-			'message' => __( 'No data to update', 'zw-knabbel-wp' ),
-		);
-	}
-
-	try {
-		$json_body = wp_json_encode( $story_data );
-		if ( false === $json_body ) {
-			return array(
-				'success' => false,
-				'message' => __( 'Could not encode update data', 'zw-knabbel-wp' ),
-			);
-		}
-	} catch ( \JsonException $e ) {
-		return array(
-			'success' => false,
-			'message' => __( 'Could not encode update data', 'zw-knabbel-wp' ),
-		);
-	}
-
-	$args = array(
-		'method'  => 'PUT',
-		'headers' => array( 'Content-Type' => 'application/json' ),
-		'body'    => $json_body,
-		'timeout' => 30,
-	);
-
-	$response = babbel_make_authenticated_request( $endpoint, $args );
-
-	if ( is_wp_error( $response ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API update request failed',
-			array(
-				'endpoint' => $endpoint,
-				'story_id' => $story_id,
-				'error'    => $response->get_error_message(),
-			)
-		);
-		return babbel_failure( $response, __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message() );
-	}
-
-	$response_code = wp_remote_retrieve_response_code( $response );
-	$body          = wp_remote_retrieve_body( $response );
-
-	if ( 200 !== $response_code ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API update HTTP error',
-			array(
-				'endpoint'      => $endpoint,
-				'story_id'      => $story_id,
-				'response_code' => $response_code,
-				'response_body' => substr( $body, 0, 500 ),
-			)
-		);
-		return babbel_failure( $response_code, babbel_error_message( $response_code, $body ), $body );
-	}
-
-	log(
-		'info',
-		'BabbelApi',
-		'Story successfully updated in Babbel API',
-		array(
-			'story_id' => $story_id,
-			'endpoint' => $endpoint,
-		)
-	);
-
-	return array(
-		'success' => true,
-		'message' => __( 'Story updated successfully', 'zw-knabbel-wp' ),
-	);
+	$context = array( 'story_id' => $story_id );
+	return babbel_write( 'PUT', '/stories/' . $story_id, $story_data, 200, $context, __( 'Story updated successfully', 'zw-knabbel-wp' ) );
 }
 
 /**
@@ -599,62 +467,8 @@ function babbel_update_story( string $story_id, array $story_data ): array {
  * @phpstan-return BabbelApiResponse
  */
 function babbel_delete_story( string $story_id ): array {
-	$credentials = babbel_get_credentials();
-	$endpoint    = $credentials['base_url'] . '/stories/' . $story_id;
-
-	$args = array(
-		'method'  => 'DELETE',
-		'timeout' => 30,
-	);
-
-	$response = babbel_make_authenticated_request( $endpoint, $args );
-
-	if ( is_wp_error( $response ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API delete request failed',
-			array(
-				'endpoint' => $endpoint,
-				'story_id' => $story_id,
-				'error'    => $response->get_error_message(),
-			)
-		);
-		return babbel_failure( $response, __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message() );
-	}
-
-	$response_code = wp_remote_retrieve_response_code( $response );
-	$body          = wp_remote_retrieve_body( $response );
-
-	if ( 204 !== $response_code ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API delete HTTP error',
-			array(
-				'endpoint'      => $endpoint,
-				'story_id'      => $story_id,
-				'response_code' => $response_code,
-				'response_body' => substr( $body, 0, 500 ),
-			)
-		);
-		return babbel_failure( $response_code, babbel_error_message( $response_code, $body ), $body );
-	}
-
-	log(
-		'info',
-		'BabbelApi',
-		'Story successfully deleted from Babbel API',
-		array(
-			'story_id' => $story_id,
-			'endpoint' => $endpoint,
-		)
-	);
-
-	return array(
-		'success' => true,
-		'message' => __( 'Story deleted successfully', 'zw-knabbel-wp' ),
-	);
+	$context = array( 'story_id' => $story_id );
+	return babbel_write( 'DELETE', '/stories/' . $story_id, null, 204, $context, __( 'Story deleted successfully', 'zw-knabbel-wp' ) );
 }
 
 /**
@@ -674,85 +488,13 @@ function babbel_delete_story( string $story_id ): array {
  * @phpstan-return BabbelApiResponse
  */
 function babbel_restore_story( string $story_id, array $story_data, int $delete_event_id ): array {
-	$credentials = babbel_get_credentials();
-	$endpoint    = $credentials['base_url'] . '/stories/' . $story_id;
-
 	// An empty deleted_at restores the story, but only while that delete event is its current deletion.
 	$payload = array(
 		'deleted_at'      => '',
 		'delete_event_id' => $delete_event_id,
 	) + $story_data;
-
-	try {
-		$json_body = wp_json_encode( $payload );
-		if ( false === $json_body ) {
-			return array(
-				'success' => false,
-				'message' => __( 'Could not encode restore data', 'zw-knabbel-wp' ),
-			);
-		}
-	} catch ( \JsonException $e ) {
-		return array(
-			'success' => false,
-			'message' => __( 'Could not encode restore data', 'zw-knabbel-wp' ),
-		);
-	}
-
-	$args = array(
-		'method'  => 'PATCH',
-		'headers' => array( 'Content-Type' => 'application/json' ),
-		'body'    => $json_body,
-		'timeout' => 30,
-	);
-
-	$response = babbel_make_authenticated_request( $endpoint, $args );
-
-	if ( is_wp_error( $response ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API restore request failed',
-			array(
-				'endpoint' => $endpoint,
-				'story_id' => $story_id,
-				'error'    => $response->get_error_message(),
-			)
-		);
-		return babbel_failure( $response, __( 'API connection failed: ', 'zw-knabbel-wp' ) . $response->get_error_message() );
-	}
-
-	$response_code = wp_remote_retrieve_response_code( $response );
-	$body          = wp_remote_retrieve_body( $response );
-
-	if ( 200 !== $response_code ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API restore HTTP error',
-			array(
-				'endpoint'      => $endpoint,
-				'story_id'      => $story_id,
-				'response_code' => $response_code,
-				'response_body' => substr( $body, 0, 500 ),
-			)
-		);
-		return babbel_failure( $response_code, babbel_error_message( $response_code, $body ), $body );
-	}
-
-	log(
-		'info',
-		'BabbelApi',
-		'Story successfully restored in Babbel API',
-		array(
-			'story_id' => $story_id,
-			'endpoint' => $endpoint,
-		)
-	);
-
-	return array(
-		'success' => true,
-		'message' => __( 'Story restored successfully', 'zw-knabbel-wp' ),
-	);
+	$context = array( 'story_id' => $story_id );
+	return babbel_write( 'PATCH', '/stories/' . $story_id, $payload, 200, $context, __( 'Story restored successfully', 'zw-knabbel-wp' ) );
 }
 
 /**
