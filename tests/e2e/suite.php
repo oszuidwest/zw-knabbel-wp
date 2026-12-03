@@ -1644,6 +1644,7 @@ final class Knabbel_E2E_Suite {
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		$this->assert_same( 1, $this->action_count( self::SWEEP_HOOK, ActionScheduler_Store::STATUS_PENDING ), 'Activation must schedule the sweep once.' );
+		$this->assert_same( false, get_option( 'knabbel_last_sweep' ), 'Deactivation must make the next sweep read every post.' );
 		$this->assert_same(
 			array( 0, 0, 0, 0 ),
 			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $given_up_id ) ),
@@ -1680,22 +1681,29 @@ final class Knabbel_E2E_Suite {
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $deleted_story );
 		$this->assert_story_status( $new_id, StoryStatus::Sent, 'The run the sweep queued must create the story.' );
 
-		// A post changed before the last sweep is not read again; the first sweep reads every post.
+		// A post whose run was lost three hours ago, and that goes live with or without a save.
 		$old_id = $this->create_enabled_draft( 'E2E sweep oud', 'Ging lang geleden live, maar de run ging verloren.' );
 		$this->update_post( $old_id, array( 'post_status' => 'publish' ) );
-		as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $old_id ), self::ACTION_GROUP );
-		$old = gmdate( 'Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS );
-		$wpdb->update(
-			$wpdb->posts,
-			array(
-				'post_date_gmt'     => $old,
-				'post_modified_gmt' => $old,
-			),
-			array( 'ID' => $old_id )
-		);
-		clean_post_cache( $old_id );
+		$old     = gmdate( 'Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS );
+		$went_up = static function ( string $date_gmt ) use ( $wpdb, $old_id, $old ): void {
+			$wpdb->update(
+				$wpdb->posts,
+				array(
+					'post_date_gmt'     => $date_gmt,
+					'post_modified_gmt' => $old,
+				),
+				array( 'ID' => $old_id )
+			);
+			clean_post_cache( $old_id );
+			as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $old_id ), self::ACTION_GROUP );
+		};
+		$went_up( $old );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 0, $this->story_action_count( $old_id ), 'A post changed before the last sweep must not be read again.' );
+		$went_up( gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) );
+		KnabbelWP\sweep_missed_runs();
+		$this->assert_same( 1, $this->story_action_count( $old_id ), 'A scheduled post that went live since the last sweep must be read.' );
+		$went_up( $old );
 		delete_option( 'knabbel_last_sweep' );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 1, $this->story_action_count( $old_id ), 'The first sweep must read every post.' );

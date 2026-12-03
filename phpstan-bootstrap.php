@@ -46,9 +46,11 @@ if ( ! function_exists( 'as_schedule_recurring_action' ) ) {
 	 * @param string $hook              The hook to trigger.
 	 * @param array  $args              Arguments to pass to the hook.
 	 * @param string $group             The group to assign this job to.
+	 * @param bool   $unique            Whether to skip it when such an action is already pending or running.
+	 * @param int    $priority          Lower values run first.
 	 * @return int|false The action ID or false on failure.
 	 */
-	function as_schedule_recurring_action( int $timestamp, int $interval_in_seconds, string $hook, array $args = array(), string $group = '' ): int|false {
+	function as_schedule_recurring_action( int $timestamp, int $interval_in_seconds, string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ): int|false {
 		return 0;
 	}
 }

@@ -601,7 +601,8 @@ function record_failure( int $post_id, array $state, string $message, string $op
  */
 function schedule_reconcile_sweep(): void {
 	if ( false === \as_has_scheduled_action( SWEEP_HOOK, array(), ACTION_GROUP ) ) {
-		\as_schedule_recurring_action( time(), HOUR_IN_SECONDS, SWEEP_HOOK, array(), ACTION_GROUP );
+		// Unique, so requests that check at the same time do not each add one.
+		\as_schedule_recurring_action( time(), HOUR_IN_SECONDS, SWEEP_HOOK, array(), ACTION_GROUP, true );
 	}
 }
 
@@ -636,6 +637,8 @@ function sweep_missed_runs(): void {
 			gmdate( 'Y-m-d H:i:s', $now )
 		)
 	);
+	// The next sweep reads these posts again when the query or queuing a run failed.
+	$done = '' === $wpdb->last_error;
 	// A post deleted for good has no state left, so only its live story shows it needs a run.
 	$airing   = babbel_live_story_post_ids();
 	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, is_wp_error( $airing ) ? array() : $airing ) ) );
@@ -646,14 +649,18 @@ function sweep_missed_runs(): void {
 		foreach ( $chunk as $post_id ) {
 			$post = get_post( $post_id );
 			// Also a run that waits for a retry or is running counts; queue_reconcile() only sees runs that are due.
-			if ( ( ! $post || state_behind_post( $post ) )
-				&& ! \as_has_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP )
-				&& queue_reconcile( $post_id ) ) {
-				++$queued;
+			if ( ( ! $post || state_behind_post( $post ) ) && ! \as_has_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
+				if ( queue_reconcile( $post_id ) ) {
+					++$queued;
+				} else {
+					$done = false;
+				}
 			}
 		}
 	}
-	update_option( 'knabbel_last_sweep', $now, false );
+	if ( $done ) {
+		update_option( 'knabbel_last_sweep', $now, false );
+	}
 
 	if ( $queued ) {
 		log(

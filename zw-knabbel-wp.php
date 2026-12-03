@@ -611,6 +611,8 @@ function deactivate(): void {
 	\as_unschedule_all_actions( RECONCILE_HOOK );
 	\as_unschedule_all_actions( 'knabbel_process_story' );
 	\as_unschedule_all_actions( SWEEP_HOOK );
+	// Runs that were queued for longer than the sweep looks back are gone now, so the next sweep reads every post.
+	delete_option( 'knabbel_last_sweep' );
 
 	// Clear few-shot sync schedule and cached data.
 	few_shot_unschedule_sync();
