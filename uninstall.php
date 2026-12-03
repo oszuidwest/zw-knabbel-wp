@@ -24,12 +24,14 @@ delete_option( 'knabbel_migration_status_changed_at' );
 delete_option( 'knabbel_few_shot_examples' );
 delete_option( 'knabbel_version' );
 delete_option( 'knabbel_reconcile_states' );
+delete_option( 'knabbel_last_sweep' );
 
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	// Hook only: with a group, only actions without args match, and story runs have the post ID as args.
 	as_unschedule_all_actions( 'knabbel_reconcile_story' );
 	as_unschedule_all_actions( 'knabbel_process_story' );
+	as_unschedule_all_actions( 'knabbel_reconcile_sweep' );
 	as_unschedule_all_actions( 'knabbel_sync_few_shot_examples', array(), 'zw-knabbel-wp' );
 }
 

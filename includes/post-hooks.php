@@ -24,6 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.0.0 Registers the Radio News meta for REST and the sync warning REST field.
  * @since 2.1.0 Syncs a REST save once.
  * @since 2.2.0 Queues a reconcile run instead of syncing in the request.
+ * @since 2.3.0 Registers the sweep for missed runs.
  */
 function register_post_hooks(): void {
 	// The Radio News switch. The block editor saves it through REST.
@@ -54,6 +55,7 @@ function register_post_hooks(): void {
 	add_action( 'deleted_post_meta', __NAMESPACE__ . '\\handle_checkbox_meta_changed', 10, 3 );
 
 	add_action( RECONCILE_HOOK, __NAMESPACE__ . '\\reconcile_story', 10, 1 );
+	add_action( SWEEP_HOOK, __NAMESPACE__ . '\\sweep_missed_runs' );
 	// Runs queued by an older version.
 	add_action( 'knabbel_process_story', __NAMESPACE__ . '\\reconcile_story', 10, 1 );
 }

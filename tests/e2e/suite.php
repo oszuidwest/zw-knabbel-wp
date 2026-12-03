@@ -25,6 +25,7 @@ final class Knabbel_E2E_Suite {
 	private const STORY_HOOK              = 'knabbel_reconcile_story';
 	private const LEGACY_STORY_HOOK       = 'knabbel_process_story';
 	private const FEW_SHOT_HOOK           = 'knabbel_sync_few_shot_examples';
+	private const SWEEP_HOOK              = 'knabbel_reconcile_sweep';
 	private const ACTION_GROUP            = 'zw-knabbel-wp';
 	private const SEND_TO_BABBEL_META_KEY = '_zw_knabbel_send_to_babbel';
 	private const STATE_META_KEY          = '_zw_knabbel_story_state';
@@ -135,6 +136,11 @@ final class Knabbel_E2E_Suite {
 		);
 		// Deactivation goes last: it clears what the other scenarios need.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
+		$this->run_case(
+			'E2E-020',
+			'the hourly sweep queues the runs that were missed, also of a post deleted for good, and no others',
+			$this->test_reconcile_sweep( ... )
+		);
 
 		WP_CLI::success( sprintf( '%d E2E scenarios passed with %d assertions.', $this->case_count, $this->assertion_count ) );
 	}
@@ -1601,16 +1607,98 @@ final class Knabbel_E2E_Suite {
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 
 		$this->assert_same(
-			array( 0, 0, 0 ),
+			array( 0, 0, 0, 0 ),
 			array(
 				$this->action_count( self::STORY_HOOK, ActionScheduler_Store::STATUS_PENDING ),
 				$this->action_count( self::LEGACY_STORY_HOOK, ActionScheduler_Store::STATUS_PENDING ),
 				$this->action_count( self::FEW_SHOT_HOOK, ActionScheduler_Store::STATUS_PENDING ),
+				$this->action_count( self::SWEEP_HOOK, ActionScheduler_Store::STATUS_PENDING ),
 			),
-			'Deactivation must clear story runs, legacy runs and the recurring few-shot action.'
+			'Deactivation must clear story runs, legacy runs, the recurring few-shot action and the sweep.'
 		);
 		$this->assert_same( false, get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ), 'Deactivation must clear Babbel sessions.' );
 		$this->assert_same( false, get_option( 'knabbel_few_shot_examples', false ), 'Deactivation must clear few-shot data.' );
+	}
+
+	/**
+	 * Verifies that the sweep queues the runs that deactivation dropped, and only those.
+	 */
+	private function test_reconcile_sweep(): void {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );
+		$this->configure_plugin();
+
+		list( $unpublished_id, $unpublished_story ) = $this->create_sent_story( 'E2E sweep gedepubliceerd', 'Gaat offline terwijl de plugin uit staat.' );
+		list( $deleted_id, $deleted_story )         = $this->create_sent_story( 'E2E sweep verwijderd', 'Verdwijnt voorgoed terwijl de plugin uit staat.' );
+		list( $synced_id )                          = $this->create_sent_story( 'E2E sweep in orde', 'Een bericht waarvan het verhaal klopt.' );
+		list( $waiting_id )                         = $this->create_sent_story( 'E2E sweep wacht', 'Een bericht waarvan de run nog wacht.' );
+		$new_id                                     = $this->create_enabled_draft( 'E2E sweep nieuw', 'Een bericht gaat live terwijl de plugin uit staat.' );
+		$given_up_id                                = $this->create_enabled_draft( 'E2E sweep opgegeven', 'Een bericht waarvan de run het opgaf.' );
+
+		$this->update_post( $unpublished_id, array( 'post_status' => 'draft' ) );
+		wp_delete_post( $deleted_id, true );
+		$this->update_post( $new_id, array( 'post_status' => 'publish' ) );
+		$this->update_post( $given_up_id, array( 'post_status' => 'publish' ) );
+		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
+		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );
+		$this->assert_same( 1, $this->action_count( self::SWEEP_HOOK, ActionScheduler_Store::STATUS_PENDING ), 'Activation must schedule the sweep once.' );
+		$this->assert_same(
+			array( 0, 0, 0, 0 ),
+			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $given_up_id ) ),
+			'Precondition: deactivation must drop the queued runs.'
+		);
+
+		// A run that gave up after the last save waits for the next save.
+		KnabbelWP\save_story_state(
+			$given_up_id,
+			array(
+				'status'          => StoryStatus::Error->value,
+				'last_sync_error' => KnabbelWP\build_story_sync_error( 'Niet op te lossen', 'create', false ),
+			)
+		);
+		// A run that waits, here for a retry, is not missed.
+		$this->update_post( $waiting_id, array( 'post_title' => 'E2E sweep wacht nieuw' ) );
+		$args = array( 'post_id' => $waiting_id );
+		as_unschedule_all_actions( self::STORY_HOOK, $args, self::ACTION_GROUP );
+		as_schedule_single_action( time() + 10 * MINUTE_IN_SECONDS, self::STORY_HOOK, $args, self::ACTION_GROUP );
+
+		// Only posts changed since the last sweep are read; the post deleted for good is found through its live story.
+		update_option( 'knabbel_last_sweep', time(), false );
+		$this->assert_same( array(), $this->babbel_writes( fn() => $this->run_action_scheduler( self::SWEEP_HOOK ) ), 'The sweep must not write to Babbel.' );
+		$this->assert_same(
+			array( 1, 1, 1, 0, 1, 0 ),
+			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $synced_id, $waiting_id, $given_up_id ) ),
+			'The sweep must queue one run for each missed post, and none for a post in sync, with a waiting run, or whose run gave up.'
+		);
+
+		$this->run_story( $unpublished_id );
+		$this->run_story( $deleted_id );
+		$this->run_story( $new_id );
+		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $unpublished_story );
+		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $deleted_story );
+		$this->assert_story_status( $new_id, StoryStatus::Sent, 'The run the sweep queued must create the story.' );
+
+		// A post changed before the last sweep is not read again; the first sweep reads every post.
+		$old_id = $this->create_enabled_draft( 'E2E sweep oud', 'Ging lang geleden live, maar de run ging verloren.' );
+		$this->update_post( $old_id, array( 'post_status' => 'publish' ) );
+		as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $old_id ), self::ACTION_GROUP );
+		$old = gmdate( 'Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS );
+		$wpdb->update(
+			$wpdb->posts,
+			array(
+				'post_date_gmt'     => $old,
+				'post_modified_gmt' => $old,
+			),
+			array( 'ID' => $old_id )
+		);
+		clean_post_cache( $old_id );
+		KnabbelWP\sweep_missed_runs();
+		$this->assert_same( 0, $this->story_action_count( $old_id ), 'A post changed before the last sweep must not be read again.' );
+		delete_option( 'knabbel_last_sweep' );
+		KnabbelWP\sweep_missed_runs();
+		$this->assert_same( 1, $this->story_action_count( $old_id ), 'The first sweep must read every post.' );
 	}
 
 	/**

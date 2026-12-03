@@ -21,6 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const RECONCILE_HOOK = 'knabbel_reconcile_story';
 const ACTION_GROUP   = 'zw-knabbel-wp';
+const SWEEP_HOOK     = 'knabbel_reconcile_sweep';
 
 // Retries after a failure that can pass: 1, 2, 4, 8 and 16 minutes, then saving the post tries again.
 const MAX_ATTEMPTS = 6;
@@ -591,4 +592,103 @@ function record_failure( int $post_id, array $state, string $message, string $op
 	}
 	$state['last_sync_error'] = build_story_sync_error( $message, $operation, $retry );
 	save_story_state( $post_id, $state );
+}
+
+/**
+ * Schedules the hourly sweep for missed runs, unless it is scheduled.
+ *
+ * @since 2.3.0
+ */
+function schedule_reconcile_sweep(): void {
+	if ( false === \as_has_scheduled_action( SWEEP_HOOK, array(), ACTION_GROUP ) ) {
+		\as_schedule_recurring_action( time(), HOUR_IN_SECONDS, SWEEP_HOOK, array(), ACTION_GROUP );
+	}
+}
+
+/**
+ * Queues a run for each post whose run was missed.
+ *
+ * A run is missed when queuing it failed, when deactivating the plugin cleared
+ * the queue, or when the post was deleted for good meanwhile. The sweep only
+ * queues; the run decides what to do.
+ *
+ * @since 2.3.0
+ */
+function sweep_missed_runs(): void {
+	global $wpdb;
+
+	$now  = time();
+	$last = (int) get_option( 'knabbel_last_sweep' );
+	// Changed or gone live since the last sweep; the margin covers a run that was still queued or retrying then. The
+	// first sweep checks every post. Only posts with a state or the switch on can need a run.
+	$since = $last ? gmdate( 'Y-m-d H:i:s', $last - HOUR_IN_SECONDS ) : '0000-00-00 00:00:00';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded below.
+	$post_ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT DISTINCT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID
+			WHERE p.post_type = 'post'
+			AND ( m.meta_key = %s OR ( m.meta_key = %s AND m.meta_value NOT IN ( '', '0' ) ) )
+			AND ( p.post_modified_gmt >= %s OR p.post_date_gmt BETWEEN %s AND %s )",
+			'_zw_knabbel_story_state',
+			'_zw_knabbel_send_to_babbel',
+			$since,
+			$since,
+			gmdate( 'Y-m-d H:i:s', $now )
+		)
+	);
+	// A post deleted for good has no state left, so only its live story shows it needs a run.
+	$airing   = babbel_live_story_post_ids();
+	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, is_wp_error( $airing ) ? array() : $airing ) ) );
+
+	$queued = 0;
+	foreach ( array_chunk( $post_ids, 500 ) as $chunk ) {
+		_prime_post_caches( $chunk, false, true );
+		foreach ( $chunk as $post_id ) {
+			$post = get_post( $post_id );
+			// Also a run that waits for a retry or is running counts; queue_reconcile() only sees runs that are due.
+			if ( ( ! $post || state_behind_post( $post ) )
+				&& ! \as_has_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP )
+				&& queue_reconcile( $post_id ) ) {
+				++$queued;
+			}
+		}
+	}
+	update_option( 'knabbel_last_sweep', $now, false );
+
+	if ( $queued ) {
+		log(
+			'info',
+			'Reconcile',
+			'The sweep queued missed story runs',
+			array(
+				'checked' => count( $post_ids ),
+				'queued'  => $queued,
+			)
+		);
+	}
+}
+
+/**
+ * Reports whether the story state of a post is behind what the post wants, judged from WordPress alone.
+ *
+ * @since 2.3.0
+ * @param \WP_Post $post The post.
+ * @return bool True when a run should change the state.
+ */
+function state_behind_post( \WP_Post $post ): bool {
+	if ( 'post' !== $post->post_type ) {
+		return false;
+	}
+	$state    = get_story_state( $post->ID );
+	$error    = get_story_sync_error( $state );
+	$attempts = $state['attempts'] ?? 0;
+	// A run that gave up waits for the next save, unless the post was saved after it and the run of that save was missed.
+	if ( null !== $error && ( 0 === $attempts || $attempts >= MAX_ATTEMPTS ) && $post->post_modified <= $error['occurred_at'] ) {
+		return false;
+	}
+	$status = $state['status'] ?? '';
+	if ( ! post_wants_story( $post ) ) {
+		return array() !== $state && StoryStatus::Deleted->value !== $status;
+	}
+	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
 }

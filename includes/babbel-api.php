@@ -614,6 +614,42 @@ function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
 }
 
 /**
+ * Returns the post IDs of the live stories of this site that can still air.
+ *
+ * @since 2.3.0
+ * @return array<int, int>|\WP_Error Post IDs, or WP_Error on failure.
+ */
+function babbel_live_story_post_ids(): array|\WP_Error {
+	$post_ids = array();
+	for ( $offset = 0; ; $offset += 100 ) {
+		$stories = babbel_list(
+			'/stories',
+			array(
+				'filter[external_id][null]' => 'false',
+				'filter[end_date][gte]'     => wp_date( 'Y-m-d' ),
+				'fields'                    => 'external_id,external_url',
+				'sort'                      => 'id',
+				'limit'                     => 100,
+				'offset'                    => $offset,
+			)
+		);
+		if ( is_wp_error( $stories ) ) {
+			return $stories;
+		}
+		foreach ( $stories as $story ) {
+			// Babbel cannot filter on the link, which tells this site's stories from those of other sites.
+			$post_id = (int) ( $story['external_id'] ?? 0 );
+			if ( ( $story['external_url'] ?? null ) === story_external_url( $post_id ) ) {
+				$post_ids[] = $post_id;
+			}
+		}
+		if ( count( $stories ) < 100 ) {
+			return $post_ids;
+		}
+	}
+}
+
+/**
  * Finds the story with an external ID and link, also when it was deleted.
  *
  * @since 1.0.0
