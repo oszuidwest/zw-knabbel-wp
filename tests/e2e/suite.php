@@ -1636,19 +1636,30 @@ final class Knabbel_E2E_Suite {
 		list( $waiting_id )                         = $this->create_sent_story( 'E2E sweep wacht', 'Een bericht waarvan de run nog wacht.' );
 		$new_id                                     = $this->create_enabled_draft( 'E2E sweep nieuw', 'Een bericht gaat live terwijl de plugin uit staat.' );
 		$given_up_id                                = $this->create_enabled_draft( 'E2E sweep opgegeven', 'Een bericht waarvan de run het opgaf.' );
+		$ended_id                                   = $this->create_enabled_draft( 'E2E sweep afgelopen', 'Oud nieuws waarvan het venster voorbij is.' );
 
 		$this->update_post( $unpublished_id, array( 'post_status' => 'draft' ) );
 		wp_delete_post( $deleted_id, true );
 		$this->update_post( $new_id, array( 'post_status' => 'publish' ) );
 		$this->update_post( $given_up_id, array( 'post_status' => 'publish' ) );
+		$ended_date = wp_date( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
+		$this->update_post(
+			$ended_id,
+			array(
+				'post_status'   => 'publish',
+				'post_date'     => $ended_date,
+				'post_date_gmt' => get_gmt_from_date( $ended_date ),
+				'edit_date'     => true,
+			)
+		);
 		update_option( 'knabbel_last_sweep', time(), false );
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		$this->assert_same( 1, $this->action_count( self::SWEEP_HOOK, ActionScheduler_Store::STATUS_PENDING ), 'Activation must schedule the sweep once.' );
 		$this->assert_same( false, get_option( 'knabbel_last_sweep' ), 'Deactivation must make the next sweep read every post.' );
 		$this->assert_same(
-			array( 0, 0, 0, 0 ),
-			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $given_up_id ) ),
+			array( 0, 0, 0, 0, 0 ),
+			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $given_up_id, $ended_id ) ),
 			'Precondition: deactivation must drop the queued runs.'
 		);
 
@@ -1658,6 +1669,15 @@ final class Knabbel_E2E_Suite {
 			array(
 				'status'          => StoryStatus::Error->value,
 				'last_sync_error' => KnabbelWP\build_story_sync_error( 'Niet op te lossen', 'create', false ),
+			)
+		);
+		// An error from before 2.2.0 on old news: a run would make a story that airs from today.
+		KnabbelWP\save_story_state(
+			$ended_id,
+			array(
+				'status'  => StoryStatus::Error->value,
+				'message' => 'Kon spreektekst niet genereren',
+				'synced'  => KnabbelWP\synced_values( get_post( $ended_id ) ),
 			)
 		);
 		// A run that waits, here for a retry, is not missed.
@@ -1670,9 +1690,9 @@ final class Knabbel_E2E_Suite {
 		update_option( 'knabbel_last_sweep', time(), false );
 		$this->assert_same( array(), $this->babbel_writes( fn() => $this->run_action_scheduler( self::SWEEP_HOOK ) ), 'The sweep must not write to Babbel.' );
 		$this->assert_same(
-			array( 1, 1, 1, 0, 1, 0 ),
-			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $synced_id, $waiting_id, $given_up_id ) ),
-			'The sweep must queue one run for each missed post, and none for a post in sync, with a waiting run, or whose run gave up.'
+			array( 1, 1, 1, 0, 1, 0, 0 ),
+			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $synced_id, $waiting_id, $given_up_id, $ended_id ) ),
+			'The sweep must queue one run for each missed post, and none for a post in sync, with a waiting run, whose run gave up, or whose window ended.'
 		);
 
 		$this->run_story( $unpublished_id );
