@@ -16,6 +16,9 @@ if ( ! function_exists( 'wp_get_environment_type' ) || 'local' !== wp_get_enviro
 	return;
 }
 
+// Only a control run executes queued work, so a test sees the queue as a save left it.
+add_filter( 'action_scheduler_allow_async_request_runner', '__return_false' );
+
 /**
  * Runs due actions and fails on errors.
  *
@@ -83,7 +86,7 @@ add_action(
 		$processed = 0;
 		if ( 'run' === $operation ) {
 			try {
-				$processed = knabbel_e2e_run_due_actions( 'knabbel_process_story', 'zw-knabbel-wp', array( 'post_id' => $post_id ) );
+				$processed = knabbel_e2e_run_due_actions( KnabbelWP\RECONCILE_HOOK, KnabbelWP\ACTION_GROUP, array( 'post_id' => $post_id ) );
 			} catch ( Throwable $e ) {
 				wp_send_json_error( array( 'message' => $e->getMessage() ), 500 );
 			}
@@ -93,8 +96,8 @@ add_action(
 
 		$pending = as_get_scheduled_actions(
 			array(
-				'hook'     => 'knabbel_process_story',
-				'group'    => 'zw-knabbel-wp',
+				'hook'     => KnabbelWP\RECONCILE_HOOK,
+				'group'    => KnabbelWP\ACTION_GROUP,
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
 				'args'     => array( 'post_id' => $post_id ),
 				'per_page' => -1,

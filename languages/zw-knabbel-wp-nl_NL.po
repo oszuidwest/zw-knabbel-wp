@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.1.1\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-11-28T07:57:58+00:00\n"
+"POT-Creation-Date: 2026-12-02T22:32:50+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -13,18 +13,18 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php includes/admin/settings.php:64
+#: zw-knabbel-wp.php:3 includes/admin/settings.php:64
 #: includes/admin/settings.php:207
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:4
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr "https://github.com/oszuidwest/zw-knabbel-wp"
 
 #. Description of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:5
 msgid ""
 "WordPress plugin om berichten naar de Babbel API te sturen voor het "
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
@@ -33,12 +33,12 @@ msgstr ""
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 
 #. Author of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:9
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:10
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -320,7 +320,7 @@ msgstr "Laatste statuswijziging"
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:708 zw-knabbel-wp.php:811
+#: includes/admin/settings.php:708 includes/reconcile.php:251
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
@@ -344,7 +344,7 @@ msgstr ""
 msgid "Could not generate speech text"
 msgstr "Kon spreektekst niet genereren"
 
-#: includes/babbel-api.php:51 includes/babbel-api.php:402
+#: includes/babbel-api.php:51 includes/babbel-api.php:409
 msgid "Username and password are required"
 msgstr "Gebruikersnaam en wachtwoord zijn vereist"
 
@@ -356,124 +356,114 @@ msgstr "Inloggen mislukt: "
 msgid "No session cookies received"
 msgstr "Geen sessiecookies ontvangen"
 
-#: includes/babbel-api.php:148
-msgid ""
-"This story was deleted in Babbel. If you want it back, turn off Radio News, "
-"save, turn it on and save again."
-msgstr ""
-"Dit verhaal is verwijderd in Babbel. Wil je het terug? Zet Radionieuws uit, "
-"sla op, zet het weer aan en sla opnieuw op."
+#: includes/babbel-api.php:156 includes/babbel-api.php:569
+#: includes/babbel-api.php:575 includes/babbel-api.php:645
+#: includes/babbel-api.php:688
+msgid "Invalid API response"
+msgstr "Ongeldige API-respons"
 
 #. translators: %1$d is the HTTP status code, %2$s is the error message.
-#: includes/babbel-api.php:167
+#: includes/babbel-api.php:232
 #, php-format
 msgid "API error: HTTP %1$d - %2$s"
 msgstr "API-fout: HTTP %1$d - %2$s"
 
-#: includes/babbel-api.php:264 includes/babbel-api.php:279
+#: includes/babbel-api.php:310
 msgid "Could not encode story data"
 msgstr "Kon verhaalgegevens niet coderen"
 
-#: includes/babbel-api.php:305 includes/babbel-api.php:511
-#: includes/babbel-api.php:587 includes/babbel-api.php:685
+#: includes/babbel-api.php:320
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:348 includes/babbel-api.php:439
-#: includes/babbel-api.php:789 includes/babbel-api.php:794
-#: includes/babbel-api.php:857
-msgid "Invalid API response"
-msgstr "Ongeldige API-respons"
-
-#: includes/babbel-api.php:365
-msgid "No story ID received from API"
-msgstr "Geen verhaal-ID ontvangen van API"
-
-#: includes/babbel-api.php:383 zw-knabbel-wp.php:933
+#: includes/babbel-api.php:372 includes/reconcile.php:305
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
-#: includes/babbel-api.php:422
+#: includes/babbel-api.php:382
+msgid "No story ID received from API"
+msgstr "Geen verhaal-ID ontvangen van API"
+
+#: includes/babbel-api.php:427
 msgid "Session verification failed: "
 msgstr "Sessieverificatie mislukt: "
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:446
+#: includes/babbel-api.php:434
 #, php-format
 msgid "Connected as: %s"
 msgstr "Verbonden als: %s"
 
-#: includes/babbel-api.php:470
-msgid "No data to update"
-msgstr "Geen gegevens om bij te werken"
-
-#: includes/babbel-api.php:479 includes/babbel-api.php:485
-msgid "Could not encode update data"
-msgstr "Kon updategegevens niet coderen"
-
-#: includes/babbel-api.php:549
+#: includes/babbel-api.php:455
 msgid "Story updated successfully"
 msgstr "Verhaal succesvol bijgewerkt"
 
-#: includes/babbel-api.php:624
+#: includes/babbel-api.php:471
 msgid "Story deleted successfully"
 msgstr "Verhaal succesvol verwijderd"
 
-#: includes/babbel-api.php:653 includes/babbel-api.php:659
-msgid "Could not encode restore data"
-msgstr "Kon herstelgegevens niet coderen"
-
-#: includes/babbel-api.php:722
+#: includes/babbel-api.php:497
 msgid "Story restored successfully"
 msgstr "Verhaal succesvol hersteld"
 
-#: includes/babbel-api.php:737
+#: includes/babbel-api.php:513
 msgid "Babbel API base URL not configured"
 msgstr "Babbel API basis-URL niet geconfigureerd"
 
-#: includes/babbel-api.php:861
-msgid "Its link does not point to this post on this site"
-msgstr "De link wijst niet naar dit bericht op deze site"
+#: includes/babbel-api.php:649
+msgid ""
+"Babbel has a story with this post ID, but its link does not point to this "
+"post on this site."
+msgstr ""
+"Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar "
+"dit bericht op deze site."
 
-#: includes/post-hooks.php:93
+#: includes/post-hooks.php:95
 msgid "Last Babbel sync error of the post."
 msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 
-#: includes/post-hooks.php:98
+#: includes/post-hooks.php:100
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
-#: includes/post-hooks.php:291
+#: includes/reconcile.php:155
+msgid ""
+"Babbel has no story linked to this post, so its old story cannot be updated."
+msgstr ""
+"Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude "
+"verhaal kan niet worden bijgewerkt."
+
+#: includes/reconcile.php:220
 msgid "Story deleted from Babbel"
 msgstr "Verhaal verwijderd uit Babbel"
 
-#: includes/post-hooks.php:294
+#: includes/reconcile.php:221
 msgid "Story deleted (post trashed)"
 msgstr "Verhaal verwijderd (bericht in prullenbak)"
 
-#: includes/post-hooks.php:297
-msgid "Story deleted (post unscheduled)"
-msgstr "Verhaal verwijderd (bericht niet meer ingepland)"
-
-#: includes/post-hooks.php:300
+#: includes/reconcile.php:222
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/post-hooks.php:355
-msgid "Story updated (post published)"
-msgstr "Verhaal bijgewerkt (bericht gepubliceerd)"
+#: includes/reconcile.php:366
+msgid ""
+"The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
+"it again, restore it in Babbel."
+msgstr ""
+"Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
+"Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/post-hooks.php:372
-msgid "Story updated in Babbel"
-msgstr "Verhaal bijgewerkt in Babbel"
-
-#: includes/post-hooks.php:409
+#: includes/reconcile.php:392
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/post-hooks.php:583
-msgid "Processing scheduled"
-msgstr "Verwerking ingepland"
+#: includes/reconcile.php:412
+msgid "Story is in Babbel"
+msgstr "Verhaal staat in Babbel"
+
+#: includes/reconcile.php:434
+msgid "Story updated in Babbel"
+msgstr "Verhaal bijgewerkt in Babbel"
 
 #: includes/story-status.php:41
 msgid "Scheduled"
@@ -495,21 +485,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:724
+#: zw-knabbel-wp.php:711
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"
-
-#: zw-knabbel-wp.php:881
-msgid ""
-"Babbel already has a story with this post ID, but it could not be linked: "
-msgstr ""
-"Babbel heeft al een verhaal met dit bericht-ID, maar het kon niet worden "
-"gekoppeld: "
-
-#: zw-knabbel-wp.php:886
-msgid ""
-"The story for this post was deleted in Babbel. To send it again, restore it "
-"in Babbel first and then save the post."
-msgstr ""
-"Het verhaal voor dit bericht is verwijderd in Babbel. Wil je het opnieuw "
-"versturen? Zet het eerst terug in Babbel en sla daarna het bericht op."

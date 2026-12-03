@@ -150,33 +150,19 @@ export async function setBabbelEnabled(
 }
 
 /**
- * Open or close the editor's settings sidebar. The choice is stored per user,
- * so it carries over to the next editor that opens.
+ * Open the editor's settings sidebar. The choice is stored per user, so it
+ * carries over to the next editor that opens.
  */
-export async function setSidebar(page: Page, open: boolean): Promise<void> {
-    await page.evaluate((show) => {
-        const area = window.wp.data.dispatch('core/interface');
-        if (show) {
-            area.enableComplementaryArea('core', 'edit-post/document');
-        } else {
-            area.disableComplementaryArea('core');
-        }
-    }, open);
+export async function openSidebar(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        window.wp.data
+            .dispatch('core/interface')
+            .enableComplementaryArea('core', 'edit-post/document');
+    });
 }
 
 export function radioNewsButton(page: Page): Locator {
     return page.getByRole('switch', { name: 'Radio News', exact: true });
-}
-
-/**
- * Delete a story in Babbel itself, outside WordPress.
- */
-export async function deleteBabbelStory(storyID: string): Promise<void> {
-    const response = await babbelRequest(
-        `/stories/${encodeURIComponent(storyID)}`,
-        { method: 'DELETE' },
-    );
-    expect(response.status(), await response.text()).toBe(204);
 }
 
 export async function controlStory(

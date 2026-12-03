@@ -5,14 +5,13 @@ import {
     babbelStoryStatus,
     controlStory,
     currentPostID,
-    deleteBabbelStory,
     disposeBabbelContext,
     getBabbelStory,
     openEditor,
+    openSidebar,
     radioNewsButton,
     savePost,
     setBabbelEnabled,
-    setSidebar,
 } from './utils';
 
 const runID = Date.now().toString();
@@ -141,12 +140,13 @@ test.describe
 
             await savePost(page);
             postID = await currentPostID(page);
-            expect(
-                (await controlStory(page, postID, 'inspect')).state.status,
-            ).toBe('scheduled');
+            // The save only queues a run.
+            const queued = await controlStory(page, postID, 'inspect');
+            expect(queued.pending).toBe(1);
+            expect(queued.state).toEqual({});
 
             const result = await controlStory(page, postID, 'run');
-            expect(result.state.story_id).toBeTruthy();
+            expect(result.state.status).toBe('sent');
             storyID = result.state.story_id || '';
 
             await openEditor(page, postID);
@@ -170,10 +170,9 @@ test.describe
             await openEditor(page, postID);
             await setBabbelEnabled(page, false);
             await savePost(page);
-            expect(
-                (await controlStory(page, postID, 'inspect')).state.status,
-            ).toBe('deleted');
-
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'deleted',
+            );
             expect(await babbelStoryStatus(storyID)).toBe(404);
 
             await openEditor(page, postID);
@@ -183,96 +182,45 @@ test.describe
             );
             await setBabbelEnabled(page, true);
             await savePost(page);
-            expect(
-                (await controlStory(page, postID, 'inspect')).state.status,
-            ).toBe('sent');
-
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'sent',
+            );
             await getBabbelStory(storyID);
         });
 
-        test('redacteur ziet een Babbel-fout direct na opslaan en herstelt het verhaal', async ({
-            page,
-        }) => {
-            const { inline, top } = syncNotices(page);
-
-            await openEditor(page, postID);
-            await expect(radioNewsButton(page)).toBeVisible();
-            await expect(inline).toHaveCount(0);
-            await expect(top).toHaveCount(0);
-
-            // The story disappears in Babbel; the next update fails in this
-            // save. With the sidebar closed only the top notice can show it.
-            await setSidebar(page, false);
-            await expect(radioNewsButton(page)).toHaveCount(0);
-            await deleteBabbelStory(storyID);
-            await page.evaluate(() =>
-                window.wp.data
-                    .dispatch('core/editor')
-                    .editPost({ title: 'Browser E2E bericht bijgewerkt' }),
-            );
-            await savePost(page);
-            await expect(top).toBeVisible();
-            await expect(top).toContainText(
-                'This story was deleted in Babbel.',
-            );
-            // Saving again would fail the same way, so there is no button.
-            await expect(top.getByRole('button', tryAgain)).toHaveCount(0);
-
-            // A stored error shows when the editor opens, in both places.
-            await openEditor(page, postID);
-            await setSidebar(page, true);
-            await expect(inline).toContainText('Babbel was not updated');
-            await expect(inline).toContainText(
-                'This story was deleted in Babbel.',
-            );
-            await expect(inline.getByRole('button', tryAgain)).toHaveCount(0);
-            await expect(top).toBeVisible();
-
-            // The way back the warning describes.
-            await setBabbelEnabled(page, false);
-            await savePost(page);
-            await setBabbelEnabled(page, true);
-            await savePost(page);
-            await expect(inline).toHaveCount(0);
-            await expect(top).toHaveCount(0);
-            expect(
-                (await controlStory(page, postID, 'inspect')).state.status,
-            ).toBe('sent');
-            await getBabbelStory(storyID);
-        });
-
-        test('redacteur probeert een gewone Babbel-fout opnieuw met de knop', async ({
+        test('redacteur ziet een Babbel-fout na de run en probeert opnieuw met de knop', async ({
             page,
         }) => {
             const { inline, top } = syncNotices(page);
             const message =
-                'API connection failed: Login failed: API error: HTTP 401 - Invalid username or password';
+                'Login failed: API error: HTTP 401 - Invalid username or password';
 
             await setBabbelPassword(page, 'definitely-wrong-password');
             try {
                 await openEditor(page, postID);
-                await setSidebar(page, true);
+                await openSidebar(page);
+                await expect(inline).toHaveCount(0);
                 await page.evaluate(() =>
                     window.wp.data
                         .dispatch('core/editor')
                         .editPost({ title: 'Browser E2E titel tijdens fout' }),
                 );
                 await savePost(page);
-                await expect(inline).toContainText(message);
-                await expect(
-                    inline.getByRole('button', tryAgain),
-                ).toBeVisible();
-                await expect(top).toContainText(message);
-                await expect(top.getByRole('button', tryAgain)).toBeVisible();
+                // The save only queues the run; its error shows on the next load.
+                await controlStory(page, postID, 'run');
             } finally {
                 await setBabbelPassword(page, BABBEL_ADMIN.password);
             }
 
-            // The stored error keeps its button. A published post without a
-            // change cannot be saved the usual way, but the button can.
             await openEditor(page, postID);
-            await setSidebar(page, true);
+            await openSidebar(page);
+            await expect(inline).toContainText('Babbel was not updated');
+            await expect(inline).toContainText(message);
+            await expect(top).toContainText(message);
             await expect(top.getByRole('button', tryAgain)).toBeVisible();
+
+            // A published post without a change cannot be saved the usual way,
+            // but the button can. The queued run hides the error at once.
             expect(
                 await page.evaluate(() =>
                     window.wp.data.select('core/editor').isEditedPostDirty(),
@@ -281,6 +229,9 @@ test.describe
             await inline.getByRole('button', tryAgain).click();
             await expect(inline).toHaveCount(0);
             await expect(top).toHaveCount(0);
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'sent',
+            );
             expect((await getBabbelStory(storyID)).title).toBe(
                 'Browser E2E titel tijdens fout',
             );
@@ -293,7 +244,7 @@ test.describe
             await page.waitForFunction(() =>
                 window.wp?.data?.select('core/editor')?.getCurrentPostId(),
             );
-            await setSidebar(page, true);
+            await openSidebar(page);
             // Core's own Summary rows are drawn by then.
             await expect(
                 page.locator('.editor-post-panel__row').first(),
