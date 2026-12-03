@@ -654,9 +654,10 @@ function sweep_missed_runs(): void {
 		_prime_post_caches( $chunk, false, true );
 		foreach ( $chunk as $post_id ) {
 			$post = get_post( $post_id );
-			// Also a run that waits for a retry or is running counts; queue_reconcile() only sees runs that are due.
+			// Also a run that waits for a retry or is running counts, so the run is queued here and not through
+			// queue_reconcile(), which only sees runs that are due and would look up the queue again.
 			if ( ( ! $post || state_behind_post( $post ) ) && ! \as_has_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
-				if ( queue_reconcile( $post_id ) ) {
+				if ( \as_schedule_single_action( time(), RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
 					++$queued;
 				} else {
 					$done = false;
