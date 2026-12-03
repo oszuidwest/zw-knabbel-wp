@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-02T22:32:50+00:00\n"
+"POT-Creation-Date: 2026-12-03T22:33:34+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -14,7 +14,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: zw-knabbel-wp.php:3 includes/admin/settings.php:64
-#: includes/admin/settings.php:207
+#: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
@@ -66,8 +66,8 @@ msgstr "Opnieuw proberen"
 msgid "Knabbel Status"
 msgstr "Knabbel Status"
 
-#: includes/admin/metabox.php:90 includes/admin/settings.php:510
-#: includes/admin/settings.php:680
+#: includes/admin/metabox.php:90 includes/admin/settings.php:513
+#: includes/admin/settings.php:716
 msgid "Status"
 msgstr "Status"
 
@@ -91,16 +91,16 @@ msgstr "Verwerking loopt"
 msgid "Scheduled:"
 msgstr "Ingepland:"
 
-#: includes/admin/metabox.php:124 includes/admin/settings.php:718
+#: includes/admin/metabox.php:124 includes/admin/settings.php:754
 msgid "Last sync error"
 msgstr "Laatste synchronisatiefout"
 
-#: includes/admin/metabox.php:129 includes/admin/settings.php:723
+#: includes/admin/metabox.php:129 includes/admin/settings.php:759
 msgid "Operation"
 msgstr "Bewerking"
 
-#: includes/admin/metabox.php:141 includes/admin/settings.php:270
-#: includes/admin/settings.php:702 includes/admin/settings.php:707
+#: includes/admin/metabox.php:141 includes/admin/settings.php:273
+#: includes/admin/settings.php:738 includes/admin/settings.php:743
 msgid "Message"
 msgstr "Bericht"
 
@@ -112,83 +112,83 @@ msgstr "Je hebt onvoldoende rechten om deze actie uit te voeren."
 msgid "ZuidWest Knabbel Settings"
 msgstr "ZuidWest Knabbel Instellingen"
 
-#: includes/admin/settings.php:162
+#: includes/admin/settings.php:165
 msgid "You do not have sufficient permissions to view this page."
 msgstr "Je hebt onvoldoende rechten om deze pagina te bekijken."
 
-#: includes/admin/settings.php:187
+#: includes/admin/settings.php:190
 msgid "Testing..."
 msgstr "Testen..."
 
-#: includes/admin/settings.php:188 includes/admin/settings.php:379
+#: includes/admin/settings.php:191 includes/admin/settings.php:382
 msgid "Test API Connection"
 msgstr "Test API-verbinding"
 
-#: includes/admin/settings.php:189
+#: includes/admin/settings.php:192
 msgid "An error occurred"
 msgstr "Er is een fout opgetreden"
 
-#: includes/admin/settings.php:202
+#: includes/admin/settings.php:205
 msgid "Recent errors cleared."
 msgstr "Recente fouten gewist."
 
-#: includes/admin/settings.php:209
+#: includes/admin/settings.php:212
 msgid "Wijzigingen opslaan"
 msgstr "Wijzigingen opslaan"
 
-#: includes/admin/settings.php:261
+#: includes/admin/settings.php:264
 msgid "Recent Errors"
 msgstr "Recente fouten"
 
-#: includes/admin/settings.php:268
+#: includes/admin/settings.php:271
 msgid "Time"
 msgstr "Tijd"
 
-#: includes/admin/settings.php:269
+#: includes/admin/settings.php:272
 msgid "Component"
 msgstr "Onderdeel"
 
-#: includes/admin/settings.php:276
+#: includes/admin/settings.php:279
 msgid "No valid recent errors to display."
 msgstr "Geen geldige recente fouten om weer te geven."
 
-#: includes/admin/settings.php:295
+#: includes/admin/settings.php:298
 msgid "Clear Errors"
 msgstr "Fouten wissen"
 
-#: includes/admin/settings.php:314
+#: includes/admin/settings.php:317
 msgid "Babbel API"
 msgstr "Babbel API"
 
-#: includes/admin/settings.php:318
+#: includes/admin/settings.php:321
 msgid "Configure the Babbel API settings."
 msgstr "Configureer de Babbel API-instellingen."
 
-#: includes/admin/settings.php:323
+#: includes/admin/settings.php:326
 msgid "Babbel API Base URL"
 msgstr "Babbel API basis-URL"
 
-#: includes/admin/settings.php:332
+#: includes/admin/settings.php:335
 msgid "The base URL of the Babbel API (without trailing slash)."
 msgstr "De basis-URL van de Babbel API (zonder afsluitende slash)."
 
-#: includes/admin/settings.php:339
+#: includes/admin/settings.php:342
 msgid "Babbel API Username"
 msgstr "Babbel API-gebruikersnaam"
 
-#: includes/admin/settings.php:346
+#: includes/admin/settings.php:349
 msgid "username"
 msgstr "gebruikersnaam"
 
-#: includes/admin/settings.php:351
+#: includes/admin/settings.php:354
 msgid "Babbel API Password"
 msgstr "Babbel API-wachtwoord"
 
-#: includes/admin/settings.php:369
+#: includes/admin/settings.php:372
 msgid "Enable Debug Mode"
 msgstr "Debug-modus inschakelen"
 
-#: includes/admin/settings.php:373
+#: includes/admin/settings.php:376
 msgid ""
 "Show debug information and status in the sidebar. Only enable for "
 "troubleshooting."
@@ -196,43 +196,43 @@ msgstr ""
 "Toon debug-informatie en status in de zijbalk. Alleen inschakelen voor "
 "probleemoplossing."
 
-#: includes/admin/settings.php:401
+#: includes/admin/settings.php:404
 msgid "AI Generation"
 msgstr "AI-generatie"
 
-#: includes/admin/settings.php:405
+#: includes/admin/settings.php:408
 msgid "WordPress selects a suitable model from your configured AI providers."
 msgstr ""
 "WordPress selecteert een geschikt model uit je geconfigureerde AI-providers."
 
-#: includes/admin/settings.php:407
+#: includes/admin/settings.php:410
 msgid "Manage AI providers"
 msgstr "AI-providers beheren"
 
-#: includes/admin/settings.php:414
+#: includes/admin/settings.php:417
 msgid "AI Model"
 msgstr "AI-model"
 
-#: includes/admin/settings.php:417
+#: includes/admin/settings.php:420
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: includes/admin/settings.php:429
+#: includes/admin/settings.php:432
 msgid ""
 "Choose a configured text model, or let WordPress select one automatically."
 msgstr ""
 "Kies een geconfigureerd tekstmodel of laat WordPress er automatisch een "
 "selecteren."
 
-#: includes/admin/settings.php:436
+#: includes/admin/settings.php:439
 msgid "No configured text generation models are available."
 msgstr "Er zijn geen geconfigureerde modellen voor tekstgeneratie beschikbaar."
 
-#: includes/admin/settings.php:442
+#: includes/admin/settings.php:445
 msgid "Speech Text Generation Prompt"
 msgstr "Prompt voor spreektekstgeneratie"
 
-#: includes/admin/settings.php:450
+#: includes/admin/settings.php:453
 msgid ""
 "Prompt for converting to radio-friendly speech text. Leave empty for default "
 "prompt."
@@ -240,95 +240,129 @@ msgstr ""
 "Prompt voor het converteren naar radiogeschikte spreektekst. Laat leeg voor "
 "standaardprompt."
 
-#: includes/admin/settings.php:466
+#: includes/admin/settings.php:469
 msgid "Sun"
 msgstr "Zo"
 
-#: includes/admin/settings.php:467
+#: includes/admin/settings.php:470
 msgid "Mon"
 msgstr "Ma"
 
-#: includes/admin/settings.php:468
+#: includes/admin/settings.php:471
 msgid "Tue"
 msgstr "Di"
 
-#: includes/admin/settings.php:469
+#: includes/admin/settings.php:472
 msgid "Wed"
 msgstr "Wo"
 
-#: includes/admin/settings.php:470
+#: includes/admin/settings.php:473
 msgid "Thu"
 msgstr "Do"
 
-#: includes/admin/settings.php:471
+#: includes/admin/settings.php:474
 msgid "Fri"
 msgstr "Vr"
 
-#: includes/admin/settings.php:472
+#: includes/admin/settings.php:475
 msgid "Sat"
 msgstr "Za"
 
-#: includes/admin/settings.php:479
+#: includes/admin/settings.php:482
 msgid "Story Defaults"
 msgstr "Standaardinstellingen verhaal"
 
-#: includes/admin/settings.php:484
+#: includes/admin/settings.php:487
 msgid "Start Date (days from now)"
 msgstr "Startdatum (dagen vanaf nu)"
 
-#: includes/admin/settings.php:492
+#: includes/admin/settings.php:495
 msgid "Number of days from publication for start date."
 msgstr "Aantal dagen vanaf publicatie voor startdatum."
 
-#: includes/admin/settings.php:497
+#: includes/admin/settings.php:500
 msgid "End Date (days from now)"
 msgstr "Einddatum (dagen vanaf nu)"
 
-#: includes/admin/settings.php:505
+#: includes/admin/settings.php:508
 msgid "Number of days from publication for end date."
 msgstr "Aantal dagen vanaf publicatie voor einddatum."
 
-#: includes/admin/settings.php:519
+#: includes/admin/settings.php:522
 msgid "Active"
 msgstr "Actief"
 
-#: includes/admin/settings.php:524
+#: includes/admin/settings.php:527
 msgid "Days"
 msgstr "Dagen"
 
-#: includes/admin/settings.php:542
+#: includes/admin/settings.php:545
 msgid "Which days the story may be broadcast."
 msgstr "Op welke dagen het verhaal uitgezonden mag worden."
 
-#: includes/admin/settings.php:651
+#: includes/admin/settings.php:550
+msgid "Title"
+msgstr "Titel"
+
+#: includes/admin/settings.php:558 includes/admin/settings.php:574
+msgid "Update from WordPress"
+msgstr "Bijwerken vanuit WordPress"
+
+#: includes/admin/settings.php:561
+msgid ""
+"When off, the title is sent only when the story is created, so a change in "
+"Babbel stays."
+msgstr ""
+"Staat dit uit, dan gaat de titel alleen mee als het verhaal wordt gemaakt. "
+"Een wijziging in Babbel blijft dan staan."
+
+#: includes/admin/settings.php:566
+msgid "Dates"
+msgstr "Datums"
+
+#: includes/admin/settings.php:577
+msgid ""
+"When off, the dates are sent only when the story is created, so a change in "
+"Babbel stays."
+msgstr ""
+"Staat dit uit, dan gaan de datums alleen mee als het verhaal wordt gemaakt. "
+"Een wijziging in Babbel blijft dan staan."
+
+#: includes/admin/settings.php:578
+msgid "A story sent again after a delete still gets new dates."
+msgstr ""
+"Een verhaal dat na verwijderen opnieuw wordt verstuurd, krijgt wel nieuwe "
+"datums."
+
+#: includes/admin/settings.php:687
 msgid "Knabbel Story Debug Overview"
 msgstr "Knabbel verhaal debug-overzicht"
 
-#: includes/admin/settings.php:665
+#: includes/admin/settings.php:701
 msgid "Show"
 msgstr "Tonen"
 
-#: includes/admin/settings.php:671
+#: includes/admin/settings.php:707
 msgid "Article"
 msgstr "Artikel"
 
-#: includes/admin/settings.php:689
+#: includes/admin/settings.php:725
 msgid "Last status change"
 msgstr "Laatste statuswijziging"
 
-#: includes/admin/settings.php:696 includes/admin/settings.php:712
+#: includes/admin/settings.php:732 includes/admin/settings.php:748
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:708 includes/reconcile.php:251
+#: includes/admin/settings.php:744 includes/reconcile.php:252
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
-#: includes/admin/settings.php:728
+#: includes/admin/settings.php:764
 msgid "Occurred"
 msgstr "Opgetreden"
 
-#: includes/admin/settings.php:739
+#: includes/admin/settings.php:775
 msgid "Refresh"
 msgstr "Vernieuwen"
 
@@ -376,7 +410,7 @@ msgstr "Kon verhaalgegevens niet coderen"
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:372 includes/reconcile.php:305
+#: includes/babbel-api.php:372 includes/reconcile.php:306
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
@@ -426,26 +460,26 @@ msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
-#: includes/reconcile.php:155
+#: includes/reconcile.php:156
 msgid ""
 "Babbel has no story linked to this post, so its old story cannot be updated."
 msgstr ""
 "Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude "
 "verhaal kan niet worden bijgewerkt."
 
-#: includes/reconcile.php:220
+#: includes/reconcile.php:221
 msgid "Story deleted from Babbel"
 msgstr "Verhaal verwijderd uit Babbel"
 
-#: includes/reconcile.php:221
+#: includes/reconcile.php:222
 msgid "Story deleted (post trashed)"
 msgstr "Verhaal verwijderd (bericht in prullenbak)"
 
-#: includes/reconcile.php:222
+#: includes/reconcile.php:223
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:366
+#: includes/reconcile.php:367
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -453,15 +487,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:392
+#: includes/reconcile.php:394
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:412
+#: includes/reconcile.php:414
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:434
+#: includes/reconcile.php:437
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 
@@ -485,6 +519,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:711
+#: zw-knabbel-wp.php:727
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"

@@ -538,6 +538,7 @@ function admin_init(): void {
  *
  * @since 0.6.0
  * @since 0.7.0 Removed the `few_shot_count` setting.
+ * @since 2.3.0 Added the `update_title` and `update_dates` settings.
  * @return array<string, mixed> The default settings.
  */
 function default_settings(): array {
@@ -559,6 +560,9 @@ function default_settings(): array {
 		'weekday_thursday'  => true,
 		'weekday_friday'    => true,
 		'weekday_saturday'  => true,
+		// Off: the title or the dates go to Babbel only when the story is created, so changes made there stay.
+		'update_title'      => true,
+		'update_dates'      => true,
 	);
 }
 

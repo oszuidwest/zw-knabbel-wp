@@ -128,6 +128,12 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case( 'E2E-017', 'a title with a backslash survives', $this->test_backslash_title( ... ) );
 		$this->run_case( 'E2E-018', 'few-shot queue learns editor changes', $this->test_few_shot_sync( ... ) );
+		$this->run_case(
+			'E2E-020',
+			'with its update setting off, a title or date change in WordPress is not sent; a restore still gets a new window',
+			$this->test_update_settings( ... )
+		);
+		// Deactivation goes last: it clears what the other scenarios need.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
 
 		WP_CLI::success( sprintf( '%d E2E scenarios passed with %d assertions.', $this->case_count, $this->assertion_count ) );
@@ -1411,6 +1417,117 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->assert_story_status( $old_id, StoryStatus::Deleted, 'The old story must be marked deleted.' );
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $old_story );
+	}
+
+	/**
+	 * Verifies the settings that let Babbel keep its own title and dates after a story is created.
+	 */
+	private function test_update_settings(): void {
+		$settings = get_option( 'knabbel_settings' );
+		try {
+			$this->set_update_settings( false, false );
+			$post_id = $this->create_enabled_draft( 'E2E eigen velden', 'Babbel houdt de titel en de datums die de redactie daar zet.' );
+			$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
+			$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+			$this->assert_same(
+				array( 1, 'POST /stories', 'E2E eigen velden', true ),
+				array(
+					count( $writes ),
+					$writes[0][0] ?? null,
+					$writes[0][1]['title'] ?? null,
+					isset( $writes[0][1]['start_date'], $writes[0][1]['end_date'], $writes[0][1]['weekdays'] ),
+				),
+				'Creating a story must send the title and the window, whatever the settings.'
+			);
+			$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+
+			$babbel_dates = array_intersect_key(
+				KnabbelWP\calculate_story_dates( $this->future_post_date( 20 ) ),
+				array_flip( array( 'start_date', 'end_date' ) )
+			);
+			$this->update_in_babbel( $story_id, array( 'title' => 'E2E eigen velden uit Babbel' ) + $babbel_dates );
+			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden nieuw' ) );
+			$this->schedule_post( $post_id, $this->future_post_date( 5 ) );
+			$this->assert_same(
+				array(),
+				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+				'With both settings off, a new title and day must not be sent.'
+			);
+			$story = $this->get_babbel_story( $story_id );
+			$this->assert_same(
+				array( 'E2E eigen velden uit Babbel', $babbel_dates['start_date'], $babbel_dates['end_date'] ),
+				array( $story['title'] ?? null, $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+				'The title and dates set in Babbel must stay.'
+			);
+
+			$this->set_update_settings( true, false );
+			$this->update_post( $post_id, array() );
+			$this->assert_same(
+				array(),
+				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+				'Switching the title setting on must not send a title changed while it was off.'
+			);
+			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden titel aan' ) );
+			$this->schedule_post( $post_id, $this->future_post_date( 6 ) );
+			$this->assert_same(
+				array( array( 'PUT /stories/' . $story_id, array( 'title' => 'E2E eigen velden titel aan' ) ) ),
+				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+				'With only the title setting on, a new title and day must send only the title.'
+			);
+
+			$this->set_update_settings( false, true );
+			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden datums aan' ) );
+			$date = $this->future_post_date( 7 );
+			$this->schedule_post( $post_id, $date );
+			$window = KnabbelWP\calculate_story_dates( $date );
+			$this->assert_same(
+				array( array( 'PUT /stories/' . $story_id, $this->sorted( $window ) ) ),
+				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+				'With only the dates setting on, a new title and day must send only the window.'
+			);
+
+			$this->set_update_settings( false, false );
+			delete_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY );
+			$this->run_story( $post_id );
+			$event = $this->latest_delete_event( $story_id );
+			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden hersteld' ) );
+			add_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
+			$this->assert_same(
+				array(
+					array(
+						'PATCH /stories/' . $story_id,
+						$this->sorted(
+							array(
+								'deleted_at'      => '',
+								'delete_event_id' => $event['id'] ?? null,
+							) + $window
+						),
+					),
+				),
+				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+				'With both settings off, a restore must send a new window but not the new title.'
+			);
+			$this->assert_story_status( $post_id, StoryStatus::Sent, 'The restored story must be sent.' );
+		} finally {
+			update_option( 'knabbel_settings', $settings );
+		}
+	}
+
+	/**
+	 * Turns the title and dates update settings on or off.
+	 *
+	 * @param bool $title Whether WordPress keeps updating the title.
+	 * @param bool $dates Whether WordPress keeps updating the dates.
+	 */
+	private function set_update_settings( bool $title, bool $dates ): void {
+		$settings = get_option( 'knabbel_settings' );
+		update_option(
+			'knabbel_settings',
+			array(
+				'update_title' => $title,
+				'update_dates' => $dates,
+			) + $settings
+		);
 	}
 
 	/**

@@ -93,6 +93,7 @@ function settings_register_settings(): void {
  *
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
+ * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -141,7 +142,9 @@ function sanitize_settings( array $input ): array {
 	}
 
 	// Boolean/checkbox fields, stored as real booleans to match default_settings().
-	$sanitized['debug_mode'] = ! empty( $input['debug_mode'] );
+	foreach ( array( 'debug_mode', 'update_title', 'update_dates' ) as $field ) {
+		$sanitized[ $field ] = ! empty( $input[ $field ] );
+	}
 
 	// Weekday checkboxes.
 	foreach ( array_keys( WEEKDAY_MAP ) as $day ) {
@@ -540,6 +543,39 @@ function render_defaults_card( array $settings ): void {
 						</div>
 						<p class="knabbel-field-description" style="margin-top: 8px;">
 							<?php esc_html_e( 'Which days the story may be broadcast.', 'zw-knabbel-wp' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<td class="label-cell"><?php esc_html_e( 'Title', 'zw-knabbel-wp' ); ?></td>
+					<td>
+						<label class="knabbel-toggle">
+							<input type="checkbox"
+								name="knabbel_settings[update_title]"
+								value="1"
+								<?php checked( ! empty( $settings['update_title'] ) ); ?> />
+							<span class="knabbel-toggle-track"></span>
+							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
+						</label>
+						<p class="knabbel-field-description">
+							<?php esc_html_e( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<td class="label-cell"><?php esc_html_e( 'Dates', 'zw-knabbel-wp' ); ?></td>
+					<td>
+						<label class="knabbel-toggle">
+							<input type="checkbox"
+								name="knabbel_settings[update_dates]"
+								value="1"
+								<?php checked( ! empty( $settings['update_dates'] ) ); ?> />
+							<span class="knabbel-toggle-track"></span>
+							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
+						</label>
+						<p class="knabbel-field-description">
+							<?php esc_html_e( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ); ?>
+							<?php esc_html_e( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ); ?>
 						</p>
 					</td>
 				</tr>
