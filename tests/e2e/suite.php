@@ -1491,6 +1491,8 @@ final class Knabbel_E2E_Suite {
 			$this->run_story( $post_id );
 			$event = $this->latest_delete_event( $story_id );
 			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden hersteld' ) );
+			$restore_date = $this->future_post_date( 8 );
+			$this->schedule_post( $post_id, $restore_date );
 			add_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
 			$this->assert_same(
 				array(
@@ -1500,12 +1502,12 @@ final class Knabbel_E2E_Suite {
 							array(
 								'deleted_at'      => '',
 								'delete_event_id' => $event['id'] ?? null,
-							) + $window
+							) + KnabbelWP\calculate_story_dates( $restore_date )
 						),
 					),
 				),
 				$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
-				'With both settings off, a restore must send a new window but not the new title.'
+				'With both settings off, a restore must send the window of the current post date but not the new title.'
 			);
 			$this->assert_story_status( $post_id, StoryStatus::Sent, 'The restored story must be sent.' );
 		} finally {
