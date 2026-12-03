@@ -1314,6 +1314,12 @@ final class Knabbel_E2E_Suite {
 		// Queued by the older version before the update.
 		as_schedule_single_action( time(), self::LEGACY_STORY_HOOK, array( 'post_id' => $pending_id ), self::ACTION_GROUP );
 
+		// A state write that a filter blocks counts as failed, so the pass stays unfinished.
+		$block = fn( $check, int $id, string $key ) => $plain_id === $id && self::STATE_META_KEY === $key ? false : $check;
+		add_filter( 'update_post_metadata', $block, 10, 3 );
+		$this->assert_same( false, KnabbelWP\migrate_story_states(), 'A blocked state write must leave the migration unfinished.' );
+		remove_filter( 'update_post_metadata', $block );
+
 		delete_option( 'knabbel_reconcile_states' );
 		$calls = $this->babbel_calls( fn() => KnabbelWP\init() );
 		$this->assert_same( array(), $calls, 'The migration must not call Babbel.' );

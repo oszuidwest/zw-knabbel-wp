@@ -295,8 +295,6 @@ function log( string $level, string $component, string $message, array $context 
  * @phpstan-param StoryState $state
  */
 function save_story_state( int $post_id, array $state ): bool {
-	global $wpdb;
-
 	$old              = get_story_state( $post_id );
 	$state['post_id'] = $post_id;
 	if ( ( $old['status'] ?? null ) !== ( $state['status'] ?? null ) ) {
@@ -307,8 +305,8 @@ function save_story_state( int $post_id, array $state ): bool {
 	}
 
 	// update_post_meta() unslashes the value, which would drop backslashes from a title. It also gives false for an
-	// unchanged value, so only a query error counts as a failed write.
-	if ( false === update_post_meta( $post_id, '_zw_knabbel_story_state', wp_slash( $state ) ) && '' !== $wpdb->last_error ) {
+	// unchanged value, but that returned above, so treat false as a failed write.
+	if ( false === update_post_meta( $post_id, '_zw_knabbel_story_state', wp_slash( $state ) ) ) {
 		log( 'error', 'Reconcile', 'Could not store a story state', array( 'post_id' => $post_id ) );
 		return false;
 	}
