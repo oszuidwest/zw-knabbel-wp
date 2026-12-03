@@ -207,7 +207,7 @@ test.describe
             await getBabbelStory(storyID);
         });
 
-        test('redacteur ziet een Babbel-fout na de run en probeert opnieuw met de knop', async ({
+        test('redacteur ziet een Babbel-fout na de run zonder herladen en probeert opnieuw met de knop', async ({
             page,
         }) => {
             const { inline, top } = syncNotices(page);
@@ -225,8 +225,18 @@ test.describe
                         .editPost({ title: 'Browser E2E titel tijdens fout' }),
                 );
                 await savePost(page);
-                // The save only queues the run; its error shows on the next load.
+                // The save only queues the run. The open editor checks back
+                // and shows its error without a reload.
                 await controlStory(page, postID, 'run');
+                await expect(inline).toContainText(message);
+                await expect(top).toContainText(message);
+                expect(
+                    await page.evaluate(() =>
+                        window.wp.data
+                            .select('core/editor')
+                            .isEditedPostDirty(),
+                    ),
+                ).toBe(false);
             } finally {
                 await setBabbelPassword(page, BABBEL_ADMIN.password);
             }

@@ -3,11 +3,14 @@
  * error under it and as an editor notice. Strings come from
  * includes/admin/block-editor.php.
  */
-(({ components, coreData, data, editor, element, plugins }) => {
+(({ apiFetch, components, coreData, data, editor, element, plugins }) => {
     const { createElement: el, Fragment, useEffect, useMemo } = element;
     const text = window.knabbelBlockEditor;
     const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
+    const POLL_INTERVAL = 5000;
+    // Generating the speech text can take a while.
+    const POLL_LIMIT = 3 * 60 * 1000;
 
     function RadioNews() {
         const [meta, setMeta] = coreData.useEntityProp(
@@ -15,18 +18,24 @@
             'post',
             'meta',
         );
-        // Every save response carries this field, so the warning shows the
-        // error stored after that save, without a reload. While a retry is on
-        // its way the field is empty; a failed retry shows after a reload.
+        // Every save response carries this field. While a run is running or
+        // due it only says so, and the editor checks back below.
         const [syncWarning] = coreData.useEntityProp(
             'postType',
             'post',
             'knabbel_sync_error',
         );
+        const [postId] = coreData.useEntityProp('postType', 'post', 'id');
+        const isSaving = data.useSelect((select) => {
+            const { isAutosavingPost, isSavingPost } = select('core/editor');
+            return isSavingPost() && !isAutosavingPost();
+        }, []);
         const { createWarningNotice, removeNotice } =
             data.useDispatch('core/notices');
         const { savePost } = data.useDispatch('core/editor');
+        const { receiveEntityRecords } = data.useDispatch('core');
         const enabled = Boolean(meta?.[META_KEY]);
+        const pending = Boolean(syncWarning?.pending);
         const message = syncWarning?.message;
         // False when saving again would fail the same way; the message then
         // says what to do instead.
@@ -39,6 +48,43 @@
                     : [],
             [canRetry, savePost],
         );
+
+        // Fetches the field again until the run is done, so its error shows
+        // without a reload. A save stops it: its response brings a new value.
+        useEffect(() => {
+            if (!pending || isSaving) {
+                return undefined;
+            }
+            const until = Date.now() + POLL_LIMIT;
+            let stopped = false;
+            let timer;
+            const poll = () => {
+                timer = setTimeout(async () => {
+                    const record = await apiFetch({
+                        path: `/wp/v2/posts/${postId}?context=edit&_fields=knabbel_sync_error`,
+                    }).catch(() => null);
+                    if (stopped) {
+                        return;
+                    }
+                    // Received, not edited, so the post does not count as changed.
+                    if (record) {
+                        receiveEntityRecords('postType', 'post', {
+                            id: postId,
+                            knabbel_sync_error: record.knabbel_sync_error,
+                        });
+                    }
+                    // A failed request is tried again in the next round.
+                    if (Date.now() < until) {
+                        poll();
+                    }
+                }, POLL_INTERVAL);
+            };
+            poll();
+            return () => {
+                stopped = true;
+                clearTimeout(timer);
+            };
+        }, [pending, isSaving, postId, receiveEntityRecords]);
 
         // The sidebar can be closed or covered by the post-publish panel, so
         // the error also shows at the top of the editor.

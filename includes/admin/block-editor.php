@@ -46,7 +46,7 @@ function block_editor_enqueue_assets(): void {
 	wp_enqueue_script(
 		'zw-knabbel-wp-block-editor',
 		KNABBEL_PLUGIN_URL . 'assets/block-editor.js',
-		array( 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-notices', 'wp-plugins' ),
+		array( 'wp-api-fetch', 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-notices', 'wp-plugins' ),
 		KNABBEL_VERSION,
 		true
 	);

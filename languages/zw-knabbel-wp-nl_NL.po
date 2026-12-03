@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-03T22:33:34+00:00\n"
+"POT-Creation-Date: 2026-12-04T00:42:22+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -13,18 +13,18 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php:3 includes/admin/settings.php:64
+#: zw-knabbel-wp.php includes/admin/settings.php:64
 #: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php:4
+#: zw-knabbel-wp.php
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr "https://github.com/oszuidwest/zw-knabbel-wp"
 
 #. Description of the plugin
-#: zw-knabbel-wp.php:5
+#: zw-knabbel-wp.php
 msgid ""
 "WordPress plugin om berichten naar de Babbel API te sturen voor het "
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
@@ -33,12 +33,12 @@ msgstr ""
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 
 #. Author of the plugin
-#: zw-knabbel-wp.php:9
+#: zw-knabbel-wp.php
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php:10
+#: zw-knabbel-wp.php
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -67,7 +67,7 @@ msgid "Knabbel Status"
 msgstr "Knabbel Status"
 
 #: includes/admin/metabox.php:90 includes/admin/settings.php:513
-#: includes/admin/settings.php:716
+#: includes/admin/settings.php:712
 msgid "Status"
 msgstr "Status"
 
@@ -91,16 +91,16 @@ msgstr "Verwerking loopt"
 msgid "Scheduled:"
 msgstr "Ingepland:"
 
-#: includes/admin/metabox.php:124 includes/admin/settings.php:754
+#: includes/admin/metabox.php:124 includes/admin/settings.php:750
 msgid "Last sync error"
 msgstr "Laatste synchronisatiefout"
 
-#: includes/admin/metabox.php:129 includes/admin/settings.php:759
+#: includes/admin/metabox.php:129 includes/admin/settings.php:755
 msgid "Operation"
 msgstr "Bewerking"
 
 #: includes/admin/metabox.php:141 includes/admin/settings.php:273
-#: includes/admin/settings.php:738 includes/admin/settings.php:743
+#: includes/admin/settings.php:734 includes/admin/settings.php:739
 msgid "Message"
 msgstr "Bericht"
 
@@ -300,15 +300,11 @@ msgstr "Dagen"
 msgid "Which days the story may be broadcast."
 msgstr "Op welke dagen het verhaal uitgezonden mag worden."
 
-#: includes/admin/settings.php:550
+#: includes/admin/settings.php:552
 msgid "Title"
 msgstr "Titel"
 
-#: includes/admin/settings.php:558 includes/admin/settings.php:574
-msgid "Update from WordPress"
-msgstr "Bijwerken vanuit WordPress"
-
-#: includes/admin/settings.php:561
+#: includes/admin/settings.php:553
 msgid ""
 "When off, the title is sent only when the story is created, so a change in "
 "Babbel stays."
@@ -316,11 +312,11 @@ msgstr ""
 "Staat dit uit, dan gaat de titel alleen mee als het verhaal wordt gemaakt. "
 "Een wijziging in Babbel blijft dan staan."
 
-#: includes/admin/settings.php:566
+#: includes/admin/settings.php:556
 msgid "Dates"
 msgstr "Datums"
 
-#: includes/admin/settings.php:577
+#: includes/admin/settings.php:557
 msgid ""
 "When off, the dates are sent only when the story is created, so a change in "
 "Babbel stays."
@@ -328,41 +324,45 @@ msgstr ""
 "Staat dit uit, dan gaan de datums alleen mee als het verhaal wordt gemaakt. "
 "Een wijziging in Babbel blijft dan staan."
 
-#: includes/admin/settings.php:578
+#: includes/admin/settings.php:558
 msgid "A story sent again after a delete still gets new dates."
 msgstr ""
 "Een verhaal dat na verwijderen opnieuw wordt verstuurd, krijgt wel nieuwe "
 "datums."
 
-#: includes/admin/settings.php:687
+#: includes/admin/settings.php:572
+msgid "Update from WordPress"
+msgstr "Bijwerken vanuit WordPress"
+
+#: includes/admin/settings.php:683
 msgid "Knabbel Story Debug Overview"
 msgstr "Knabbel verhaal debug-overzicht"
 
-#: includes/admin/settings.php:701
+#: includes/admin/settings.php:697
 msgid "Show"
 msgstr "Tonen"
 
-#: includes/admin/settings.php:707
+#: includes/admin/settings.php:703
 msgid "Article"
 msgstr "Artikel"
 
-#: includes/admin/settings.php:725
+#: includes/admin/settings.php:721
 msgid "Last status change"
 msgstr "Laatste statuswijziging"
 
-#: includes/admin/settings.php:732 includes/admin/settings.php:748
+#: includes/admin/settings.php:728 includes/admin/settings.php:744
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:744 includes/reconcile.php:252
+#: includes/admin/settings.php:740 includes/reconcile.php:252
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
-#: includes/admin/settings.php:764
+#: includes/admin/settings.php:760
 msgid "Occurred"
 msgstr "Opgetreden"
 
-#: includes/admin/settings.php:775
+#: includes/admin/settings.php:771
 msgid "Refresh"
 msgstr "Vernieuwen"
 
@@ -452,13 +452,17 @@ msgstr ""
 "Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar "
 "dit bericht op deze site."
 
-#: includes/post-hooks.php:95
+#: includes/post-hooks.php:99
 msgid "Last Babbel sync error of the post."
 msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 
-#: includes/post-hooks.php:100
+#: includes/post-hooks.php:104
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
+
+#: includes/post-hooks.php:108
+msgid "Whether a run is running or due, so the outcome is not known yet."
+msgstr "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet bekend is."
 
 #: includes/reconcile.php:156
 msgid ""
@@ -487,15 +491,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:394
+#: includes/reconcile.php:393
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:414
+#: includes/reconcile.php:413
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:437
+#: includes/reconcile.php:426
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 
@@ -519,6 +523,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:727
+#: zw-knabbel-wp.php:726
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"
