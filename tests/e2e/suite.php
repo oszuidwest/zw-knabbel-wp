@@ -1641,6 +1641,7 @@ final class Knabbel_E2E_Suite {
 		wp_delete_post( $deleted_id, true );
 		$this->update_post( $new_id, array( 'post_status' => 'publish' ) );
 		$this->update_post( $given_up_id, array( 'post_status' => 'publish' ) );
+		update_option( 'knabbel_last_sweep', time(), false );
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		$this->assert_same( 1, $this->action_count( self::SWEEP_HOOK, ActionScheduler_Store::STATUS_PENDING ), 'Activation must schedule the sweep once.' );
