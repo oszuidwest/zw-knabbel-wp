@@ -134,10 +134,10 @@ final class Knabbel_E2E_Suite {
 			'with its update setting off, a title or date change in WordPress is not sent; a restore still gets a new window',
 			$this->test_update_settings( ... )
 		);
-		// Deactivation goes last: it clears what the other scenarios need.
+		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
 		$this->run_case(
-			'E2E-020',
+			'E2E-021',
 			'the hourly sweep queues the runs that were missed, also of a post deleted for good, and no others',
 			$this->test_reconcile_sweep( ... )
 		);
