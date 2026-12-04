@@ -41,7 +41,7 @@ function register_post_hooks(): void {
 		)
 	);
 
-	// The block editor shows the last sync error; it comes back with every save response, empty while a run is running or due.
+	// The block editor shows the last sync error; it comes back with every save response, and says when a run is running or due.
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_sync_warning_field' );
 
 	// Not wp_after_insert_post: a REST save skips that hook when a later field fails, after the post was written.
@@ -69,6 +69,7 @@ function register_post_hooks(): void {
  * @since 2.1.0 Leaves out the error while a retry is running or queued and not more than 10 minutes late.
  * @since 2.1.0 Renamed from knabbel_sync_warning; gives the message and whether saving the post again can fix the error.
  * @since 2.2.0 Shows the error while the next retry waits.
+ * @since 2.3.0 Says when a run is running or due, so the block editor knows to check back.
  */
 function register_sync_warning_field(): void {
 	register_rest_field(
@@ -76,22 +77,25 @@ function register_sync_warning_field(): void {
 		// A new name, so an editor tab opened before the update, which expects a string, finds nothing instead.
 		'knabbel_sync_error',
 		array(
-			'get_callback' => static function ( array $post ): ?array {
-				// A request with _fields can leave out the id; the controller sets up the global post.
-				$post_id = (int) ( $post['id'] ?? get_the_ID() );
-				$state   = get_story_state( $post_id );
-				$error   = get_story_sync_error( $state );
-				if ( null === $error ) {
+			'get_callback' => static function (): ?array {
+				// The controller sets up the global post, also for a request whose _fields leave out the id.
+				$post = get_post();
+				// Only a post that wants a story or has state can have a run, so other posts cost no queue lookup.
+				if ( ! $post || ! post_needs_run( $post ) ) {
 					return null;
 				}
-				$warning = array(
+				// A run that is running or due has not failed yet, so the old error is hidden and the editor waits for the
+				// outcome; the error stays stored for the metabox and settings page. A run more than 10 minutes late is not
+				// happening (a stalled queue), so the error shows.
+				$next = \as_next_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post->ID ), ACTION_GROUP );
+				if ( true === $next || ( is_int( $next ) && $next <= time() && $next > time() - 10 * MINUTE_IN_SECONDS ) ) {
+					return array( 'pending' => true );
+				}
+				$error = get_story_sync_error( get_story_state( $post->ID ) );
+				return null === $error ? null : array(
 					'message' => $error['message'],
 					'retry'   => $error['retry'],
 				);
-				// A run that is running or due has not failed yet, so the old error is hidden; it stays stored for the metabox
-				// and settings page. A run more than 10 minutes late is not happening (a stalled queue), so the error shows.
-				$next = \as_next_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP );
-				return true === $next || ( is_int( $next ) && $next <= time() && $next > time() - 10 * MINUTE_IN_SECONDS ) ? null : $warning;
 			},
 			'schema'       => array(
 				'description' => __( 'Last Babbel sync error of the post.', 'zw-knabbel-wp' ),
@@ -100,6 +104,10 @@ function register_sync_warning_field(): void {
 					'message' => array( 'type' => 'string' ),
 					'retry'   => array(
 						'description' => __( 'Whether saving the post again can fix the error.', 'zw-knabbel-wp' ),
+						'type'        => 'boolean',
+					),
+					'pending' => array(
+						'description' => __( 'Whether a run is running or due, so the outcome is not known yet.', 'zw-knabbel-wp' ),
 						'type'        => 'boolean',
 					),
 				),

@@ -119,7 +119,7 @@ final class Knabbel_E2E_Suite {
 		$this->run_case( 'E2E-014', 'a run honours an edit or a switch-off made during the AI call', $this->test_edit_during_ai_call( ... ) );
 		$this->run_case(
 			'E2E-015',
-			'the sync error REST field is edit-only and hidden while a run is due; the metabox shows the queue',
+			'the sync error REST field is edit-only and says pending while a run is due; the metabox shows the queue',
 			$this->test_sync_error_visibility( ... )
 		);
 		$this->run_case(
@@ -1217,9 +1217,10 @@ final class Knabbel_E2E_Suite {
 			$this->assert_same( false, array_key_exists( 'knabbel_sync_error', $get( 'view' ) ), 'The view context must not show the sync error.' );
 
 			// A run that is due, or running, has not failed yet; one more than 10 minutes late is not happening.
-			$cases = array(
-				'due now'          => array( time(), false, null ),
-				'running'          => array( time(), true, null ),
+			$pending = array( 'pending' => true );
+			$cases   = array(
+				'due now'          => array( time(), false, $pending ),
+				'running'          => array( time(), true, $pending ),
 				'15 minutes late'  => array( time() - 15 * MINUTE_IN_SECONDS, false, $warning ),
 				'waiting a minute' => array( time() + MINUTE_IN_SECONDS, false, $warning ),
 			);
@@ -1246,6 +1247,33 @@ final class Knabbel_E2E_Suite {
 				str_contains( $this->render_metabox( $post_id ), 'Scheduled:' ),
 				'The debug metabox must not show a date without a run.'
 			);
+
+			// A change queues a run; the editor gets told to wait for it, then gets its outcome.
+			update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
+			$this->assert_same( $pending, $get( 'edit', 'knabbel_sync_error' )['knabbel_sync_error'] ?? null, 'A queued run must say the outcome is coming.' );
+			$this->run_story( $post_id );
+			$this->assert_same(
+				array(
+					'message' => 'Babbel has no story linked to this post, so its old story cannot be updated.',
+					'retry'   => false,
+				),
+				$get( 'edit', 'knabbel_sync_error' )['knabbel_sync_error'] ?? null,
+				'After the failed run, the editor must get its error.'
+			);
+
+			// A post without a story has no run to wait for, so even a stray run is not looked up.
+			$plain = $this->create_draft( 'E2E syncfout zonder verhaal', 'Een gewoon bericht zonder Radionieuws.' );
+			as_schedule_single_action( time(), self::STORY_HOOK, array( 'post_id' => $plain ), self::ACTION_GROUP );
+			try {
+				$data = $this->rest_post_data( $plain, 'edit' );
+				$this->assert_same(
+					array( true, null ),
+					array( array_key_exists( 'knabbel_sync_error', $data ), $data['knabbel_sync_error'] ?? null ),
+					'A post without a story must get null.'
+				);
+			} finally {
+				as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $plain ), self::ACTION_GROUP );
+			}
 
 			// An error stored before 2.1.0 has no flag; saving again can fix most of those.
 			$state                    = KnabbelWP\get_story_state( $post_id );

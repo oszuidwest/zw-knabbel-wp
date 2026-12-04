@@ -2,42 +2,42 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
-"Content-Transfer-Encoding: 8bit\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"MIME-Version: 1.0\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-03T22:33:34+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-04T00:42:22+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: zw-knabbel-wp\n"
-"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php:3
+#: zw-knabbel-wp.php
 #: includes/admin/settings.php:64
 #: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php:4
+#: zw-knabbel-wp.php
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr ""
 
 #. Description of the plugin
-#: zw-knabbel-wp.php:5
+#: zw-knabbel-wp.php
 msgid "WordPress plugin om berichten naar de Babbel API te sturen voor het radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 msgstr ""
 
 #. Author of the plugin
-#: zw-knabbel-wp.php:9
+#: zw-knabbel-wp.php
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php:10
+#: zw-knabbel-wp.php
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -67,7 +67,7 @@ msgstr ""
 
 #: includes/admin/metabox.php:90
 #: includes/admin/settings.php:513
-#: includes/admin/settings.php:716
+#: includes/admin/settings.php:712
 msgid "Status"
 msgstr ""
 
@@ -92,19 +92,19 @@ msgid "Scheduled:"
 msgstr ""
 
 #: includes/admin/metabox.php:124
-#: includes/admin/settings.php:754
+#: includes/admin/settings.php:750
 msgid "Last sync error"
 msgstr ""
 
 #: includes/admin/metabox.php:129
-#: includes/admin/settings.php:759
+#: includes/admin/settings.php:755
 msgid "Operation"
 msgstr ""
 
 #: includes/admin/metabox.php:141
 #: includes/admin/settings.php:273
-#: includes/admin/settings.php:738
-#: includes/admin/settings.php:743
+#: includes/admin/settings.php:734
+#: includes/admin/settings.php:739
 msgid "Message"
 msgstr ""
 
@@ -293,62 +293,61 @@ msgstr ""
 msgid "Which days the story may be broadcast."
 msgstr ""
 
-#: includes/admin/settings.php:550
+#: includes/admin/settings.php:552
 msgid "Title"
 msgstr ""
 
-#: includes/admin/settings.php:558
-#: includes/admin/settings.php:574
-msgid "Update from WordPress"
-msgstr ""
-
-#: includes/admin/settings.php:561
+#: includes/admin/settings.php:553
 msgid "When off, the title is sent only when the story is created, so a change in Babbel stays."
 msgstr ""
 
-#: includes/admin/settings.php:566
+#: includes/admin/settings.php:556
 msgid "Dates"
 msgstr ""
 
-#: includes/admin/settings.php:577
+#: includes/admin/settings.php:557
 msgid "When off, the dates are sent only when the story is created, so a change in Babbel stays."
 msgstr ""
 
-#: includes/admin/settings.php:578
+#: includes/admin/settings.php:558
 msgid "A story sent again after a delete still gets new dates."
 msgstr ""
 
-#: includes/admin/settings.php:687
+#: includes/admin/settings.php:572
+msgid "Update from WordPress"
+msgstr ""
+
+#: includes/admin/settings.php:683
 msgid "Knabbel Story Debug Overview"
 msgstr ""
 
-#: includes/admin/settings.php:701
+#: includes/admin/settings.php:697
 msgid "Show"
 msgstr ""
 
-#: includes/admin/settings.php:707
+#: includes/admin/settings.php:703
 msgid "Article"
 msgstr ""
 
-#: includes/admin/settings.php:725
+#: includes/admin/settings.php:721
 msgid "Last status change"
 msgstr ""
 
-#: includes/admin/settings.php:732
-#: includes/admin/settings.php:748
+#: includes/admin/settings.php:728
+#: includes/admin/settings.php:744
 msgid "Babbel ID"
 msgstr ""
 
-#: includes/admin/settings.php:744
+#: includes/admin/settings.php:740
 #: includes/reconcile.php:252
 msgid "Story is being processed..."
 msgstr ""
 
-#: includes/admin/settings.php:764
+#: includes/admin/settings.php:760
 msgid "Occurred"
 msgstr ""
 
-#: includes/admin/settings.php:775
+#: includes/admin/settings.php:771
 msgid "Refresh"
 msgstr ""
 
@@ -434,12 +433,16 @@ msgstr ""
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
-#: includes/post-hooks.php:95
+#: includes/post-hooks.php:99
 msgid "Last Babbel sync error of the post."
 msgstr ""
 
-#: includes/post-hooks.php:100
+#: includes/post-hooks.php:104
 msgid "Whether saving the post again can fix the error."
+msgstr ""
+
+#: includes/post-hooks.php:108
+msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
 #: includes/reconcile.php:156
@@ -462,15 +465,15 @@ msgstr ""
 msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/reconcile.php:394
+#: includes/reconcile.php:393
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:414
+#: includes/reconcile.php:413
 msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:437
+#: includes/reconcile.php:426
 msgid "Story updated in Babbel"
 msgstr ""
 
@@ -494,6 +497,6 @@ msgstr ""
 msgid "Deleted"
 msgstr ""
 
-#: zw-knabbel-wp.php:727
+#: zw-knabbel-wp.php:726
 msgid "Insufficient permissions"
 msgstr ""
