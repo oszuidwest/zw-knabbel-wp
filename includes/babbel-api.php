@@ -617,9 +617,9 @@ function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
  * Returns the post IDs of the live stories of this site that can still air.
  *
  * @since 2.3.0
- * @return array<int, int>|\WP_Error Post IDs, or WP_Error on failure.
+ * @return array<int, int> Post IDs; when a page fails, those found before it.
  */
-function babbel_live_story_post_ids(): array|\WP_Error {
+function babbel_live_story_post_ids(): array {
 	$post_ids = array();
 	$limit    = 100;
 	for ( $offset = 0; ; $offset += $limit ) {
@@ -635,7 +635,8 @@ function babbel_live_story_post_ids(): array|\WP_Error {
 			)
 		);
 		if ( is_wp_error( $stories ) ) {
-			return $stories;
+			// The next sweep reads the list again from the start.
+			return $post_ids;
 		}
 		foreach ( $stories as $story ) {
 			// Babbel cannot filter on the link, which tells this site's stories from those of other sites.

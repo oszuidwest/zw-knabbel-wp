@@ -647,16 +647,17 @@ function sweep_missed_runs(): void {
 	$done = '' === $wpdb->last_error;
 	// A post deleted for good has no state left, so only its live story shows it needs a run.
 	$airing   = babbel_live_story_post_ids();
-	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, is_wp_error( $airing ) ? array() : $airing ) ) );
+	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, $airing ) ) );
 
 	$queued = 0;
 	_prime_post_caches( $post_ids, false, true );
 	foreach ( $post_ids as $post_id ) {
-		$post = get_post( $post_id );
-		$args = array( 'post_id' => $post_id );
+		$post   = get_post( $post_id );
+		$args   = array( 'post_id' => $post_id );
+		$behind = ! $post || state_behind_post( $post, in_array( $post_id, $airing, true ) );
 		// Also a run that waits for a retry or is running counts, so the run is queued here and not through
 		// queue_reconcile(), which only sees runs that are due and would look up the queue again.
-		if ( ( $post && ! state_behind_post( $post ) ) || \as_has_scheduled_action( RECONCILE_HOOK, $args, ACTION_GROUP ) ) {
+		if ( ! $behind || \as_has_scheduled_action( RECONCILE_HOOK, $args, ACTION_GROUP ) ) {
 			continue;
 		}
 		if ( \as_schedule_single_action( time(), RECONCILE_HOOK, $args, ACTION_GROUP ) ) {
@@ -686,10 +687,11 @@ function sweep_missed_runs(): void {
  * Reports whether the story state of a post is behind what the post wants, judged from WordPress alone.
  *
  * @since 2.3.0
- * @param \WP_Post $post The post.
+ * @param \WP_Post $post   The post.
+ * @param bool     $airing Whether Babbel has a live story of the post that can still air.
  * @return bool True when a run should change the state.
  */
-function state_behind_post( \WP_Post $post ): bool {
+function state_behind_post( \WP_Post $post, bool $airing ): bool {
 	// A post from Babbel's list may have become another type, which a run leaves alone; it would be queued every hour.
 	if ( 'post' !== $post->post_type ) {
 		return false;
@@ -703,7 +705,8 @@ function state_behind_post( \WP_Post $post ): bool {
 	}
 	$status = $state['status'] ?? '';
 	if ( ! post_wants_story( $post ) ) {
-		return array() !== $state && StoryStatus::Deleted->value !== $status;
+		// A live story without a state was made by a run whose state write failed, so it is not an editor's choice.
+		return ( array() !== $state || $airing ) && StoryStatus::Deleted->value !== $status;
 	}
 	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
 }

@@ -1676,13 +1676,20 @@ final class Knabbel_E2E_Suite {
 		$args = array( 'post_id' => $waiting_id );
 		as_unschedule_all_actions( self::STORY_HOOK, $args, self::ACTION_GROUP );
 		as_schedule_single_action( time() + 10 * MINUTE_IN_SECONDS, self::STORY_HOOK, $args, self::ACTION_GROUP );
+		// A run made the story but could not store its state, and the switch went off: only Babbel shows the story.
+		list( $stateless_id ) = $this->create_sent_story( 'E2E sweep zonder state', 'Het verhaal staat live, maar de state ging verloren.' );
+		delete_post_meta( $stateless_id, self::STATE_META_KEY );
+		update_post_meta( $stateless_id, self::SEND_TO_BABBEL_META_KEY, 0 );
 
 		// Only posts changed since the last sweep are read; the post deleted for good is found through its live story.
 		update_option( 'knabbel_last_sweep', time(), false );
 		$this->assert_same( array(), $this->babbel_writes( fn() => $this->run_action_scheduler( self::SWEEP_HOOK ) ), 'The sweep must not write to Babbel.' );
 		$this->assert_same(
-			array( 1, 1, 1, 0, 1, 0, 0 ),
-			array_map( $this->story_action_count( ... ), array( $unpublished_id, $deleted_id, $new_id, $synced_id, $waiting_id, $given_up_id, $ended_id ) ),
+			array( 1, 1, 1, 1, 0, 1, 0, 0 ),
+			array_map(
+				$this->story_action_count( ... ),
+				array( $unpublished_id, $deleted_id, $new_id, $stateless_id, $synced_id, $waiting_id, $given_up_id, $ended_id )
+			),
 			'The sweep must queue one run for each missed post, and none for a post in sync, with a waiting run, whose run gave up, or whose window ended.'
 		);
 
