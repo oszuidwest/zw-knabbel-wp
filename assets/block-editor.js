@@ -8,7 +8,9 @@
     const text = window.knabbelBlockEditor;
     const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
-    const POLL_INTERVAL = 5000;
+    // The wait doubles after each check, up to half a minute.
+    const POLL_FIRST = 5000;
+    const POLL_MAX = 30000;
     // Generating the speech text can take a while.
     const POLL_LIMIT = 3 * 60 * 1000;
 
@@ -58,28 +60,26 @@
             const until = Date.now() + POLL_LIMIT;
             let stopped = false;
             let timer;
-            const poll = () => {
+            const poll = (delay) => {
                 timer = setTimeout(async () => {
                     const record = await apiFetch({
-                        path: `/wp/v2/posts/${postId}?context=edit&_fields=knabbel_sync_error`,
+                        path: `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`,
                     }).catch(() => null);
                     if (stopped) {
                         return;
                     }
                     // Received, not edited, so the post does not count as changed.
                     if (record) {
-                        receiveEntityRecords('postType', 'post', {
-                            id: postId,
-                            knabbel_sync_error: record.knabbel_sync_error,
-                        });
+                        receiveEntityRecords('postType', 'post', record);
                     }
                     // A failed request is tried again in the next round.
-                    if (Date.now() < until) {
-                        poll();
+                    const next = Math.min(delay * 2, POLL_MAX);
+                    if (Date.now() + next <= until) {
+                        poll(next);
                     }
-                }, POLL_INTERVAL);
+                }, delay);
             };
-            poll();
+            poll(POLL_FIRST);
             return () => {
                 stopped = true;
                 clearTimeout(timer);

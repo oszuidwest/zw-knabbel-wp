@@ -77,9 +77,9 @@ function register_sync_warning_field(): void {
 		// A new name, so an editor tab opened before the update, which expects a string, finds nothing instead.
 		'knabbel_sync_error',
 		array(
-			'get_callback' => static function ( array $data ): ?array {
-				// A request with _fields can leave out the id; the controller sets up the global post.
-				$post = get_post( (int) ( $data['id'] ?? get_the_ID() ) );
+			'get_callback' => static function (): ?array {
+				// The controller sets up the global post, also for a request whose _fields leave out the id.
+				$post = get_post();
 				// Only a post that wants a story or has state can have a run, so other posts cost no queue lookup.
 				if ( ! $post || ! post_needs_run( $post ) ) {
 					return null;
