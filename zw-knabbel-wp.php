@@ -481,6 +481,7 @@ function post_wants_story( \WP_Post $post ): bool {
  * @since 0.1.0
  * @since 0.8.0 Runs legacy cleanup only when the installed version changes.
  * @since 2.2.0 Moves story states to the reconcile format once.
+ * @since 2.3.0 Schedules the sweep for missed runs.
  */
 function init(): void {
 	load_plugin_textdomain( 'zw-knabbel-wp', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
@@ -488,6 +489,8 @@ function init(): void {
 	// Run one-time migrations only when the installed version changes.
 	if ( KNABBEL_VERSION !== get_option( 'knabbel_version' ) ) {
 		cleanup_legacy_data();
+		// Activation does not run on an update. A lost sweep comes back with Action Scheduler's daily check below.
+		schedule_reconcile_sweep();
 		update_option( 'knabbel_version', KNABBEL_VERSION, false );
 	}
 	// Its own flag, so it runs once whatever version it ships in; autoloaded, so checking it costs no query. Set after
@@ -503,6 +506,8 @@ function init(): void {
 	// Schedule check runs on every init because activation hooks do not fire on plugin updates.
 	few_shot_register_hook();
 	few_shot_schedule_sync();
+	// Not on every request, which would cost a queue lookup each time.
+	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.
@@ -582,6 +587,7 @@ function get_plugin_settings(): array {
  *
  * @since 0.1.0
  * @since 0.8.0 Leaves legacy cleanup to the version gate in init().
+ * @since 2.3.0 Schedules the sweep for missed runs.
  */
 function activate(): void {
 		// Explicitly set autoload to true since these settings are needed on every admin page load.
@@ -591,12 +597,14 @@ function activate(): void {
 		// Schedule nightly few-shot example sync. Legacy cleanup runs from init()
 		// via the version gate.
 		few_shot_schedule_sync();
+		schedule_reconcile_sweep();
 }
 
 /**
  * Removes sessions and scheduled work on deactivation.
  *
  * @since 0.1.0
+ * @since 2.3.0 Cancels the sweep for missed runs.
  */
 function deactivate(): void {
 	babbel_clear_session_cache();
@@ -605,6 +613,9 @@ function deactivate(): void {
 	// args or a group forces an exact args match and would skip per-post actions.
 	\as_unschedule_all_actions( RECONCILE_HOOK );
 	\as_unschedule_all_actions( 'knabbel_process_story' );
+	\as_unschedule_all_actions( SWEEP_HOOK );
+	// Runs that were queued for longer than the sweep looks back are gone now, so the next sweep reads every post.
+	delete_option( 'knabbel_last_sweep' );
 
 	// Clear few-shot sync schedule and cached data.
 	few_shot_unschedule_sync();
