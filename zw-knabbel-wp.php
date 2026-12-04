@@ -560,7 +560,6 @@ function default_settings(): array {
 		'weekday_thursday'  => true,
 		'weekday_friday'    => true,
 		'weekday_saturday'  => true,
-		// Off: the title or the dates go to Babbel only when the story is created, so changes made there stay.
 		'update_title'      => true,
 		'update_dates'      => true,
 	);

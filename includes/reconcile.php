@@ -372,8 +372,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
-	// The window is worked out again on a restore, even when dates are not updated: the old one may have passed, and a
-	// story whose window has passed never airs.
+	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
 	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ) );
 	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
 	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
@@ -413,31 +412,22 @@ function update_story( \WP_Post $post, array $state ): void {
 		$state['status']  = StoryStatus::Sent->value;
 		$state['message'] = __( 'Story is in Babbel', 'zw-knabbel-wp' );
 	}
-	if ( array() === $fields ) {
-		// A change of a field that is not updated counts as handled, so switching its setting on sends only later changes.
-		record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) );
-		return;
+	if ( array() !== $fields ) {
+		$result = babbel_update_story( (string) $state['story_id'], $fields );
+		if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
+			// Deleted since the lookup; the next run sees that.
+			queue_reconcile( $post->ID );
+			return;
+		}
+		if ( ! $result['success'] ) {
+			record_failure( $post->ID, unconfirmed( $state, $fields, $result ), $result['message'], 'update', $result['transient'] ?? false );
+			return;
+		}
+		$state['message'] = __( 'Story updated in Babbel', 'zw-knabbel-wp' );
 	}
 
-	$result = babbel_update_story( (string) $state['story_id'], $fields );
-	if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
-		// Deleted since the lookup; the next run sees that.
-		queue_reconcile( $post->ID );
-		return;
-	}
-	if ( ! $result['success'] ) {
-		record_failure( $post->ID, unconfirmed( $state, $fields, $result ), $result['message'], 'update', $result['transient'] ?? false );
-		return;
-	}
-
-	record_success(
-		$post->ID,
-		$state,
-		array(
-			'message' => __( 'Story updated in Babbel', 'zw-knabbel-wp' ),
-			'synced'  => synced_values( $post ),
-		)
-	);
+	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
+	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) );
 }
 
 /**

@@ -546,39 +546,35 @@ function render_defaults_card( array $settings ): void {
 						</p>
 					</td>
 				</tr>
+				<?php
+				$update_rows = array(
+					'update_title' => array(
+						__( 'Title', 'zw-knabbel-wp' ),
+						__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
+					),
+					'update_dates' => array(
+						__( 'Dates', 'zw-knabbel-wp' ),
+						__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
+							. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
+					),
+				);
+				foreach ( $update_rows as $key => list( $label, $description ) ) :
+					?>
 				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Title', 'zw-knabbel-wp' ); ?></td>
+					<td class="label-cell"><?php echo esc_html( $label ); ?></td>
 					<td>
 						<label class="knabbel-toggle">
 							<input type="checkbox"
-								name="knabbel_settings[update_title]"
+								name="knabbel_settings[<?php echo esc_attr( $key ); ?>]"
 								value="1"
-								<?php checked( ! empty( $settings['update_title'] ) ); ?> />
+								<?php checked( $settings[ $key ] ); ?> />
 							<span class="knabbel-toggle-track"></span>
 							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
 						</label>
-						<p class="knabbel-field-description">
-							<?php esc_html_e( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ); ?>
-						</p>
+						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
 					</td>
 				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Dates', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<label class="knabbel-toggle">
-							<input type="checkbox"
-								name="knabbel_settings[update_dates]"
-								value="1"
-								<?php checked( ! empty( $settings['update_dates'] ) ); ?> />
-							<span class="knabbel-toggle-track"></span>
-							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
-						</label>
-						<p class="knabbel-field-description">
-							<?php esc_html_e( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ); ?>
-							<?php esc_html_e( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ); ?>
-						</p>
-					</td>
-				</tr>
+				<?php endforeach; ?>
 			</table>
 		</div>
 	</div>

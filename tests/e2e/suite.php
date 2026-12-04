@@ -1427,8 +1427,7 @@ final class Knabbel_E2E_Suite {
 		try {
 			$this->set_update_settings( false, false );
 			$post_id = $this->create_enabled_draft( 'E2E eigen velden', 'Babbel houdt de titel en de datums die de redactie daar zet.' );
-			$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
-			$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+			$writes  = $this->babbel_writes( fn() => $this->publish_and_process( $post_id ) );
 			$this->assert_same(
 				array( 1, 'POST /stories', 'E2E eigen velden', true ),
 				array(
@@ -1441,10 +1440,7 @@ final class Knabbel_E2E_Suite {
 			);
 			$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
 
-			$babbel_dates = array_intersect_key(
-				KnabbelWP\calculate_story_dates( $this->future_post_date( 20 ) ),
-				array_flip( array( 'start_date', 'end_date' ) )
-			);
+			$babbel_dates = wp_array_slice_assoc( KnabbelWP\calculate_story_dates( $this->future_post_date( 20 ) ), array( 'start_date', 'end_date' ) );
 			$this->update_in_babbel( $story_id, array( 'title' => 'E2E eigen velden uit Babbel' ) + $babbel_dates );
 			$this->update_post( $post_id, array( 'post_title' => 'E2E eigen velden nieuw' ) );
 			$this->schedule_post( $post_id, $this->future_post_date( 5 ) );
