@@ -489,6 +489,8 @@ function init(): void {
 	// Run one-time migrations only when the installed version changes.
 	if ( KNABBEL_VERSION !== get_option( 'knabbel_version' ) ) {
 		cleanup_legacy_data();
+		// Activation does not run on an update. A lost sweep comes back with Action Scheduler's daily check below.
+		schedule_reconcile_sweep();
 		update_option( 'knabbel_version', KNABBEL_VERSION, false );
 	}
 	// Its own flag, so it runs once whatever version it ships in; autoloaded, so checking it costs no query. Set after
@@ -504,7 +506,8 @@ function init(): void {
 	// Schedule check runs on every init because activation hooks do not fire on plugin updates.
 	few_shot_register_hook();
 	few_shot_schedule_sync();
-	schedule_reconcile_sweep();
+	// Not on every request, which would cost a queue lookup each time.
+	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.

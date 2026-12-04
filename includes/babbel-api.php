@@ -621,7 +621,8 @@ function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
  */
 function babbel_live_story_post_ids(): array|\WP_Error {
 	$post_ids = array();
-	for ( $offset = 0; ; $offset += 100 ) {
+	$limit    = 100;
+	for ( $offset = 0; ; $offset += $limit ) {
 		$stories = babbel_list(
 			'/stories',
 			array(
@@ -629,7 +630,7 @@ function babbel_live_story_post_ids(): array|\WP_Error {
 				'filter[end_date][gte]'     => wp_date( 'Y-m-d' ),
 				'fields'                    => 'external_id,external_url',
 				'sort'                      => 'id',
-				'limit'                     => 100,
+				'limit'                     => $limit,
 				'offset'                    => $offset,
 			)
 		);
@@ -643,7 +644,7 @@ function babbel_live_story_post_ids(): array|\WP_Error {
 				$post_ids[] = $post_id;
 			}
 		}
-		if ( count( $stories ) < 100 ) {
+		if ( count( $stories ) < $limit ) {
 			return $post_ids;
 		}
 	}

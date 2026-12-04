@@ -1642,16 +1642,7 @@ final class Knabbel_E2E_Suite {
 		wp_delete_post( $deleted_id, true );
 		$this->update_post( $new_id, array( 'post_status' => 'publish' ) );
 		$this->update_post( $given_up_id, array( 'post_status' => 'publish' ) );
-		$ended_date = wp_date( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
-		$this->update_post(
-			$ended_id,
-			array(
-				'post_status'   => 'publish',
-				'post_date'     => $ended_date,
-				'post_date_gmt' => get_gmt_from_date( $ended_date ),
-				'edit_date'     => true,
-			)
-		);
+		$this->schedule_post( $ended_id, wp_date( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ) );
 		update_option( 'knabbel_last_sweep', time(), false );
 		deactivate_plugins( 'zw-knabbel-wp/zw-knabbel-wp.php' );
 		activate_plugin( 'zw-knabbel-wp/zw-knabbel-wp.php' );

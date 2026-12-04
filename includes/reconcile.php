@@ -626,8 +626,8 @@ function sweep_missed_runs(): void {
 	// A run only matters while a story can still air. Without a live story, that is until the window of the post date
 	// ends; a run later would send old news from today. A live story is found through Babbel below. This is the end date
 	// of calculate_story_dates() worked back to the first post day whose window has not ended.
-	$end_days  = get_plugin_settings()['end_days_offset'];
-	$first_day = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( sprintf( '-%d day', $end_days ) )->format( 'Y-m-d' );
+	$end_days  = (int) get_plugin_settings()['end_days_offset'];
+	$first_day = current_datetime()->modify( "-{$end_days} day" )->format( 'Y-m-d' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded below.
 	$post_ids = $wpdb->get_col(
 		$wpdb->prepare(
@@ -650,19 +650,19 @@ function sweep_missed_runs(): void {
 	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, is_wp_error( $airing ) ? array() : $airing ) ) );
 
 	$queued = 0;
-	foreach ( array_chunk( $post_ids, 500 ) as $chunk ) {
-		_prime_post_caches( $chunk, false, true );
-		foreach ( $chunk as $post_id ) {
-			$post = get_post( $post_id );
-			// Also a run that waits for a retry or is running counts, so the run is queued here and not through
-			// queue_reconcile(), which only sees runs that are due and would look up the queue again.
-			if ( ( ! $post || state_behind_post( $post ) ) && ! \as_has_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
-				if ( \as_schedule_single_action( time(), RECONCILE_HOOK, array( 'post_id' => $post_id ), ACTION_GROUP ) ) {
-					++$queued;
-				} else {
-					$done = false;
-				}
-			}
+	_prime_post_caches( $post_ids, false, true );
+	foreach ( $post_ids as $post_id ) {
+		$post = get_post( $post_id );
+		$args = array( 'post_id' => $post_id );
+		// Also a run that waits for a retry or is running counts, so the run is queued here and not through
+		// queue_reconcile(), which only sees runs that are due and would look up the queue again.
+		if ( ( $post && ! state_behind_post( $post ) ) || \as_has_scheduled_action( RECONCILE_HOOK, $args, ACTION_GROUP ) ) {
+			continue;
+		}
+		if ( \as_schedule_single_action( time(), RECONCILE_HOOK, $args, ACTION_GROUP ) ) {
+			++$queued;
+		} else {
+			$done = false;
 		}
 	}
 	if ( $done ) {
@@ -690,6 +690,7 @@ function sweep_missed_runs(): void {
  * @return bool True when a run should change the state.
  */
 function state_behind_post( \WP_Post $post ): bool {
+	// A post from Babbel's list may have become another type, which a run leaves alone; it would be queued every hour.
 	if ( 'post' !== $post->post_type ) {
 		return false;
 	}
