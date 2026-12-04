@@ -88,11 +88,30 @@ test.describe
                     .click();
             }
 
+            // On by default; switched off here and on again below, so each save is proven.
+            const updateToggles = ['update_title', 'update_dates'].map((key) =>
+                page.locator(`[name="knabbel_settings[${key}]"]`),
+            );
+            const flip = (toggle: Locator) =>
+                page.locator('label.knabbel-toggle', { has: toggle }).click();
+            for (const toggle of updateToggles) {
+                await expect(toggle).toBeChecked();
+                await flip(toggle);
+            }
+
             await submitSettings(page);
             await expect(
                 page.locator('[name="knabbel_settings[api_base_url]"]'),
             ).toHaveValue('http://babbel:8080/api/v1');
             await expect(debugMode).toBeChecked();
+            for (const toggle of updateToggles) {
+                await expect(toggle).not.toBeChecked();
+                await flip(toggle);
+            }
+            await submitSettings(page);
+            for (const toggle of updateToggles) {
+                await expect(toggle).toBeChecked();
+            }
             await expect(
                 page.getByRole('link', { name: 'Manage AI providers' }),
             ).toHaveAttribute('href', /options-connectors\.php$/);

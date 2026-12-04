@@ -372,7 +372,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
-	// The window is worked out again on a restore, as the old one may have passed.
+	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
 	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ) );
 	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
 	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
@@ -412,30 +412,22 @@ function update_story( \WP_Post $post, array $state ): void {
 		$state['status']  = StoryStatus::Sent->value;
 		$state['message'] = __( 'Story is in Babbel', 'zw-knabbel-wp' );
 	}
-	if ( array() === $fields ) {
-		record_success( $post->ID, $state );
-		return;
+	if ( array() !== $fields ) {
+		$result = babbel_update_story( (string) $state['story_id'], $fields );
+		if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
+			// Deleted since the lookup; the next run sees that.
+			queue_reconcile( $post->ID );
+			return;
+		}
+		if ( ! $result['success'] ) {
+			record_failure( $post->ID, unconfirmed( $state, $fields, $result ), $result['message'], 'update', $result['transient'] ?? false );
+			return;
+		}
+		$state['message'] = __( 'Story updated in Babbel', 'zw-knabbel-wp' );
 	}
 
-	$result = babbel_update_story( (string) $state['story_id'], $fields );
-	if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
-		// Deleted since the lookup; the next run sees that.
-		queue_reconcile( $post->ID );
-		return;
-	}
-	if ( ! $result['success'] ) {
-		record_failure( $post->ID, unconfirmed( $state, $fields, $result ), $result['message'], 'update', $result['transient'] ?? false );
-		return;
-	}
-
-	record_success(
-		$post->ID,
-		$state,
-		array(
-			'message' => __( 'Story updated in Babbel', 'zw-knabbel-wp' ),
-			'synced'  => synced_values( $post ),
-		)
-	);
+	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
+	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) );
 }
 
 /**
@@ -443,9 +435,11 @@ function update_story( \WP_Post $post, array $state ): void {
  *
  * A title goes when the post title changed. A window goes when the day of the
  * post date changed; a change of only its status, or of the offset settings,
- * sends nothing, so a date an editor set in Babbel stays.
+ * sends nothing, so a date an editor set in Babbel stays. A field whose update
+ * setting is off never goes.
  *
  * @since 2.2.0
+ * @since 2.3.0 Leaves out the title or the window when its update setting is off.
  * @param \WP_Post             $post  The post.
  * @param array<string, mixed> $state Story state.
  * @return array<string, mixed> Fields for Babbel.
@@ -454,13 +448,14 @@ function update_story( \WP_Post $post, array $state ): void {
  * @phpstan-return StoryUpdateData
  */
 function changed_fields( \WP_Post $post, array $state ): array {
-	$synced = $state['synced'] ?? array();
-	$now    = synced_values( $post );
-	$fields = array();
-	if ( ( $synced['title'] ?? null ) !== $now['title'] ) {
+	$settings = get_plugin_settings();
+	$synced   = $state['synced'] ?? array();
+	$now      = synced_values( $post );
+	$fields   = array();
+	if ( $settings['update_title'] && ( $synced['title'] ?? null ) !== $now['title'] ) {
 		$fields['title'] = $post->post_title;
 	}
-	if ( ( $synced['day'] ?? null ) !== $now['day'] ) {
+	if ( $settings['update_dates'] && ( $synced['day'] ?? null ) !== $now['day'] ) {
 		$fields += story_window( $post );
 	}
 	return $fields;

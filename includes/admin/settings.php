@@ -93,6 +93,7 @@ function settings_register_settings(): void {
  *
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
+ * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -141,7 +142,9 @@ function sanitize_settings( array $input ): array {
 	}
 
 	// Boolean/checkbox fields, stored as real booleans to match default_settings().
-	$sanitized['debug_mode'] = ! empty( $input['debug_mode'] );
+	foreach ( array( 'debug_mode', 'update_title', 'update_dates' ) as $field ) {
+		$sanitized[ $field ] = ! empty( $input[ $field ] );
+	}
 
 	// Weekday checkboxes.
 	foreach ( array_keys( WEEKDAY_MAP ) as $day ) {
@@ -543,6 +546,35 @@ function render_defaults_card( array $settings ): void {
 						</p>
 					</td>
 				</tr>
+				<?php
+				$update_rows = array(
+					'update_title' => array(
+						__( 'Title', 'zw-knabbel-wp' ),
+						__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
+					),
+					'update_dates' => array(
+						__( 'Dates', 'zw-knabbel-wp' ),
+						__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
+							. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
+					),
+				);
+				foreach ( $update_rows as $key => list( $label, $description ) ) :
+					?>
+				<tr>
+					<td class="label-cell"><?php echo esc_html( $label ); ?></td>
+					<td>
+						<label class="knabbel-toggle">
+							<input type="checkbox"
+								name="knabbel_settings[<?php echo esc_attr( $key ); ?>]"
+								value="1"
+								<?php checked( $settings[ $key ] ); ?> />
+							<span class="knabbel-toggle-track"></span>
+							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
+						</label>
+						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
+					</td>
+				</tr>
+				<?php endforeach; ?>
 			</table>
 		</div>
 	</div>
