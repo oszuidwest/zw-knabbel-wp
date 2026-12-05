@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T00:42:22+00:00\n"
+"POT-Creation-Date: 2026-12-05T08:47:12+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -339,7 +339,7 @@ msgid "Babbel ID"
 msgstr ""
 
 #: includes/admin/settings.php:740
-#: includes/reconcile.php:252
+#: includes/reconcile.php:253
 msgid "Story is being processed..."
 msgstr ""
 
@@ -375,8 +375,8 @@ msgstr ""
 #: includes/babbel-api.php:156
 #: includes/babbel-api.php:569
 #: includes/babbel-api.php:575
-#: includes/babbel-api.php:645
-#: includes/babbel-api.php:688
+#: includes/babbel-api.php:683
+#: includes/babbel-api.php:726
 msgid "Invalid API response"
 msgstr ""
 
@@ -395,7 +395,7 @@ msgid "API connection failed: "
 msgstr ""
 
 #: includes/babbel-api.php:372
-#: includes/reconcile.php:306
+#: includes/reconcile.php:307
 msgid "Story created successfully"
 msgstr ""
 
@@ -429,52 +429,60 @@ msgstr ""
 msgid "Babbel API base URL not configured"
 msgstr ""
 
-#: includes/babbel-api.php:649
+#: includes/babbel-api.php:687
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
-#: includes/post-hooks.php:99
+#: includes/post-hooks.php:101
 msgid "Last Babbel sync error of the post."
 msgstr ""
 
-#: includes/post-hooks.php:104
+#: includes/post-hooks.php:106
 msgid "Whether saving the post again can fix the error."
 msgstr ""
 
-#: includes/post-hooks.php:108
+#: includes/post-hooks.php:110
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/reconcile.php:156
+#: includes/reconcile.php:157
 msgid "Babbel has no story linked to this post, so its old story cannot be updated."
 msgstr ""
 
-#: includes/reconcile.php:221
+#: includes/reconcile.php:222
 msgid "Story deleted from Babbel"
 msgstr ""
 
-#: includes/reconcile.php:222
+#: includes/reconcile.php:223
 msgid "Story deleted (post trashed)"
 msgstr ""
 
-#: includes/reconcile.php:223
+#: includes/reconcile.php:224
 msgid "Story deleted (post unpublished)"
 msgstr ""
 
-#: includes/reconcile.php:367
+#: includes/reconcile.php:368
 msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/reconcile.php:393
+#: includes/reconcile.php:394
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:413
+#: includes/reconcile.php:414
 msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:426
+#: includes/reconcile.php:427
 msgid "Story updated in Babbel"
+msgstr ""
+
+#: includes/speech-prompt-rest.php:69
+msgid "The speech prompt changed since it was read."
+msgstr ""
+
+#: includes/speech-prompt-rest.php:81
+msgid "The speech prompt could not be saved."
 msgstr ""
 
 #: includes/story-status.php:41
@@ -497,6 +505,6 @@ msgstr ""
 msgid "Deleted"
 msgstr ""
 
-#: zw-knabbel-wp.php:726
+#: zw-knabbel-wp.php:749
 msgid "Insufficient permissions"
 msgstr ""

@@ -45,6 +45,7 @@ require_once KNABBEL_PLUGIN_DIR . 'includes/ai-handler.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-selection.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-cache.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/reconcile.php';
+require_once KNABBEL_PLUGIN_DIR . 'includes/speech-prompt-rest.php';
 
 // Register plugin lifecycle hooks.
 add_action( 'init', __NAMESPACE__ . '\\init' );
@@ -482,6 +483,7 @@ function post_wants_story( \WP_Post $post ): bool {
  * @since 0.8.0 Runs legacy cleanup only when the installed version changes.
  * @since 2.2.0 Moves story states to the reconcile format once.
  * @since 2.3.0 Schedules the sweep for missed runs.
+ * @since 2.4.0 Adds the prompt bot role and registers the speech prompt REST route.
  */
 function init(): void {
 	load_plugin_textdomain( 'zw-knabbel-wp', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
@@ -491,6 +493,14 @@ function init(): void {
 		cleanup_legacy_data();
 		// Activation does not run on an update. A lost sweep comes back with Action Scheduler's daily check below.
 		schedule_reconcile_sweep();
+		add_role(
+			'knabbel_prompt_bot',
+			'Knabbel prompt bot',
+			array(
+				'read'                   => true,
+				SPEECH_PROMPT_CAPABILITY => true,
+			)
+		);
 		update_option( 'knabbel_version', KNABBEL_VERSION, false );
 	}
 	// Its own flag, so it runs once whatever version it ships in; autoloaded, so checking it costs no query. Set after
@@ -508,6 +518,8 @@ function init(): void {
 	few_shot_schedule_sync();
 	// Not on every request, which would cost a queue lookup each time.
 	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
+
+	add_action( 'rest_api_init', __NAMESPACE__ . '\\speech_prompt_register_routes' );
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.
