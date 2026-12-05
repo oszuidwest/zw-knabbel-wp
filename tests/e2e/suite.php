@@ -134,6 +134,7 @@ final class Knabbel_E2E_Suite {
 			'with its update setting off, a title or date change in WordPress is not sent; a restore still gets a new window',
 			$this->test_update_settings( ... )
 		);
+		$this->run_case( 'E2E-022', 'the speech prompt REST route reads and replaces only an unchanged prompt', $this->test_speech_prompt_rest( ... ) );
 		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
 		$this->run_case(
@@ -1606,6 +1607,97 @@ final class Knabbel_E2E_Suite {
 			$examples[0]['input'] ?? null,
 			'Few-shot input must use current WordPress content.'
 		);
+	}
+
+	/**
+	 * Verifies the speech prompt REST route.
+	 */
+	private function test_speech_prompt_rest(): void {
+		$original = get_option( 'knabbel_settings' );
+		$this->assert_same(
+			array(
+				'read'                         => true,
+				'knabbel_manage_speech_prompt' => true,
+			),
+			get_role( 'knabbel_prompt_bot' )?->capabilities,
+			'The plugin must add the prompt bot role with only its two capabilities.'
+		);
+
+		$bot        = wp_create_user( 'e2e-prompt-bot', wp_generate_password() );
+		$subscriber = wp_create_user( 'e2e-subscriber', wp_generate_password() );
+		get_userdata( $bot )->set_role( 'knabbel_prompt_bot' );
+		$request = static function ( int $user_id, string $method, array $body = array() ): array {
+			wp_set_current_user( $user_id );
+			try {
+				$rest = new WP_REST_Request( $method, '/knabbel/v1/speech-prompt' );
+				$rest->set_body_params( $body );
+				$response = rest_do_request( $rest );
+				return array( $response->get_status(), rest_get_server()->response_to_data( $response, false ) );
+			} finally {
+				wp_set_current_user( 0 );
+			}
+		};
+		$hand    = 'Handmatige prompt, het is {year}.';
+		update_option( 'knabbel_settings', array_merge( $original, array( 'speech_prompt' => $hand ) ) );
+		$put = array(
+			'prompt'          => "  Nieuwe prompt.\n\n<b>Vet</b> 100%20 & \"meer\"\t\n",
+			'expected_sha256' => hash( 'sha256', $hand ),
+		);
+
+		$this->assert_same(
+			array( 403, 403 ),
+			array( $request( $subscriber, 'GET' )[0], $request( $subscriber, 'PUT', $put )[0] ),
+			'A subscriber must not read or replace the prompt.'
+		);
+		$this->assert_same(
+			array(
+				200,
+				array(
+					'prompt' => $hand,
+					'sha256' => hash( 'sha256', $hand ),
+				),
+			),
+			$request( $bot, 'GET' ),
+			'The prompt bot must read the prompt and its hash.'
+		);
+
+		$expected                  = KnabbelWP\get_plugin_settings();
+		$expected['speech_prompt'] = $put['prompt'];
+		$stored_sha                = hash( 'sha256', $put['prompt'] );
+		set_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT, 'e2e-session' );
+		$replaced = $request( $bot, 'PUT', $put );
+		$this->assert_same(
+			array( array( 200, array( 'sha256' => $stored_sha ) ), $expected, 'e2e-session' ),
+			array( $replaced, get_option( 'knabbel_settings' ), get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ) ),
+			'The prompt bot must replace an unchanged prompt, stored as given, and keep the other settings and the Babbel session.'
+		);
+
+		list( $code, $data ) = $request( (int) get_user_by( 'login', 'admin' )->ID, 'PUT', array( 'prompt' => 'Verouderd.' ) + $put );
+		$this->assert_same(
+			array( 409, $stored_sha, $put['prompt'] ),
+			array( $code, $data['data']['sha256'] ?? null, KnabbelWP\get_plugin_settings()['speech_prompt'] ),
+			'A stale hash must be refused with the current hash and change nothing, also for a user who manages options.'
+		);
+
+		$valid    = array(
+			'prompt'          => 'Geldig.',
+			'expected_sha256' => $stored_sha,
+		);
+		$keep_old = static fn( mixed $value, mixed $old ): mixed => $old;
+		add_filter( 'pre_update_option_knabbel_settings', $keep_old, 10, 2 );
+		$codes    = array( $request( $bot, 'PUT', $valid )[0], $request( $bot, 'PUT', array( 'prompt' => $put['prompt'] ) + $valid )[0] );
+		remove_filter( 'pre_update_option_knabbel_settings', $keep_old );
+		$this->assert_same( array( 500, 200 ), $codes, 'Only a changed prompt that was not saved must give an error.' );
+
+		foreach ( array( " \n\t\0 ", str_repeat( 'é', 20001 ) ) as $invalid ) {
+			$this->assert_same( 400, $request( $bot, 'PUT', array( 'prompt' => $invalid ) + $valid )[0], 'A blank or too long prompt must be refused.' );
+		}
+
+		update_option( 'knabbel_settings', $original );
+		KnabbelWP\babbel_clear_session_cache();
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $bot );
+		wp_delete_user( $subscriber );
 	}
 
 	/**

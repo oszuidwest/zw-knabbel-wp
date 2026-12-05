@@ -26,6 +26,9 @@ delete_option( 'knabbel_version' );
 delete_option( 'knabbel_reconcile_states' );
 delete_option( 'knabbel_last_sweep' );
 
+// Remove the prompt bot role. Users who had it are left without a role.
+remove_role( 'knabbel_prompt_bot' );
+
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	// Hook only: with a group, only actions without args match, and story runs have the post ID as args.
