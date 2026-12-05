@@ -52,8 +52,8 @@ function speech_prompt_register_routes(): void {
 						'type'      => 'string',
 						'required'  => true,
 						'maxLength' => 20000,
-						// A blank prompt would silently switch generation back to the default prompt.
-						'pattern'   => '\S',
+						// A prompt that trim() empties would silently switch generation back to the default prompt.
+						'pattern'   => '[^\s\x00]',
 					),
 					'expected_sha256' => array(
 						'type'     => 'string',

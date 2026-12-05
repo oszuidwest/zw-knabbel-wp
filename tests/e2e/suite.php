@@ -1688,7 +1688,7 @@ final class Knabbel_E2E_Suite {
 		remove_filter( 'pre_update_option_knabbel_settings', $keep_old );
 		$this->assert_same( array( 500, 200 ), $codes, 'Only a changed prompt that was not saved must give an error.' );
 
-		foreach ( array( " \n\t ", str_repeat( 'é', 20001 ) ) as $invalid ) {
+		foreach ( array( " \n\t\0 ", str_repeat( 'é', 20001 ) ) as $invalid ) {
 			$this->assert_same( 400, $request( $bot, 'PUT', array( 'prompt' => $invalid ) + $valid )[0], 'A blank or too long prompt must be refused.' );
 		}
 
