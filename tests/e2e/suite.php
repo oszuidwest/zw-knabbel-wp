@@ -1664,11 +1664,12 @@ final class Knabbel_E2E_Suite {
 		$expected                  = KnabbelWP\get_plugin_settings();
 		$expected['speech_prompt'] = $put['prompt'];
 		$stored_sha                = hash( 'sha256', $put['prompt'] );
-		$replaced                  = $request( $bot, 'PUT', $put );
+		set_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT, 'e2e-session' );
+		$replaced = $request( $bot, 'PUT', $put );
 		$this->assert_same(
-			array( array( 200, array( 'sha256' => $stored_sha ) ), $expected ),
-			array( $replaced, get_option( 'knabbel_settings' ) ),
-			'The prompt bot must replace an unchanged prompt, stored as given, and keep the other settings.'
+			array( array( 200, array( 'sha256' => $stored_sha ) ), $expected, 'e2e-session' ),
+			array( $replaced, get_option( 'knabbel_settings' ), get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ) ),
+			'The prompt bot must replace an unchanged prompt, stored as given, and keep the other settings and the Babbel session.'
 		);
 
 		list( $code, $data ) = $request( (int) get_user_by( 'login', 'admin' )->ID, 'PUT', array( 'prompt' => 'Verouderd.' ) + $put );
@@ -1693,6 +1694,7 @@ final class Knabbel_E2E_Suite {
 		}
 
 		update_option( 'knabbel_settings', $original );
+		KnabbelWP\babbel_clear_session_cache();
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $bot );
 		wp_delete_user( $subscriber );

@@ -509,9 +509,6 @@ function init(): void {
 		update_option( 'knabbel_reconcile_states', 1, true );
 	}
 
-	// Drop the session of replaced credentials right away instead of at the next login.
-	add_action( 'update_option_knabbel_settings', __NAMESPACE__ . '\\babbel_clear_session_cache', 10, 0 );
-
 	// Register few-shot example sync hook and ensure it is scheduled.
 	// Schedule check runs on every init because activation hooks do not fire on plugin updates.
 	few_shot_register_hook();
