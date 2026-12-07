@@ -2,42 +2,42 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-07T23:09:02+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-05T08:47:12+00:00\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: zw-knabbel-wp\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:3
 #: includes/admin/settings.php:64
 #: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:4
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr ""
 
 #. Description of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:5
 msgid "WordPress plugin om berichten naar de Babbel API te sturen voor het radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 msgstr ""
 
 #. Author of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:9
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:10
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -505,6 +505,6 @@ msgstr ""
 msgid "Deleted"
 msgstr ""
 
-#: zw-knabbel-wp.php:749
+#: zw-knabbel-wp.php:746
 msgid "Insufficient permissions"
 msgstr ""
