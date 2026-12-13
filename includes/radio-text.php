@@ -6,15 +6,16 @@
  * and the breaking flag in the block editor. Those choices are kept in post meta
  * until a reconcile run sends them, so a request never writes to Babbel and a
  * failed send is tried again like any other run. Babbel stays the source of the
- * story: the panel always reads the story from Babbel, and a text changed there
- * since the editor loaded it is not overwritten without asking.
+ * story: the panel reads the story from Babbel, and a text changed there is not
+ * overwritten without asking, neither when the editor saves nor when the run
+ * sends.
  *
  * metadata.original_speech_text keeps the unedited AI output. An edit only
  * changes the text, so the edits analysis compares the AI text with what was
  * broadcast; generating again replaces both.
  *
  * @package KnabbelWP
- * @since   2.5.0
+ * @since   2.4.0
  */
 
 declare(strict_types=1);
@@ -28,11 +29,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 const RADIO_PENDING_META = '_zw_knabbel_radio_pending';
 // The length the default speech prompt asks for; the panel shows it as a guide, not a limit.
 const RADIO_WORD_GUIDELINE = 65;
+// Generous for a radio item; it keeps a pasted article out of Babbel.
+const RADIO_TEXT_MAX_LENGTH = 5000;
+// Generating costs an AI call, so each editor gets a few per post per minute.
+const RADIO_GENERATE_LIMIT = 5;
+// The pending keys that belong to a text, kept together when a run parks a conflict.
+const RADIO_TEXT_KEYS = array( 'text', 'ai_text', 'generation', 'base_text', 'conflict_text' );
 
 /**
  * Returns the radio text choices of a post that Babbel does not have yet.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param int $post_id Post ID.
  * @return array<string, mixed> The pending choices, or an empty array.
  *
@@ -46,7 +53,7 @@ function get_radio_pending( int $post_id ): array {
 /**
  * Stores the radio text choices of a post that Babbel does not have yet.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param int                  $post_id Post ID.
  * @param array<string, mixed> $pending The pending choices; an empty array removes them.
  *
@@ -62,45 +69,143 @@ function save_radio_pending( int $post_id, array $pending ): void {
 }
 
 /**
- * Forgets the pending choices a run sent, unless the editor changed them meanwhile.
+ * Changes the pending choices of a post under a short lock.
  *
- * A run holds the post lock but a save from the editor does not, so a newer
- * choice may have arrived while Babbel was called. That one stays and gets a
- * run of its own.
+ * The REST save and the run both read, change and write the meta; the lock
+ * keeps one from undoing the other. It is not the run's post lock, which is
+ * held for as long as an AI call takes.
  *
- * @since 2.5.0
- * @param int                  $post_id Post ID.
- * @param array<string, mixed> $sent    The pending choices the run read and sent.
- *
- * @phpstan-param RadioPending $sent
+ * @since 2.4.0
+ * @param int                                                         $post_id Post ID.
+ * @param callable(array<string, mixed>): (array<string, mixed>|null) $change Gets the current choices and returns the new ones, or null to leave them.
+ * @return bool False when the lock was not had in time.
  */
-function clear_radio_pending( int $post_id, array $sent ): void {
-	wp_cache_delete( $post_id, 'post_meta' );
-	if ( get_radio_pending( $post_id ) === $sent ) {
-		save_radio_pending( $post_id, array() );
-		return;
-	}
-	queue_reconcile( $post_id );
+function update_radio_pending( int $post_id, callable $change ): bool {
+	return with_lock(
+		'knabbel_rp_' . substr( md5( home_url() ), 0, 12 ) . '_' . $post_id,
+		5,
+		static function () use ( $post_id, $change ): void {
+			wp_cache_delete( $post_id, 'post_meta' );
+			$next = $change( get_radio_pending( $post_id ) );
+			if ( null !== $next ) {
+				save_radio_pending( $post_id, $next );
+			}
+		}
+	);
 }
 
 /**
- * Returns the story fields the pending choices change.
+ * Stores what is left of the choices a run sent, unless the editor changed them meanwhile.
  *
- * Text and generation go together: a generated text replaces the AI text in
- * the metadata as well, an edited text only the text.
+ * A changed set stays as it is and gets a run of its own.
  *
- * @since 2.5.0
- * @param array<string, mixed>      $pending  The pending choices.
- * @param array<string, mixed>|null $metadata The story's current metadata, needed only for a new generation.
- * @return array<string, mixed> Fields for Babbel.
+ * @since 2.4.0
+ * @param int                  $post_id   Post ID.
+ * @param array<string, mixed> $sent      The choices the run read.
+ * @param array<string, mixed> $remaining What stays pending after the run, such as a parked conflict.
+ *
+ * @phpstan-param RadioPending $sent
+ * @phpstan-param RadioPending $remaining
+ */
+function settle_radio_pending( int $post_id, array $sent, array $remaining ): void {
+	$changed = false;
+	$locked  = update_radio_pending(
+		$post_id,
+		static function ( array $current ) use ( $sent, $remaining, &$changed ): ?array {
+			if ( $current !== $sent ) {
+				$changed = true;
+				return null;
+			}
+			return $remaining;
+		}
+	);
+	if ( $changed || ! $locked ) {
+		queue_reconcile( $post_id );
+	}
+}
+
+/**
+ * Compares two texts the way an editor reads them.
+ *
+ * Entities and line endings can differ between what the editor saw and what
+ * Babbel stores, without the text being different.
+ *
+ * @since 2.4.0
+ * @param string|null $a A text, or null for none.
+ * @param string|null $b Another text, or null for none.
+ * @return bool True when they are the same text.
+ */
+function radio_same_text( ?string $a, ?string $b ): bool {
+	if ( null === $a || null === $b ) {
+		return $a === $b;
+	}
+	$normalize = static fn( string $text ): string => trim( str_replace( "\r\n", "\n", html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+	return $normalize( $a ) === $normalize( $b );
+}
+
+/**
+ * Returns the text an editor sees as current: the one waiting to be sent, or else Babbel's.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $pending     The pending choices.
+ * @param string|null          $babbel_text The story text in Babbel, or null without a story.
+ * @return string|null The current text.
  *
  * @phpstan-param RadioPending $pending
- * @phpstan-return StoryUpdateData
  */
-function radio_pending_fields( array $pending, ?array $metadata ): array {
-	$fields = array();
+function radio_current_text( array $pending, ?string $babbel_text ): ?string {
+	return $pending['text'] ?? $babbel_text;
+}
+
+/**
+ * Reports whether the pending choices still wait for a run.
+ *
+ * A text parked as a conflict waits for the editor instead, and a note that a
+ * voice went missing is only shown.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $pending The pending choices.
+ * @return bool True when a run has something to send.
+ *
+ * @phpstan-param RadioPending $pending
+ */
+function radio_pending_waits( array $pending ): bool {
+	if ( isset( $pending['voice_id'] ) || isset( $pending['is_breaking'] ) ) {
+		return true;
+	}
+	return isset( $pending['text'] ) && ! isset( $pending['conflict_text'] );
+}
+
+/**
+ * Works out what a run sends for the pending choices of an existing story.
+ *
+ * A text goes only while Babbel still has the text it was written against, or
+ * already has this text. Otherwise someone changed it in Babbel after the
+ * editor saved, and the text is parked as a conflict for the editor to settle.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed>      $pending  The pending choices.
+ * @param string|null               $current  The story text in Babbel now, or null when it was not read.
+ * @param array<string, mixed>|null $metadata The story's metadata, needed only for a new generation.
+ * @return array{fields: array<string, mixed>, conflict: string|null} Fields for Babbel, and Babbel's text when the text conflicts.
+ *
+ * @phpstan-param RadioPending $pending
+ * @phpstan-return array{fields: StoryUpdateData, conflict: string|null}
+ */
+function radio_send_plan( array $pending, ?string $current, ?array $metadata ): array {
+	$fields   = array();
+	$conflict = null;
 	if ( isset( $pending['text'] ) ) {
-		$fields['text'] = $pending['text'];
+		$base = $pending['base_text'] ?? null;
+		if ( isset( $pending['conflict_text'] ) || ( ! radio_same_text( $current, $base ) && ! radio_same_text( $current, $pending['text'] ) ) ) {
+			$conflict = $current ?? '';
+		} else {
+			$fields['text'] = $pending['text'];
+			if ( isset( $pending['ai_text'], $pending['generation'] ) && null !== $metadata ) {
+				// Babbel replaces the metadata as a whole, so the other keys are sent back as they were.
+				$fields['metadata'] = radio_generated_metadata( $metadata, $pending['ai_text'], $pending['generation'] );
+			}
+		}
 	}
 	if ( isset( $pending['voice_id'] ) ) {
 		$fields['voice_id'] = $pending['voice_id'];
@@ -108,17 +213,42 @@ function radio_pending_fields( array $pending, ?array $metadata ): array {
 	if ( isset( $pending['is_breaking'] ) ) {
 		$fields['is_breaking'] = $pending['is_breaking'];
 	}
-	if ( isset( $pending['ai_text'], $pending['generation'] ) && null !== $metadata ) {
-		// Babbel replaces the metadata as a whole, so the other keys are sent back as they were.
-		$fields['metadata'] = radio_generated_metadata( $metadata, $pending['ai_text'], $pending['generation'] );
+	return array(
+		'fields'   => $fields,
+		'conflict' => $conflict,
+	);
+}
+
+/**
+ * Returns what stays pending after a run sent the choices.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $pending       The choices the run read.
+ * @param string|null          $conflict      Babbel's text when the text was parked as a conflict.
+ * @param int|null             $missing_voice A voice Babbel did not know, which was left out.
+ * @return array<string, mixed> The choices that stay.
+ *
+ * @phpstan-param RadioPending $pending
+ * @phpstan-return RadioPending
+ */
+function radio_pending_after_send( array $pending, ?string $conflict, ?int $missing_voice ): array {
+	$remaining = array();
+	if ( null !== $conflict ) {
+		$remaining                  = array_intersect_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+		$remaining['conflict_text'] = $conflict;
 	}
-	return $fields;
+	if ( null !== $missing_voice ) {
+		$remaining['voice_missing'] = $missing_voice;
+	} elseif ( isset( $pending['voice_missing'] ) && ! isset( $pending['voice_id'] ) ) {
+		$remaining['voice_missing'] = $pending['voice_missing'];
+	}
+	return $remaining;
 }
 
 /**
  * Returns story metadata with a new AI text and the record of how it was made.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param array<string, mixed> $metadata   The current metadata.
  * @param string               $ai_text    The unedited AI output.
  * @param array<string, mixed> $generation The generation record.
@@ -137,7 +267,7 @@ function radio_generated_metadata( array $metadata, string $ai_text, array $gene
  * is used while the article is the one it was made from; otherwise the run
  * generates again, as it would without the panel.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param array<string, mixed> $pending The pending choices.
  * @param string               $article The article as it is now, without tags.
  * @return array{text: string, ai_text: string, generation: array<string, mixed>}|null The texts and generation record, or null to generate.
@@ -170,9 +300,22 @@ function radio_text_for_create( array $pending, string $article ): ?array {
 }
 
 /**
+ * Reports whether a failed Babbel write was refused because it named a voice Babbel does not know.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $result The result of the write.
+ * @return bool True for an unknown voice.
+ *
+ * @phpstan-param BabbelApiResponse $result
+ */
+function radio_voice_unknown( array $result ): bool {
+	return 'not_found' === ( $result['invalid_fields']['voice_id'] ?? null );
+}
+
+/**
  * Counts the words of a speech text the way the panel shows them.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param string $text The text.
  * @return int The number of words.
  */
@@ -184,7 +327,7 @@ function radio_word_count( string $text ): int {
 /**
  * Registers the radio text routes.
  *
- * @since 2.5.0
+ * @since 2.4.0
  */
 function radio_text_register_routes(): void {
 	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( 'edit_post', (int) $request['id'] );
@@ -194,7 +337,7 @@ function radio_text_register_routes(): void {
 		'minimum'  => 1,
 	);
 	$guard_args = array(
-		// The Babbel text the editor started from; null when there was no story.
+		// The text the editor started from: the pending one, or Babbel's; null when there was none.
 		'base_text' => array(
 			'type'     => array( 'string', 'null' ),
 			'required' => false,
@@ -219,19 +362,24 @@ function radio_text_register_routes(): void {
 				'methods'             => 'PUT',
 				'permission_callback' => $permission,
 				'args'                => array(
-					'id'          => $post_arg,
-					'text'        => array(
-						'type'     => 'string',
-						'required' => false,
+					'id'           => $post_arg,
+					'text'         => array(
+						'type'      => 'string',
+						'required'  => false,
 						// Babbel refuses a blank text.
-						'pattern'  => '[^\s]',
+						'pattern'   => '[^\s]',
+						'maxLength' => RADIO_TEXT_MAX_LENGTH,
 					),
-					'voice_id'    => array(
+					'discard_text' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'voice_id'     => array(
 						'type'     => 'integer',
 						'required' => false,
 						'minimum'  => 1,
 					),
-					'is_breaking' => array(
+					'is_breaking'  => array(
 						'type'     => 'boolean',
 						'required' => false,
 					),
@@ -254,47 +402,72 @@ function radio_text_register_routes(): void {
 }
 
 /**
- * Returns what the radio text panel shows for a post.
+ * Returns the post a radio text route is for, or an error for anything that is not a post.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param int $post_id Post ID.
- * @return array<string, mixed>|\WP_Error The story as Babbel has it, the pending choices and the voices.
+ * @return \WP_Post|\WP_Error The post, or a 404.
  */
-function radio_text_response( int $post_id ): array|\WP_Error {
+function radio_text_post( int $post_id ): \WP_Post|\WP_Error {
 	$post = get_post( $post_id );
 	if ( ! $post || 'post' !== $post->post_type ) {
 		return new \WP_Error( 'knabbel_radio_text_post', __( 'This is not a post.', 'zw-knabbel-wp' ), array( 'status' => 404 ) );
 	}
+	return $post;
+}
+
+/**
+ * Returns what the radio text panel shows for a post.
+ *
+ * Babbel's own error text stays in the log; editors get a plain message.
+ *
+ * @since 2.4.0
+ * @param int $post_id Post ID.
+ * @return array<string, mixed>|\WP_Error The story as Babbel has it, the pending choices and the voices.
+ */
+function radio_text_response( int $post_id ): array|\WP_Error {
+	$post = radio_text_post( $post_id );
+	if ( is_wp_error( $post ) ) {
+		return $post;
+	}
 
 	$story  = radio_text_story( $post_id );
 	$voices = babbel_list_voices();
-	$error  = is_wp_error( $story ) ? $story : ( is_wp_error( $voices ) ? $voices : null );
 
 	return array(
-		'story'       => is_wp_error( $story ) ? null : $story,
-		'pending'     => (object) get_radio_pending( $post_id ),
-		'voices'      => is_wp_error( $voices ) ? array() : $voices,
-		// The panel cannot tell whether saving would overwrite a newer text, so it offers no saving.
-		'error'       => $error?->get_error_message(),
-		'wants_story' => post_wants_story( $post ),
-		'word_limit'  => RADIO_WORD_GUIDELINE,
+		'story'        => is_wp_error( $story ) ? null : $story,
+		'pending'      => (object) get_radio_pending( $post_id ),
+		'voices'       => is_wp_error( $voices ) ? array() : $voices,
+		// Without the story the panel cannot tell whether saving would overwrite a newer text, so it offers no saving.
+		'story_error'  => is_wp_error( $story ) ? radio_text_unreachable() : null,
+		'voices_error' => is_wp_error( $voices ) ? radio_text_unreachable() : null,
+		'wants_story'  => post_wants_story( $post ),
+		'word_limit'   => RADIO_WORD_GUIDELINE,
+		'max_length'   => RADIO_TEXT_MAX_LENGTH,
 	);
 }
 
 /**
- * Reads the live story of a post from Babbel.
+ * Returns the message editors see when Babbel cannot be read.
  *
- * @since 2.5.0
+ * @since 2.4.0
+ * @return string The message.
+ */
+function radio_text_unreachable(): string {
+	return __( 'Babbel could not be reached. Try again in a moment.', 'zw-knabbel-wp' );
+}
+
+/**
+ * Reads the story of a post from Babbel, also when it is deleted there.
+ *
+ * @since 2.4.0
  * @param int $post_id Post ID.
- * @return array<string, mixed>|null|\WP_Error The story, null when Babbel has no live story for the post, or WP_Error on failure.
+ * @return array<string, mixed>|null|\WP_Error The story, null when Babbel has none for the post, or WP_Error on failure.
  */
 function radio_text_story( int $post_id ): array|null|\WP_Error {
 	$found = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
-	if ( is_wp_error( $found ) ) {
+	if ( is_wp_error( $found ) || null === $found ) {
 		return $found;
-	}
-	if ( null === $found || $found['deleted'] ) {
-		return null;
 	}
 
 	$story = babbel_get_story( $found['story_id'] );
@@ -308,36 +481,39 @@ function radio_text_story( int $post_id ): array|null|\WP_Error {
 		'voice_id'             => $story['voice_id'],
 		'is_breaking'          => $story['is_breaking'],
 		'status'               => $story['status'],
+		'deleted'              => $story['deleted'],
+		'has_audio'            => $story['has_audio'],
 	);
 }
 
 /**
- * Refuses a change of the text when Babbel's text is no longer the one the editor started from.
+ * Returns Babbel's text of a post's story, for a save to compare with.
  *
- * @since 2.5.0
- * @param int              $post_id Post ID.
- * @param \WP_REST_Request $request The request, with base_text and force.
- * @return \WP_Error|null A 409 with Babbel's text, a read error, or null when the change may go ahead.
+ * A deleted story counts with its text, as a restore brings it back with it.
  *
- * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
+ * @since 2.4.0
+ * @param int $post_id Post ID.
+ * @return string|null|\WP_Error The text, null without a story, or a 503 for editors.
  */
-function radio_text_conflict( int $post_id, \WP_REST_Request $request ): ?\WP_Error {
-	if ( $request['force'] ) {
-		return null;
-	}
+function radio_text_babbel_text( int $post_id ): string|null|\WP_Error {
 	$story = radio_text_story( $post_id );
 	if ( is_wp_error( $story ) ) {
-		return new \WP_Error( 'knabbel_radio_text_unreadable', $story->get_error_message(), array( 'status' => 502 ) );
+		return new \WP_Error( 'knabbel_radio_text_unreachable', radio_text_unreachable(), array( 'status' => 503 ) );
 	}
-	$current = null === $story ? null : $story['text'];
-	// Besides the text the editor started from, the texts WordPress itself sent or is about to send are no news.
-	$own = array( $request['base_text'], get_story_state( $post_id )['sent_text'] ?? null, get_radio_pending( $post_id )['text'] ?? null );
-	if ( in_array( $current, $own, true ) ) {
-		return null;
-	}
+	return null === $story ? null : $story['text'];
+}
+
+/**
+ * Returns the refusal of a change made from a text that is no longer the current one.
+ *
+ * @since 2.4.0
+ * @param string|null $current The text the editor would see now.
+ * @return \WP_Error A 409 with that text.
+ */
+function radio_text_conflict( ?string $current ): \WP_Error {
 	return new \WP_Error(
 		'knabbel_radio_text_conflict',
-		__( 'The text in Babbel changed since you opened it.', 'zw-knabbel-wp' ),
+		__( 'The text changed since you opened it.', 'zw-knabbel-wp' ),
 		array(
 			'status' => 409,
 			'text'   => $current,
@@ -348,7 +524,11 @@ function radio_text_conflict( int $post_id, \WP_REST_Request $request ): ?\WP_Er
 /**
  * Stores the editor's text, voice or breaking flag for the next run.
  *
- * @since 2.5.0
+ * A text is only taken when the editor started from the current one: the text
+ * still waiting to be sent, or else Babbel's. With it goes the Babbel text it
+ * was written against, so the run can tell whether Babbel changed meanwhile.
+ *
+ * @since 2.4.0
  * @param \WP_REST_Request $request The request.
  * @return array<string, mixed>|\WP_Error The panel data, or WP_Error.
  *
@@ -356,24 +536,52 @@ function radio_text_conflict( int $post_id, \WP_REST_Request $request ): ?\WP_Er
  */
 function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	$post_id = (int) $request['id'];
-	$pending = get_radio_pending( $post_id );
+	$post    = radio_text_post( $post_id );
+	if ( is_wp_error( $post ) ) {
+		return $post;
+	}
 
-	if ( $request->has_param( 'text' ) ) {
-		$conflict = radio_text_conflict( $post_id, $request );
-		if ( null !== $conflict ) {
-			return $conflict;
+	$touches_text = $request->has_param( 'text' ) || $request['discard_text'];
+	$babbel_text  = $touches_text ? radio_text_babbel_text( $post_id ) : null;
+	if ( is_wp_error( $babbel_text ) ) {
+		return $babbel_text;
+	}
+
+	$refused = null;
+	$locked  = update_radio_pending(
+		$post_id,
+		static function ( array $pending ) use ( $request, $babbel_text, &$refused ): ?array {
+			if ( $request['discard_text'] ) {
+				$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+			} elseif ( $request->has_param( 'text' ) ) {
+				$current = radio_current_text( $pending, $babbel_text );
+				if ( ! $request['force'] && ! radio_same_text( $request['base_text'], $current ) ) {
+					$refused = radio_text_conflict( $current );
+					return null;
+				}
+				$pending['text']      = (string) $request['text'];
+				$pending['base_text'] = $babbel_text;
+				unset( $pending['conflict_text'] );
+			}
+			if ( $request->has_param( 'voice_id' ) ) {
+				$pending['voice_id'] = (int) $request['voice_id'];
+				unset( $pending['voice_missing'] );
+			}
+			if ( $request->has_param( 'is_breaking' ) ) {
+				$pending['is_breaking'] = (bool) $request['is_breaking'];
+			}
+			$pending['saved_at'] = current_time( 'mysql' );
+			return $pending;
 		}
-		$pending['text'] = (string) $request['text'];
+	);
+	if ( null !== $refused ) {
+		return $refused;
 	}
-	if ( $request->has_param( 'voice_id' ) ) {
-		$pending['voice_id'] = (int) $request['voice_id'];
-	}
-	if ( $request->has_param( 'is_breaking' ) ) {
-		$pending['is_breaking'] = (bool) $request['is_breaking'];
+	if ( ! $locked ) {
+		return radio_text_busy();
 	}
 
-	save_radio_pending( $post_id, $pending );
-	radio_text_queue( $post_id );
+	radio_text_queue( $post );
 	return radio_text_response( $post_id );
 }
 
@@ -383,48 +591,86 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
  * The AI call happens in the request, so the editor sees the text straight
  * away; the story itself is written by the run.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param \WP_REST_Request $request The request.
  * @return array<string, mixed>|\WP_Error The panel data, or WP_Error.
  *
  * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
  */
 function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
-	$post_id  = (int) $request['id'];
-	$conflict = radio_text_conflict( $post_id, $request );
-	if ( null !== $conflict ) {
-		return $conflict;
+	$post_id = (int) $request['id'];
+	$post    = radio_text_post( $post_id );
+	if ( is_wp_error( $post ) ) {
+		return $post;
 	}
 
-	$article = wp_strip_all_tags( (string) get_post_field( 'post_content', $post_id ) );
+	$babbel_text = radio_text_babbel_text( $post_id );
+	if ( is_wp_error( $babbel_text ) ) {
+		return $babbel_text;
+	}
+	$current = radio_current_text( get_radio_pending( $post_id ), $babbel_text );
+	if ( ! $request['force'] && ! radio_same_text( $request['base_text'], $current ) ) {
+		return radio_text_conflict( $current );
+	}
+
+	$article = wp_strip_all_tags( $post->post_content );
 	if ( '' === trim( $article ) ) {
 		$message = __( 'Save the article first; there is no text to make a speech text from.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_empty', $message, array( 'status' => 400 ) );
 	}
+
+	$throttle = 'knabbel_gen_' . get_current_user_id() . '_' . $post_id;
+	$count    = (int) get_transient( $throttle );
+	if ( $count >= RADIO_GENERATE_LIMIT ) {
+		$message = __( 'You generated this text several times in a row. Wait a minute and try again.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'knabbel_radio_text_rate_limited', $message, array( 'status' => 429 ) );
+	}
+	set_transient( $throttle, $count + 1, MINUTE_IN_SECONDS );
 
 	$generated = ai_generate_content( $article, $post_id );
 	if ( is_wp_error( $generated ) ) {
 		return new \WP_Error( $generated->get_error_code(), $generated->get_error_message(), array( 'status' => 502 ) );
 	}
 
-	$pending               = get_radio_pending( $post_id );
-	$pending['text']       = $generated['text'];
-	$pending['ai_text']    = $generated['text'];
-	$pending['generation'] = $generated['generation'];
-	save_radio_pending( $post_id, $pending );
-	radio_text_queue( $post_id );
+	$locked = update_radio_pending(
+		$post_id,
+		static function ( array $pending ) use ( $generated, $babbel_text ): array {
+			$pending['text']       = $generated['text'];
+			$pending['ai_text']    = $generated['text'];
+			$pending['generation'] = $generated['generation'];
+			$pending['base_text']  = $babbel_text;
+			$pending['saved_at']   = current_time( 'mysql' );
+			unset( $pending['conflict_text'] );
+			return $pending;
+		}
+	);
+	if ( ! $locked ) {
+		return radio_text_busy();
+	}
+
+	radio_text_queue( $post );
 	return radio_text_response( $post_id );
+}
+
+/**
+ * Returns the error of a save that could not get the pending choices in time.
+ *
+ * @since 2.4.0
+ * @return \WP_Error A 503.
+ */
+function radio_text_busy(): \WP_Error {
+	$message = __( 'The radio text is being saved by someone else. Try again in a moment.', 'zw-knabbel-wp' );
+	return new \WP_Error( 'knabbel_radio_text_busy', $message, array( 'status' => 503 ) );
 }
 
 /**
  * Queues a run when the post can have a story; otherwise the choices wait for publication.
  *
- * @since 2.5.0
- * @param int $post_id Post ID.
+ * @since 2.4.0
+ * @param \WP_Post $post The post.
  */
-function radio_text_queue( int $post_id ): void {
-	$post = get_post( $post_id );
-	if ( $post && post_wants_story( $post ) ) {
-		queue_reconcile( $post_id );
+function radio_text_queue( \WP_Post $post ): void {
+	if ( post_wants_story( $post ) ) {
+		queue_reconcile( $post->ID );
 	}
 }

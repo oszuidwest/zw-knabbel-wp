@@ -80,15 +80,27 @@ function reconcile_story( int $post_id ): void {
  * @return bool False when another request holds the lock, so the callback did not run.
  */
 function with_post_lock( int $post_id, callable $callback ): bool {
+	return with_lock( reconcile_lock_name( $post_id ), 0, static fn() => $callback( $post_id ) );
+}
+
+/**
+ * Calls a function with a named MySQL lock.
+ *
+ * @since 2.4.0
+ * @param string           $lock     Lock name, at most 64 characters.
+ * @param int              $wait     Seconds to wait for the lock.
+ * @param callable(): void $callback The function.
+ * @return bool False when the lock was not had within the wait, so the callback did not run.
+ */
+function with_lock( string $lock, int $wait, callable $callback ): bool {
 	global $wpdb;
 
-	$lock = reconcile_lock_name( $post_id );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
-	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
+	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, $wait ) ) ) {
 		return false;
 	}
 	try {
-		$callback( $post_id );
+		$callback();
 	} finally {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
@@ -312,7 +324,14 @@ function create_story( \WP_Post $post, array $state ): void {
 	if ( isset( $pending['is_breaking'] ) ) {
 		$story_data['is_breaking'] = $pending['is_breaking'];
 	}
-	$result = babbel_create_story( $story_data );
+	$missing_voice = null;
+	$result        = babbel_create_story( $story_data );
+	if ( ! $result['success'] && isset( $story_data['voice_id'] ) && radio_voice_unknown( $result ) ) {
+		// A voice deleted in Babbel since it was picked must not keep the story out.
+		$missing_voice = $story_data['voice_id'];
+		unset( $story_data['voice_id'] );
+		$result = babbel_create_story( $story_data );
+	}
 
 	if ( $result['success'] ) {
 		record_success(
@@ -323,11 +342,10 @@ function create_story( \WP_Post $post, array $state ): void {
 				'status'                => StoryStatus::Sent->value,
 				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
 				'generated_speech_text' => $texts['ai_text'],
-				'sent_text'             => $texts['text'],
 				'synced'                => synced_values( $post ),
 			)
 		);
-		clear_radio_pending( $post_id, $pending );
+		settle_radio_pending( $post_id, $pending, radio_pending_after_send( $pending, null, $missing_voice ) );
 		return;
 	}
 
@@ -393,13 +411,15 @@ function restore_story( \WP_Post $post, array $state ): void {
 	}
 
 	$pending = get_radio_pending( $post->ID );
-	$radio   = radio_fields_for_story( $post->ID, $story_id, $pending, $state, 'restore' );
-	if ( null === $radio ) {
+	$plan    = radio_story_plan( $post->ID, $story_id, $pending, $state, 'restore' );
+	if ( null === $plan ) {
 		return;
 	}
 	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
-	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ), $radio );
-	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
+	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ), $plan['fields'] );
+	$sent   = radio_write_with_voice_fallback( static fn( array $fields ): array => babbel_restore_story( $story_id, $fields, $event['id'] ), $fields );
+	$result = $sent['result'];
+	$fields = $sent['fields'];
 	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
 		// Deleted again since the event was read; the next run reads who did that.
 		queue_reconcile( $post->ID );
@@ -417,9 +437,9 @@ function restore_story( \WP_Post $post, array $state ): void {
 			'status'  => StoryStatus::Sent->value,
 			'message' => __( 'Story restored in Babbel', 'zw-knabbel-wp' ),
 			'synced'  => synced_values( $post ),
-		) + radio_state_changes( $pending )
+		) + radio_state_changes( $fields, $pending )
 	);
-	clear_radio_pending( $post->ID, $pending );
+	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'], $sent['missing_voice'] ) );
 }
 
 /**
@@ -433,18 +453,23 @@ function restore_story( \WP_Post $post, array $state ): void {
  */
 function update_story( \WP_Post $post, array $state ): void {
 	$pending = get_radio_pending( $post->ID );
-	$radio   = radio_fields_for_story( $post->ID, (string) $state['story_id'], $pending, $state, 'update' );
-	if ( null === $radio ) {
+	$plan    = radio_story_plan( $post->ID, (string) $state['story_id'], $pending, $state, 'update' );
+	if ( null === $plan ) {
 		return;
 	}
-	$fields = array_merge( changed_fields( $post, $state ), $radio );
+	$fields        = array_merge( changed_fields( $post, $state ), $plan['fields'] );
+	$missing_voice = null;
 	if ( StoryStatus::Sent->value !== ( $state['status'] ?? '' ) ) {
 		// Someone restored it in Babbel, or a run before failed.
 		$state['status']  = StoryStatus::Sent->value;
 		$state['message'] = __( 'Story is in Babbel', 'zw-knabbel-wp' );
 	}
 	if ( array() !== $fields ) {
-		$result = babbel_update_story( (string) $state['story_id'], $fields );
+		$story_id      = (string) $state['story_id'];
+		$sent          = radio_write_with_voice_fallback( static fn( array $fields ): array => babbel_update_story( $story_id, $fields ), $fields );
+		$result        = $sent['result'];
+		$fields        = $sent['fields'];
+		$missing_voice = $sent['missing_voice'];
 		if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
 			// Deleted since the lookup; the next run sees that.
 			queue_reconcile( $post->ID );
@@ -458,61 +483,85 @@ function update_story( \WP_Post $post, array $state ): void {
 	}
 
 	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
-	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $pending ) );
-	clear_radio_pending( $post->ID, $pending );
+	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $fields, $pending ) );
+	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'], $missing_voice ) );
 }
 
 /**
- * Returns the story fields of the editor's pending radio text choices.
+ * Works out what a run sends for the editor's pending radio text choices.
  *
- * Only a new generation needs the story's current metadata, which Babbel
- * replaces as a whole, so only then is the story read first.
+ * A pending text is checked against the text Babbel has now, and a new
+ * generation needs the story's metadata, which Babbel replaces as a whole; in
+ * both cases the story is read first, also when it is deleted.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param int                  $post_id   Post ID.
  * @param string               $story_id  The Babbel story ID.
  * @param array<string, mixed> $pending   The pending choices.
  * @param array<string, mixed> $state     Story state, to store a failed read in.
  * @param string               $operation Sync operation for a failed read: update or restore.
- * @return array<string, mixed>|null Fields for Babbel, or null when reading the story failed and was recorded.
+ * @return array{fields: array<string, mixed>, conflict: string|null}|null The plan, or null when reading the story failed and was recorded.
  *
  * @phpstan-param RadioPending $pending
  * @phpstan-param StoryState $state
- * @phpstan-return StoryUpdateData|null
+ * @phpstan-return array{fields: StoryUpdateData, conflict: string|null}|null
  */
-function radio_fields_for_story( int $post_id, string $story_id, array $pending, array $state, string $operation ): ?array {
-	$metadata = null;
-	if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
-		$story = babbel_get_story( $story_id );
-		if ( is_wp_error( $story ) ) {
-			record_error( $post_id, $state, $operation, $story );
-			return null;
-		}
-		$metadata = $story['metadata'];
+function radio_story_plan( int $post_id, string $story_id, array $pending, array $state, string $operation ): ?array {
+	if ( ! isset( $pending['text'] ) ) {
+		return radio_send_plan( $pending, null, null );
 	}
-	return radio_pending_fields( $pending, $metadata );
+	$story = babbel_get_story( $story_id );
+	if ( is_wp_error( $story ) ) {
+		record_error( $post_id, $state, $operation, $story );
+		return null;
+	}
+	return radio_send_plan( $pending, $story['text'], $story['metadata'] );
 }
 
 /**
- * Returns the story state values that change when pending radio text choices were sent.
+ * Sends a story write, and once more without the voice when Babbel does not know that voice.
  *
- * @since 2.5.0
- * @param array<string, mixed> $pending The pending choices that were sent.
+ * A voice deleted in Babbel since it was picked must not hold back the text
+ * and the other fields.
+ *
+ * @since 2.4.0
+ * @param callable(array<string, mixed>): array<string, mixed> $write  Sends the fields.
+ * @param array<string, mixed>                                 $fields The fields.
+ * @return array{result: array<string, mixed>, fields: array<string, mixed>, missing_voice: int|null} The result, the fields that went, and the voice left out.
+ *
+ * @phpstan-param callable(StoryUpdateData): BabbelApiResponse $write
+ * @phpstan-param StoryUpdateData $fields
+ * @phpstan-return array{result: BabbelApiResponse, fields: StoryUpdateData, missing_voice: int|null}
+ */
+function radio_write_with_voice_fallback( callable $write, array $fields ): array {
+	$result  = $write( $fields );
+	$missing = null;
+	if ( ! $result['success'] && isset( $fields['voice_id'] ) && radio_voice_unknown( $result ) ) {
+		$missing = $fields['voice_id'];
+		unset( $fields['voice_id'] );
+		$result = $write( $fields );
+	}
+	return array(
+		'result'        => $result,
+		'fields'        => $fields,
+		'missing_voice' => $missing,
+	);
+}
+
+/**
+ * Returns the story state values that change when a new generation was sent.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $fields  The fields that went to Babbel.
+ * @param array<string, mixed> $pending The pending choices they came from.
  * @return array<string, mixed> State values.
  *
+ * @phpstan-param StoryUpdateData $fields
  * @phpstan-param RadioPending $pending
  * @phpstan-return StoryState
  */
-function radio_state_changes( array $pending ): array {
-	$changes = array();
-	if ( isset( $pending['text'] ) ) {
-		// The conflict check knows this text as WordPress' own, so it is not taken for a change made in Knabbel.
-		$changes['sent_text'] = $pending['text'];
-	}
-	if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
-		$changes['generated_speech_text'] = $pending['ai_text'];
-	}
-	return $changes;
+function radio_state_changes( array $fields, array $pending ): array {
+	return isset( $fields['metadata'], $pending['ai_text'] ) ? array( 'generated_speech_text' => $pending['ai_text'] ) : array();
 }
 
 /**
@@ -729,6 +778,10 @@ function sweep_missed_runs(): void {
 	);
 	// The next sweep reads these posts again when the query or queuing a run failed.
 	$done = '' === $wpdb->last_error;
+	// Radio text choices change no post field, so their posts are found by the meta alone, every sweep; a failed read here is
+	// made up by the next one.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded below.
+	$post_ids = array_merge( $post_ids, $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", RADIO_PENDING_META ) ) );
 	// A post deleted for good has no state left, so only its live story shows it needs a run.
 	$airing   = babbel_live_story_post_ids();
 	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, $airing ) ) );
@@ -783,6 +836,11 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 	$state    = get_story_state( $post->ID );
 	$error    = get_story_sync_error( $state );
 	$attempts = $state['attempts'] ?? 0;
+	$pending  = get_radio_pending( $post->ID );
+	// Radio text choices saved after the last error are new work, which a save of the post would not show.
+	if ( post_wants_story( $post ) && radio_pending_waits( $pending ) && ( null === $error || ( $pending['saved_at'] ?? '' ) > $error['occurred_at'] ) ) {
+		return true;
+	}
 	// A run that gave up waits for the next save, unless the post was saved after it and the run of that save was missed.
 	if ( null !== $error && ( 0 === $attempts || $attempts >= MAX_ATTEMPTS ) && $post->post_modified <= $error['occurred_at'] ) {
 		return false;
@@ -792,5 +850,5 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 		// A live story without a state was made by a run whose state write failed, so it is not an editor's choice.
 		return ( array() !== $state || $airing ) && StoryStatus::Deleted->value !== $status;
 	}
-	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post ) || array() !== get_radio_pending( $post->ID );
+	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
 }
