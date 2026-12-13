@@ -24,6 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 function settings_init(): void {
 	add_action( 'admin_menu', __NAMESPACE__ . '\\settings_add_admin_menu' );
 	add_action( 'admin_init', __NAMESPACE__ . '\\settings_register_settings' );
+	// options.php asks for manage_options by default; the settings belong to whoever manages the radio news.
+	add_filter( 'option_page_capability_knabbel_settings_group', static fn(): string => CAP_MANAGE );
 	add_action( 'admin_post_knabbel_clear_recent_errors', __NAMESPACE__ . '\\handle_clear_recent_errors' );
 }
 
@@ -33,7 +35,7 @@ function settings_init(): void {
  * @since 0.5.0
  */
 function handle_clear_recent_errors(): void {
-	if ( ! current_user_can( 'manage_options' ) ) {
+	if ( ! current_user_can( CAP_MANAGE ) ) {
 		wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'zw-knabbel-wp' ) );
 	}
 
@@ -62,7 +64,7 @@ function settings_add_admin_menu(): void {
 	add_options_page(
 		__( 'ZuidWest Knabbel Settings', 'zw-knabbel-wp' ),
 		__( 'ZuidWest Knabbel', 'zw-knabbel-wp' ),
-		'manage_options',
+		CAP_MANAGE,
 		'zw-knabbel-wp-settings',
 		__NAMESPACE__ . '\\settings_page'
 	);
@@ -161,7 +163,7 @@ function sanitize_settings( array $input ): array {
  * @since 0.1.0
  */
 function settings_page(): void {
-	if ( ! current_user_can( 'manage_options' ) ) {
+	if ( ! current_user_can( CAP_MANAGE ) ) {
 		wp_die( esc_html__( 'You do not have sufficient permissions to view this page.', 'zw-knabbel-wp' ) );
 	}
 
@@ -245,7 +247,7 @@ function settings_page(): void {
  * @since 0.5.0
  */
 function render_recent_errors(): void {
-	if ( ! current_user_can( 'manage_options' ) ) {
+	if ( ! current_user_can( CAP_MANAGE ) ) {
 		return;
 	}
 

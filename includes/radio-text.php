@@ -307,7 +307,7 @@ function radio_word_count( string $text ): int {
  * @since 2.4.0
  */
 function radio_text_register_routes(): void {
-	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( 'edit_post', (int) $request['id'] );
+	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( CAP_EDIT ) && current_user_can( 'edit_post', (int) $request['id'] );
 	$post_arg   = array(
 		'type'     => 'integer',
 		'required' => true,

@@ -29,6 +29,11 @@ delete_option( 'knabbel_last_sweep' );
 // Remove the prompt bot role. Users who had it are left without a role.
 remove_role( 'knabbel_prompt_bot' );
 
+// Remove the radio news capabilities from every role.
+require_once __DIR__ . '/includes/capabilities.php';
+KnabbelWP\remove_radio_capabilities();
+delete_option( 'knabbel_capabilities' );
+
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	// Hook only: with a group, only actions without args match, and story runs have the post ID as args.

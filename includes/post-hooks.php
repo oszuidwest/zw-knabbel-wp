@@ -37,7 +37,9 @@ function register_post_hooks(): void {
 			'default'           => false,
 			'show_in_rest'      => true,
 			'sanitize_callback' => static fn( mixed $value ): int => (int) filter_var( $value, FILTER_VALIDATE_BOOLEAN ),
-			'auth_callback'     => static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( 'edit_post', $post_id ),
+			// The switch is part of the radio news features, besides the right to edit the post. Asked for the user
+			// being checked, which need not be the current one.
+			'auth_callback'     => static fn( $allowed, $key, $id, $user ): bool => user_can( $user, CAP_EDIT ) && user_can( $user, 'edit_post', $id ),
 		)
 	);
 
