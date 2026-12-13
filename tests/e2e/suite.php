@@ -137,7 +137,7 @@ final class Knabbel_E2E_Suite {
 		$this->run_case( 'E2E-022', 'the speech prompt REST route reads and replaces only an unchanged prompt', $this->test_speech_prompt_rest( ... ) );
 		$this->run_case(
 			'E2E-023',
-			'a text, voice and breaking flag set in the radio text panel reach Babbel with the next run, and keep the AI text',
+			'a text and breaking flag set in the radio text panel reach Babbel with the next run, and keep the AI text',
 			$this->test_radio_text_edits( ... )
 		);
 		$this->run_case(
@@ -162,7 +162,7 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case(
 			'E2E-028',
-			'a voice deleted in Babbel is left out while the rest goes; a recording, the generate limit and the sweep are handled',
+			'a recording is flagged, generating is limited, pages are refused and the sweep finds a missed choice',
 			$this->test_radio_text_edge_cases( ... )
 		);
 		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
@@ -1739,7 +1739,6 @@ final class Knabbel_E2E_Suite {
 		$subscriber                 = wp_create_user( 'e2e-radio-subscriber', wp_generate_password() );
 		$author                     = wp_create_user( 'e2e-radio-author', wp_generate_password() );
 		get_userdata( $author )->set_role( 'author' );
-		$voice_id = $this->create_babbel_voice( 'E2E Nieuwslezer' );
 
 		$this->assert_same(
 			array( 403, 403, 403, 403 ),
@@ -1754,15 +1753,15 @@ final class Knabbel_E2E_Suite {
 
 		list( $code, $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
 		$this->assert_same(
-			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, true, true ),
+			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, true, false ),
 			array(
 				$code,
 				$data['story']['text'] ?? null,
 				$data['story']['original_speech_text'] ?? null,
 				$data['wants_story'] ?? null,
-				in_array( $voice_id, array_column( $data['voices'] ?? array(), 'id' ), true ),
+				array_key_exists( 'voice_id', $data['story'] ?? array() ) || array_key_exists( 'voices', $data ),
 			),
-			'The panel must show the story as Babbel has it, and the voices to choose from.'
+			'The panel must show the story as Babbel has it, and nothing about voices, which Knabbel owns.'
 		);
 
 		$edited              = 'De redactie heeft deze radiotekst in WordPress herschreven.';
@@ -1792,26 +1791,28 @@ final class Knabbel_E2E_Suite {
 			'Babbel must get the edited text and keep the AI text for the edits analysis; nothing must stay pending.'
 		);
 
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'voice_id' => $voice_id ) );
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
-		$this->assert_same(
+		// A voice in the request is no field of this route; Knabbel sets the newsreader.
+		$knabbel_voice = $this->create_babbel_voice( 'E2E Nieuwslezer' );
+		$this->update_in_babbel( $story_id, array( 'voice_id' => $knabbel_voice ) );
+		$this->radio_text_request(
+			$admin,
+			'PUT',
+			$post_id,
 			array(
-				array(
-					'PUT /stories/' . $story_id,
-					array(
-						'is_breaking' => true,
-						'voice_id'    => $voice_id,
-					),
-				),
-			),
+				'is_breaking' => true,
+				'voice_id'    => 999,
+			)
+		);
+		$this->assert_same(
+			array( array( 'PUT /stories/' . $story_id, array( 'is_breaking' => true ) ) ),
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
-			'The run must send the voice and the breaking flag together.'
+			'The run must send only the breaking flag, never a voice.'
 		);
 		$story = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( $voice_id, true, $edited ),
+			array( $knabbel_voice, true, $edited ),
 			array( $story['voice_id'] ?? null, $story['is_breaking'] ?? null, $story['text'] ?? null ),
-			'Babbel must get the voice and the breaking flag, and keep the text.'
+			'Babbel must get the breaking flag and keep the voice Knabbel set and the text.'
 		);
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -2066,35 +2067,13 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies a deleted voice, a recorded story, the generate limit and the sweep.
+	 * Verifies a recorded story, the generate limit, pages and the sweep.
 	 */
 	private function test_radio_text_edge_cases(): void {
 		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst randgevallen', 'Een artikel voor de randgevallen van het paneel.' );
 		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
 
-		// A voice picked in WordPress and then deleted in Babbel before the run.
-		$voice_id = $this->create_babbel_voice( 'E2E Vertrokken nieuwslezer' );
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'voice_id' => $voice_id ) );
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
-		$deleted = $this->babbel_request( 'DELETE', '/voices/' . $voice_id );
-		$this->assert_same( 204, wp_remote_retrieve_response_code( $deleted ), 'Precondition: Babbel must delete the voice.' );
-		delete_transient( 'knabbel_voices' );
-		$this->run_story( $post_id );
-		$story          = $this->get_babbel_story( $story_id );
-		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
-		$this->assert_same(
-			array( true, null, StoryStatus::Sent->value, $voice_id, false ),
-			array(
-				$story['is_breaking'] ?? null,
-				$story['voice_id'] ?? null,
-				KnabbelWP\get_story_state( $post_id )['status'] ?? null,
-				$data['pending']['voice_missing'] ?? null,
-				in_array( $voice_id, array_column( $data['voices'] ?? array(), 'id' ), true ),
-			),
-			'A deleted voice must be left out while the breaking flag goes, and the panel must say the voice is gone.'
-		);
-
-		// A recorded story; Babbel takes audio only for a story with a voice.
+		// A recorded story; Knabbel sets a voice before a newsreader records.
 		$this->update_in_babbel( $story_id, array( 'voice_id' => $this->create_babbel_voice( 'E2E Inspreker' ) ) );
 		$this->upload_audio_in_babbel( $story_id );
 		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
@@ -2213,7 +2192,7 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Creates a voice in Babbel.
+	 * Creates a voice in Babbel, as Knabbel would.
 	 *
 	 * @param string $name Voice name.
 	 * @return int The voice ID.
@@ -2221,8 +2200,6 @@ final class Knabbel_E2E_Suite {
 	private function create_babbel_voice( string $name ): int {
 		$response = $this->babbel_request( 'POST', '/voices', array( 'name' => $name ) );
 		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must create the voice: ' . wp_remote_retrieve_body( $response ) );
-		// The panel caches the voice list for a few minutes.
-		delete_transient( 'knabbel_voices' );
 		return (int) ( json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? 0 );
 	}
 

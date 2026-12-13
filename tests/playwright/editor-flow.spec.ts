@@ -4,7 +4,6 @@ import {
     BABBEL_ADMIN,
     babbelStoryStatus,
     controlStory,
-    createBabbelVoice,
     currentPostID,
     disposeBabbelContext,
     getBabbelStory,
@@ -272,11 +271,6 @@ test.describe
         }) => {
             const editedText =
                 'De redactie heeft deze radiotekst in het paneel herschreven.';
-            // Before the panel first lists the voices, which it then caches for a few minutes.
-            const voiceID = await createBabbelVoice(
-                `Browser E2E nieuwslezer ${runID}`,
-            );
-
             await openEditor(page, postID);
             await openSidebar(page);
             const panel = page.locator('.knabbel-radio-text');
@@ -288,9 +282,14 @@ test.describe
             // The panel reads the story from Babbel.
             await expect(textarea).toHaveValue(generatedText);
 
-            // Choosing the newsreader while typing keeps the text being typed.
+            // The newsreader is Knabbel's choice, so the panel offers none.
+            await expect(panel.getByLabel('Newsreader')).toHaveCount(0);
+
+            // Setting the breaking flag while typing keeps the text being typed.
             await textarea.fill(editedText);
-            await panel.getByLabel('Newsreader').selectOption(String(voiceID));
+            // The toggle shows the saved state, so it turns on once the choice is stored.
+            await panel.getByLabel('Breaking news').click();
+            await expect(panel.getByLabel('Breaking news')).toBeChecked();
             await expect(panel).toContainText('Waiting to be sent to Babbel.');
             await expect(textarea).toHaveValue(editedText);
             await expect(panel).toContainText(
@@ -311,7 +310,7 @@ test.describe
             );
             const story = await getBabbelStory(storyID);
             expect(story.text).toBe(editedText);
-            expect(story.voice_id).toBe(voiceID);
+            expect(story.is_breaking).toBe(true);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
         });
 

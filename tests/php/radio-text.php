@@ -50,10 +50,10 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	);
 	$ensure(
 		array(
-			'fields'   => array( 'voice_id' => 3 ),
+			'fields'   => array( 'is_breaking' => true ),
 			'conflict' => 'In Knabbel aangepast.',
-		) === KnabbelWP\radio_send_plan( $edit + array( 'voice_id' => 3 ), 'In Knabbel aangepast.', $metadata ),
-		'A text changed in Babbel after the save must be held back as a conflict, while the voice still goes.'
+		) === KnabbelWP\radio_send_plan( $edit + array( 'is_breaking' => true ), 'In Knabbel aangepast.', $metadata ),
+		'A text changed in Babbel after the save must be held back as a conflict, while the breaking flag still goes.'
 	);
 	$ensure(
 		array(
@@ -74,18 +74,8 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'Entities must not make the same text look changed.'
 	);
 	$ensure(
-		array(
-			'voice_id'    => 3,
-			'is_breaking' => false,
-		) === KnabbelWP\radio_send_plan(
-			array(
-				'voice_id'    => 3,
-				'is_breaking' => false,
-			),
-			null,
-			null
-		)['fields'],
-		'A voice and an unset breaking flag must both be sent.'
+		array( 'is_breaking' => false ) === KnabbelWP\radio_send_plan( array( 'is_breaking' => false ), null, null )['fields'],
+		'An unset breaking flag must be sent.'
 	);
 
 	$regenerated = KnabbelWP\radio_send_plan(
@@ -110,18 +100,16 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	);
 
 	// What stays after a run.
-	$ensure( array() === KnabbelWP\radio_pending_after_send( $edit + array( 'voice_id' => 3 ), null, null ), 'A sent set must leave nothing.' );
+	$ensure( array() === KnabbelWP\radio_pending_after_send( $edit + array( 'is_breaking' => true ), null ), 'A sent set must leave nothing.' );
 	$ensure(
 		array(
 			'text'          => 'Aangepast.',
 			'base_text'     => 'Oud.',
 			'conflict_text' => 'Nieuw in Babbel.',
-			'voice_missing' => 9,
-		) === KnabbelWP\radio_pending_after_send( $edit + array( 'voice_id' => 9 ), 'Nieuw in Babbel.', 9 ),
-		'A conflict must keep the text and its base, and a voice Babbel did not know must be noted.'
+		) === KnabbelWP\radio_pending_after_send( $edit + array( 'is_breaking' => true ), 'Nieuw in Babbel.' ),
+		'A conflict must keep the text and its base, and drop what was sent.'
 	);
 	$ensure( ! KnabbelWP\radio_pending_waits( $edit + array( 'conflict_text' => 'x' ) ), 'A parked conflict must not wait for a run.' );
-	$ensure( ! KnabbelWP\radio_pending_waits( array( 'voice_missing' => 9 ) ), 'A note about a missing voice must not wait for a run.' );
 	$ensure( KnabbelWP\radio_pending_waits( $edit ), 'An edited text must wait for a run.' );
 
 	// The text an editor sees as current, and how texts compare.
@@ -129,27 +117,6 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	$ensure( 'Oud.' === KnabbelWP\radio_current_text( array(), 'Oud.' ), 'Without one, Babbel\'s text is current.' );
 	$ensure( KnabbelWP\radio_same_text( "Een\r\nzin. ", 'Een' . "\n" . 'zin.' ), 'Line endings and outer spaces must not count.' );
 	$ensure( ! KnabbelWP\radio_same_text( null, '' ), 'No text is not an empty text.' );
-
-	$ensure(
-		KnabbelWP\radio_voice_unknown(
-			array(
-				'success'        => false,
-				'message'        => 'x',
-				'invalid_fields' => array( 'voice_id' => 'not_found' ),
-			)
-		),
-		'A 422 on voice_id with not_found must read as an unknown voice.'
-	);
-	$ensure(
-		! KnabbelWP\radio_voice_unknown(
-			array(
-				'success'        => false,
-				'message'        => 'x',
-				'invalid_fields' => array( 'text' => 'blank' ),
-			)
-		),
-		'Another field error must not.'
-	);
 
 	// Creating a story: when the pending text is used and when the run generates.
 	$generated = array(
@@ -183,8 +150,8 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'A text written without generating must be used, without an AI text.'
 	);
 	$ensure(
-		null === KnabbelWP\radio_text_for_create( array( 'voice_id' => 3 ), 'Het artikel.' ),
-		'Only a voice must still generate the text.'
+		null === KnabbelWP\radio_text_for_create( array( 'is_breaking' => true ), 'Het artikel.' ),
+		'Only a breaking flag must still generate the text.'
 	);
 
 	$ensure( 0 === KnabbelWP\radio_word_count( "  \n " ), 'An empty text has no words.' );

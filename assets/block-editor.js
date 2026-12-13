@@ -1,8 +1,8 @@
 /**
  * Radio News row in the block editor's Summary panel, and the last Babbel sync
  * error under it and as an editor notice. With Radio News on, a Radio text
- * panel where the newsroom writes the speech text and picks the newsreader;
- * recording happens in Knabbel. Strings come from includes/admin/block-editor.php.
+ * panel where the newsroom writes the speech text; the newsreader is chosen and
+ * records in Knabbel. Strings come from includes/admin/block-editor.php.
  */
 (({ apiFetch, components, coreData, data, editor, element, plugins }) => {
     const {
@@ -30,7 +30,7 @@
     }
 
     /**
-     * The speech text, newsreader and breaking flag of the post's story. Babbel
+     * The speech text and breaking flag of the post's story. Babbel
      * keeps the story; the panel reads it from Babbel and its changes go out
      * with the next run, like any other change of the post.
      */
@@ -71,7 +71,6 @@
         const pendingChoices = info?.pending ?? {};
         // As radio_pending_waits(): a parked conflict waits for the editor, not for a run.
         const waits =
-            pendingChoices.voice_id !== undefined ||
             pendingChoices.is_breaking !== undefined ||
             (pendingChoices.text !== undefined &&
                 pendingChoices.conflict_text === undefined);
@@ -178,7 +177,7 @@
             });
         };
 
-        // Keeps a text being typed: a voice or the breaking flag is a separate choice.
+        // Keeps a text being typed: the breaking flag is a separate choice.
         const setChoice = (choice) =>
             send('choice', { path, method: 'PUT', data: choice }, true);
 
@@ -276,8 +275,6 @@
                     ],
                 ),
             story?.has_audio && notice('info', [t.recorded]),
-            pendingChoices.voice_missing !== undefined &&
-                notice('warning', [t.voiceMissing]),
             el(components.TextareaControl, {
                 __nextHasNoMarginBottom: true,
                 label: t.textLabel,
@@ -335,28 +332,6 @@
             ),
             isDirty &&
                 el('p', { className: 'knabbel-radio-hint' }, t.saveFirst),
-            info.voices_error && notice('warning', [info.voices_error]),
-            el(components.SelectControl, {
-                __next40pxDefaultSize: true,
-                __nextHasNoMarginBottom: true,
-                label: t.voice,
-                value: String(pendingChoices.voice_id ?? story?.voice_id ?? ''),
-                disabled: busy !== null || Boolean(info.voices_error),
-                options: [
-                    // Babbel keeps a voice once set, so there is no going back to none.
-                    {
-                        label: t.noVoice,
-                        value: '',
-                        disabled: Boolean(story?.voice_id),
-                    },
-                    ...info.voices.map((voice) => ({
-                        label: voice.name,
-                        value: String(voice.id),
-                    })),
-                ],
-                onChange: (next) =>
-                    next !== '' && setChoice({ voice_id: Number(next) }),
-            }),
             el(components.ToggleControl, {
                 __nextHasNoMarginBottom: true,
                 label: t.breaking,

@@ -318,20 +318,10 @@ function create_story( \WP_Post $post, array $state ): void {
 		'external_id'  => (string) $post_id,
 		'external_url' => story_external_url( $post_id ),
 	);
-	if ( isset( $pending['voice_id'] ) ) {
-		$story_data['voice_id'] = $pending['voice_id'];
-	}
 	if ( isset( $pending['is_breaking'] ) ) {
 		$story_data['is_breaking'] = $pending['is_breaking'];
 	}
-	$missing_voice = null;
-	$result        = babbel_create_story( $story_data );
-	if ( ! $result['success'] && isset( $story_data['voice_id'] ) && radio_voice_unknown( $result ) ) {
-		// A voice deleted in Babbel since it was picked must not keep the story out.
-		$missing_voice = $story_data['voice_id'];
-		unset( $story_data['voice_id'] );
-		$result = babbel_create_story( $story_data );
-	}
+	$result = babbel_create_story( $story_data );
 
 	if ( $result['success'] ) {
 		record_success(
@@ -345,7 +335,7 @@ function create_story( \WP_Post $post, array $state ): void {
 				'synced'                => synced_values( $post ),
 			)
 		);
-		settle_radio_pending( $post_id, $pending, radio_pending_after_send( $pending, null, $missing_voice ) );
+		settle_radio_pending( $post_id, $pending, radio_pending_after_send( $pending, null ) );
 		return;
 	}
 
@@ -417,9 +407,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 	}
 	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
 	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ), $plan['fields'] );
-	$sent   = radio_write_with_voice_fallback( static fn( array $fields ): array => babbel_restore_story( $story_id, $fields, $event['id'] ), $fields );
-	$result = $sent['result'];
-	$fields = $sent['fields'];
+	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
 	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
 		// Deleted again since the event was read; the next run reads who did that.
 		queue_reconcile( $post->ID );
@@ -439,7 +427,7 @@ function restore_story( \WP_Post $post, array $state ): void {
 			'synced'  => synced_values( $post ),
 		) + radio_state_changes( $fields, $pending )
 	);
-	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'], $sent['missing_voice'] ) );
+	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'] ) );
 }
 
 /**
@@ -457,19 +445,14 @@ function update_story( \WP_Post $post, array $state ): void {
 	if ( null === $plan ) {
 		return;
 	}
-	$fields        = array_merge( changed_fields( $post, $state ), $plan['fields'] );
-	$missing_voice = null;
+	$fields = array_merge( changed_fields( $post, $state ), $plan['fields'] );
 	if ( StoryStatus::Sent->value !== ( $state['status'] ?? '' ) ) {
 		// Someone restored it in Babbel, or a run before failed.
 		$state['status']  = StoryStatus::Sent->value;
 		$state['message'] = __( 'Story is in Babbel', 'zw-knabbel-wp' );
 	}
 	if ( array() !== $fields ) {
-		$story_id      = (string) $state['story_id'];
-		$sent          = radio_write_with_voice_fallback( static fn( array $fields ): array => babbel_update_story( $story_id, $fields ), $fields );
-		$result        = $sent['result'];
-		$fields        = $sent['fields'];
-		$missing_voice = $sent['missing_voice'];
+		$result = babbel_update_story( (string) $state['story_id'], $fields );
 		if ( 'story.deleted' === ( $result['code'] ?? '' ) ) {
 			// Deleted since the lookup; the next run sees that.
 			queue_reconcile( $post->ID );
@@ -484,7 +467,7 @@ function update_story( \WP_Post $post, array $state ): void {
 
 	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
 	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $fields, $pending ) );
-	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'], $missing_voice ) );
+	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'] ) );
 }
 
 /**
@@ -516,36 +499,6 @@ function radio_story_plan( int $post_id, string $story_id, array $pending, array
 		return null;
 	}
 	return radio_send_plan( $pending, $story['text'], $story['metadata'] );
-}
-
-/**
- * Sends a story write, and once more without the voice when Babbel does not know that voice.
- *
- * A voice deleted in Babbel since it was picked must not hold back the text
- * and the other fields.
- *
- * @since 2.4.0
- * @param callable(array<string, mixed>): array<string, mixed> $write  Sends the fields.
- * @param array<string, mixed>                                 $fields The fields.
- * @return array{result: array<string, mixed>, fields: array<string, mixed>, missing_voice: int|null} The result, the fields that went, and the voice left out.
- *
- * @phpstan-param callable(StoryUpdateData): BabbelApiResponse $write
- * @phpstan-param StoryUpdateData $fields
- * @phpstan-return array{result: BabbelApiResponse, fields: StoryUpdateData, missing_voice: int|null}
- */
-function radio_write_with_voice_fallback( callable $write, array $fields ): array {
-	$result  = $write( $fields );
-	$missing = null;
-	if ( ! $result['success'] && isset( $fields['voice_id'] ) && radio_voice_unknown( $result ) ) {
-		$missing = $fields['voice_id'];
-		unset( $fields['voice_id'] );
-		$result = $write( $fields );
-	}
-	return array(
-		'result'        => $result,
-		'fields'        => $fields,
-		'missing_voice' => $missing,
-	);
 }
 
 /**

@@ -6,7 +6,7 @@
  * Babbel sync error under it and as an editor notice. The script edits the post
  * meta and reads the knabbel_sync_error REST field, both registered in
  * includes/post-hooks.php. With Radio News on, a Radio text panel shows the
- * speech text, the voice and the breaking flag through the routes in
+ * speech text and the breaking flag through the routes in
  * includes/radio-text.php. Its styles are in assets/admin.css, loaded by
  * metabox_enqueue_assets().
  *
@@ -77,8 +77,6 @@ function block_editor_enqueue_assets(): void {
 				'save'            => __( 'Save text', 'zw-knabbel-wp' ),
 				'saving'          => __( 'Saving...', 'zw-knabbel-wp' ),
 				'unsaved'         => __( 'The text has changes that are not saved.', 'zw-knabbel-wp' ),
-				'voice'           => __( 'Newsreader', 'zw-knabbel-wp' ),
-				'noVoice'         => __( 'Not assigned yet', 'zw-knabbel-wp' ),
 				'breaking'        => __( 'Breaking news', 'zw-knabbel-wp' ),
 				'pending'         => __( 'Waiting to be sent to Babbel.', 'zw-knabbel-wp' ),
 				'unpublished'     => __( 'Sent to Babbel once the article is published.', 'zw-knabbel-wp' ),
@@ -96,7 +94,6 @@ function block_editor_enqueue_assets(): void {
 				'recorded'        => __( 'This story has already been recorded.', 'zw-knabbel-wp' ),
 				'audioWarning'    => __( 'The text will then differ from the recording; have the story recorded again. Continue?', 'zw-knabbel-wp' ),
 				'deletedInBabbel' => __( 'This story was deleted in Babbel.', 'zw-knabbel-wp' ),
-				'voiceMissing'    => __( 'The chosen newsreader no longer exists in Babbel. Choose another one.', 'zw-knabbel-wp' ),
 				'reload'          => __( 'Reload', 'zw-knabbel-wp' ),
 				'failed'          => __( 'The radio text was not saved', 'zw-knabbel-wp' ),
 			),

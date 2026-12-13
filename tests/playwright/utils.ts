@@ -21,7 +21,7 @@ export interface BabbelStory {
     title: string;
     text: string;
     status?: string;
-    voice_id?: number | null;
+    is_breaking?: boolean;
     metadata?: {
         wordpress_id?: number;
         original_speech_text?: string;
@@ -215,19 +215,6 @@ export async function babbelStoryStatus(storyID: string): Promise<number> {
     );
 
     return response.status();
-}
-
-/**
- * Create a voice in Babbel and return its ID.
- */
-export async function createBabbelVoice(name: string): Promise<number> {
-    const response = await babbelRequest('/voices', {
-        method: 'POST',
-        data: { name },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-
-    return ((await response.json()) as { id: number }).id;
 }
 
 export async function disposeBabbelContext(): Promise<void> {
