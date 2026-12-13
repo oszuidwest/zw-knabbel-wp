@@ -166,6 +166,11 @@ final class Knabbel_E2E_Suite {
 			$this->test_radio_text_edge_cases( ... )
 		);
 		$this->run_case(
+			'E2E-029',
+			'roles get the radio news capabilities once, and the routes, the meta box, the post meta and the prompt each ask for theirs',
+			$this->test_capabilities( ... )
+		);
+		$this->run_case(
 			'E2E-030',
 			'the comparison reads this site\'s stories in one cached list call, rates each one, and says so when Babbel is down',
 			$this->test_comparison( ... )
@@ -2123,6 +2128,169 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The sweep must queue a run for a pending choice.' );
 		$this->run_story( $post_id );
 		$this->assert_same( false, $this->get_babbel_story( $story_id )['is_breaking'] ?? null, 'The missed choice must reach Babbel.' );
+	}
+
+	/**
+	 * Verifies the radio news capabilities: the grants, the one-time migration and each check.
+	 */
+	private function test_capabilities(): void {
+		$caps  = array( KnabbelWP\CAP_MANAGE, KnabbelWP\CAP_EDIT, KnabbelWP\CAP_READ );
+		$holds = static function ( string $role ) use ( $caps ): array {
+			return array_values( array_filter( $caps, static fn( string $cap ): bool => (bool) get_role( $role )?->has_cap( $cap ) ) );
+		};
+		$roles = array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' );
+		$grant = static fn(): array => array_combine( $roles, array_map( $holds, $roles ) );
+		$this->assert_same(
+			array(
+				'administrator' => $caps,
+				'editor'        => array( KnabbelWP\CAP_EDIT, KnabbelWP\CAP_READ ),
+				'author'        => array(),
+				'contributor'   => array(),
+				'subscriber'    => array(),
+			),
+			$grant(),
+			'Activation must give administrators all three capabilities and editors the meta box and the comparison.'
+		);
+
+		// A site that updates has not run the activation.
+		KnabbelWP\remove_radio_capabilities();
+		delete_option( 'knabbel_capabilities' );
+		KnabbelWP\migrate_radio_capabilities();
+		$this->assert_same( array( KnabbelWP\CAP_EDIT, KnabbelWP\CAP_READ ), $holds( 'editor' ), 'The first request after an update must grant them.' );
+		get_role( 'editor' )->remove_cap( KnabbelWP\CAP_EDIT );
+		KnabbelWP\migrate_radio_capabilities();
+		$this->assert_same( array( KnabbelWP\CAP_READ ), $holds( 'editor' ), 'A capability a site took away must not come back on the next request.' );
+		get_role( 'editor' )->add_cap( KnabbelWP\CAP_EDIT );
+
+		$admin = (int) get_user_by( 'login', 'admin' )->ID;
+		$users = array( 'admin' => $admin );
+		foreach ( array( 'editor', 'author', 'subscriber' ) as $role ) {
+			$users[ $role ] = wp_create_user( "e2e-cap-{$role}", wp_generate_password() );
+			get_userdata( $users[ $role ] )->set_role( $role );
+		}
+		// Someone who only manages the radio news, not the site.
+		add_role(
+			'e2e_radio_manager',
+			'E2E radio manager',
+			array(
+				'read'               => true,
+				KnabbelWP\CAP_MANAGE => true,
+			)
+		);
+		$users['manager'] = wp_create_user( 'e2e-cap-manager', wp_generate_password() );
+		get_userdata( $users['manager'] )->set_role( 'e2e_radio_manager' );
+
+		// The author's own post: editing it is not enough for its radio text.
+		$post_id = $this->create_enabled_draft( 'E2E rechten', 'Een artikel van de auteur zelf.' );
+		wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_author' => $users['author'],
+			)
+		);
+		$matrix = array();
+		foreach ( $users as $name => $user_id ) {
+			$matrix[ $name ] = array(
+				'get'  => $this->radio_text_request( $user_id, 'GET', $post_id )[0],
+				'put'  => $this->radio_text_request( $user_id, 'PUT', $post_id, array( 'is_breaking' => false ) )[0],
+				'meta' => user_can( $user_id, 'edit_post_meta', $post_id, '_zw_knabbel_send_to_babbel' ),
+				'box'  => $this->meta_box_shown( $user_id, $post_id ),
+				'read' => user_can( $user_id, KnabbelWP\CAP_READ ),
+			);
+		}
+		$this->assert_same(
+			array(
+				'admin'      => array(
+					'get'  => 200,
+					'put'  => 200,
+					'meta' => true,
+					'box'  => true,
+					'read' => true,
+				),
+				'editor'     => array(
+					'get'  => 200,
+					'put'  => 200,
+					'meta' => true,
+					'box'  => true,
+					'read' => true,
+				),
+				'author'     => array(
+					'get'  => 403,
+					'put'  => 403,
+					'meta' => false,
+					'box'  => false,
+					'read' => false,
+				),
+				'subscriber' => array(
+					'get'  => 403,
+					'put'  => 403,
+					'meta' => false,
+					'box'  => false,
+					'read' => false,
+				),
+				'manager'    => array(
+					'get'  => 403,
+					'put'  => 403,
+					'meta' => false,
+					'box'  => false,
+					'read' => false,
+				),
+			),
+			$matrix,
+			'Only who may write the radio news, and edit the post, may use its radio text, switch and meta box; only editors and up may read the comparison.'
+		);
+
+		$prompt = static function ( int $user_id ): int {
+			wp_set_current_user( $user_id );
+			try {
+				return rest_do_request( new WP_REST_Request( 'GET', '/knabbel/v1/speech-prompt' ) )->get_status();
+			} finally {
+				wp_set_current_user( 0 );
+			}
+		};
+		$this->assert_same(
+			array( 200, 200, 403 ),
+			array( $prompt( $users['manager'] ), $prompt( $admin ), $prompt( $users['editor'] ) ),
+			'Who manages the radio news, and nobody else besides the prompt bot, must reach the speech prompt.'
+		);
+
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
+		KnabbelWP\settings_init();
+		$this->assert_same(
+			KnabbelWP\CAP_MANAGE,
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+			apply_filters( 'option_page_capability_knabbel_settings_group', 'manage_options' ),
+			'Saving the settings must ask for the capability to manage the radio news.'
+		);
+
+		wp_delete_post( $post_id, true );
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		foreach ( array( 'editor', 'author', 'subscriber', 'manager' ) as $name ) {
+			wp_delete_user( $users[ $name ] );
+		}
+		remove_role( 'e2e_radio_manager' );
+	}
+
+	/**
+	 * Returns whether the Radionieuws meta box is added for a user.
+	 *
+	 * @param int $user_id User ID.
+	 * @param int $post_id Post ID.
+	 * @return bool Whether it is added.
+	 */
+	private function meta_box_shown( int $user_id, int $post_id ): bool {
+		global $wp_meta_boxes;
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
+		$wp_meta_boxes = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Only what this call adds.
+		wp_set_current_user( $user_id );
+		try {
+			KnabbelWP\block_editor_add_meta_box( get_post( $post_id ) );
+		} finally {
+			wp_set_current_user( 0 );
+		}
+		return isset( $wp_meta_boxes['post']['normal']['high']['knabbel-radionieuws-box'] );
 	}
 
 	/**
