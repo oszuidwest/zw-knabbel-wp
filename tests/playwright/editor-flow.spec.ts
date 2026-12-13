@@ -4,6 +4,7 @@ import {
     BABBEL_ADMIN,
     babbelStoryStatus,
     controlStory,
+    createBabbelVoice,
     currentPostID,
     disposeBabbelContext,
     getBabbelStory,
@@ -271,6 +272,10 @@ test.describe
         }) => {
             const editedText =
                 'De redactie heeft deze radiotekst in het paneel herschreven.';
+            // Before the panel first lists the voices, which it then caches for a few minutes.
+            const voiceID = await createBabbelVoice(
+                `Browser E2E nieuwslezer ${runID}`,
+            );
 
             await openEditor(page, postID);
             await openSidebar(page);
@@ -283,7 +288,15 @@ test.describe
             // The panel reads the story from Babbel.
             await expect(textarea).toHaveValue(generatedText);
 
+            // Choosing the newsreader while typing keeps the text being typed.
             await textarea.fill(editedText);
+            await panel.getByLabel('Newsreader').selectOption(String(voiceID));
+            await expect(panel).toContainText('Waiting to be sent to Babbel.');
+            await expect(textarea).toHaveValue(editedText);
+            await expect(panel).toContainText(
+                'The text has changes that are not saved.',
+            );
+
             await panel.getByRole('button', { name: 'Save text' }).click();
             await expect(panel).toContainText('Waiting to be sent to Babbel.');
             // Saving the panel does not make the post itself dirty.
@@ -298,6 +311,7 @@ test.describe
             );
             const story = await getBabbelStory(storyID);
             expect(story.text).toBe(editedText);
+            expect(story.voice_id).toBe(voiceID);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
         });
 
