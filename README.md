@@ -5,6 +5,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 ## What it does
 
 - adds a **Radionieuws** switch to the Summary panel of the block editor, with the last Babbel sync warning under it
+- adds a **Radiotekst** panel where the newsroom edits the speech text, picks the newsreader and sets breaking news
 - generates provider-independent speech text through the WordPress AI Client
 - creates, updates, and deletes the matching Babbel story, and restores a story only when the Babbel account Knabbel uses deleted it
 - refreshes a nightly pool of Babbel examples from the last three months, then selects eight per AI request: three directly accepted and five editor-adjusted texts when available
@@ -25,6 +26,19 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 2. Activate the plugin and configure an AI provider under **Settings > Connectors**.
 3. Configure Babbel and story defaults under **Settings > ZuidWest Knabbel**.
 4. Enable **Radionieuws** on a post; publishing queues the story for generation and delivery.
+
+## Radio text workflow
+
+The newsroom writes and manages the radio text in WordPress; newsreaders only record it in Knabbel.
+
+1. Write the article and turn on **Radionieuws**. The **Radiotekst** panel appears in the post sidebar.
+2. Generate the speech text from the saved article, or wait for publication, which generates it as before. The panel counts the words against the 65-word guideline of the default prompt.
+3. Edit the text, pick the newsreader and set breaking news if needed. These choices wait in the post until the next story run sends them, like any other change of the post; a draft sends them once it is published.
+4. The newsreader opens the story in Knabbel, records it and makes it active.
+
+The panel reads the story from Babbel each time it opens. When the text in Babbel changed since then, for example in Knabbel, saving shows that text and asks whether to use it or overwrite it.
+
+`metadata.original_speech_text` keeps the unedited AI output, so an edit in the panel counts as an editor change for the few-shot pool and the edits analysis. **Opnieuw genereren** replaces the text and the AI text together. Babbel keeps a newsreader once one is assigned; the panel can change it but not clear it.
 
 ## Development
 
