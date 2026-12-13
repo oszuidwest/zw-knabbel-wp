@@ -82,27 +82,6 @@
 }
 
 /* ==========================================================================
-   Block editor - Radio News row
-   ========================================================================== */
-
-/* PluginPostStatusInfo wraps the row in a PanelRow, which adds its own margin
-   and minimum height. */
-.knabbel-post-status.components-panel__row {
-    margin: 0;
-    min-height: 0;
-}
-
-.knabbel-post-status > .editor-post-panel__row {
-    display: flex;
-    gap: 8px;
-}
-
-.knabbel-post-status > .components-notice {
-    margin: 0;
-    width: 100%;
-}
-
-/* ==========================================================================
    Toggle Switch - settings page
    ========================================================================== */
 
@@ -831,33 +810,141 @@ textarea.knabbel-field-input {
 }
 
 /* ==========================================================================
-   Radio text panel - block editor
+   Radionieuws meta box - block editor
    ========================================================================== */
 
-.knabbel-radio-text .knabbel-radio-words,
-.knabbel-radio-text .knabbel-radio-unsaved,
-.knabbel-radio-text .knabbel-radio-hint,
-.knabbel-radio-text .knabbel-radio-state {
-    margin: 4px 0 12px;
+.knabbel-meta-box {
+    margin: -6px -12px -12px;
+    color: #1e1e1e;
+}
+
+.knabbel-toggle-bar {
+    padding: 12px 16px;
+}
+
+.knabbel-toggle-control {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    cursor: pointer;
+}
+
+.knabbel-toggle-switch {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border: 1px solid #949494;
+    border-radius: 10px;
+    background: #fff;
+    transition:
+        background-color 0.1s ease,
+        border-color 0.1s ease;
+}
+
+.knabbel-toggle-switch::after {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #757575;
+    content: "";
+    transition:
+        transform 0.1s ease,
+        background-color 0.1s ease;
+}
+
+.knabbel-toggle-control input:checked + .knabbel-toggle-switch {
+    border-color: var(--wp-admin-theme-color, #2271b1);
+    background: var(--wp-admin-theme-color, #2271b1);
+}
+
+.knabbel-toggle-control input:checked + .knabbel-toggle-switch::after {
+    background: #fff;
+    transform: translateX(16px);
+}
+
+.knabbel-toggle-control input:focus-visible + .knabbel-toggle-switch {
+    outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+    outline-offset: 2px;
+}
+
+.knabbel-toggle-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.knabbel-meta-box > .components-notice {
+    margin: 0 16px 12px;
+}
+
+.knabbel-fields {
+    padding: 16px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.knabbel-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.knabbel-panel-header h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.knabbel-radio-text .components-notice {
+    margin: 0 0 12px;
+}
+
+.knabbel-radio-text .knabbel-section-label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.knabbel-radio-text textarea.large-text {
+    border-color: #949494;
+}
+
+.knabbel-editor-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 4px;
     font-size: 12px;
+}
+
+.knabbel-wordcount {
     color: #757575;
+    white-space: nowrap;
 }
 
 /* Over the guideline is a hint, not an error: the text can still be saved. */
-.knabbel-radio-text .knabbel-radio-words.is-over {
+.knabbel-wordcount.is-over {
     color: #9a6700;
 }
 
-.knabbel-radio-text .knabbel-radio-actions {
+.knabbel-radio-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 16px;
+    align-items: center;
+    gap: 16px;
+    margin-top: 12px;
 }
 
-.knabbel-radio-text .components-select-control,
-.knabbel-radio-text .components-toggle-control {
-    margin-bottom: 16px;
+.knabbel-radio-hint,
+.knabbel-radio-state {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: #757575;
 }
 
 .knabbel-radio-text blockquote {
@@ -865,6 +952,34 @@ textarea.knabbel-field-input {
     padding-left: 8px;
     border-left: 3px solid #dcdcde;
     white-space: pre-wrap;
+}
+
+.knabbel-story-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #f0f0f1;
+    color: #50575e;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+.knabbel-story-badge.is-recorded {
+    background: #e6f0f8;
+    color: #0a4b78;
+}
+
+.knabbel-story-badge.is-active {
+    background: #edfaef;
+    color: #006b1b;
+}
+
+.knabbel-story-badge.is-deleted {
+    background: #fcf0f1;
+    color: #8a2424;
 }
 
 /* ==========================================================================

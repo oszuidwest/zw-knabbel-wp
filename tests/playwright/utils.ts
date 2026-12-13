@@ -106,6 +106,18 @@ export async function openEditor(page: Page, postID?: number): Promise<void> {
             .dispatch('core/preferences')
             .set('core/edit-post', 'welcomeGuide', false),
     );
+    // Core keeps the meta boxes under the editor folded until a user opens them;
+    // the choice is stored per user.
+    const metaBoxes = page.getByRole('button', {
+        name: 'Meta Boxes',
+        exact: true,
+    });
+    await expect(metaBoxes).toBeVisible();
+    if ((await metaBoxes.getAttribute('aria-expanded')) === 'false') {
+        // The resize handle lies over the middle of the button.
+        await metaBoxes.press('Enter');
+    }
+    await expect(radioNewsBox(page)).toBeVisible();
 }
 
 /**
@@ -141,14 +153,14 @@ export async function setBabbelEnabled(
     page: Page,
     enabled: boolean,
 ): Promise<void> {
-    const button = radioNewsButton(page);
+    const toggle = radioNewsSwitch(page);
 
-    await expect(button).toBeVisible();
-    if ((await button.getAttribute('aria-checked')) !== String(enabled)) {
-        await button.click();
+    await expect(toggle).toBeAttached();
+    if ((await toggle.isChecked()) !== enabled) {
+        // The input itself is hidden behind the drawn switch.
+        await page.locator('.knabbel-toggle-control').click();
     }
-    await expect(button).toHaveAttribute('aria-checked', String(enabled));
-    await expect(button).toHaveText(enabled ? 'Yes' : 'No');
+    await expect(toggle).toBeChecked({ checked: enabled });
 }
 
 /**
@@ -163,8 +175,16 @@ export async function openSidebar(page: Page): Promise<void> {
     });
 }
 
-export function radioNewsButton(page: Page): Locator {
-    return page.getByRole('switch', { name: 'Radio News', exact: true });
+/** The Radionieuws meta box under the editor. */
+export function radioNewsBox(page: Page): Locator {
+    return page.locator('#knabbel-radionieuws-box');
+}
+
+export function radioNewsSwitch(page: Page): Locator {
+    return radioNewsBox(page).getByRole('switch', {
+        name: 'Radio News',
+        exact: true,
+    });
 }
 
 export async function controlStory(
