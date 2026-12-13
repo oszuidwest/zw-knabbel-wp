@@ -135,6 +135,21 @@ final class Knabbel_E2E_Suite {
 			$this->test_update_settings( ... )
 		);
 		$this->run_case( 'E2E-022', 'the speech prompt REST route reads and replaces only an unchanged prompt', $this->test_speech_prompt_rest( ... ) );
+		$this->run_case(
+			'E2E-023',
+			'a text, voice and breaking flag set in the radio text panel reach Babbel with the next run, and keep the AI text',
+			$this->test_radio_text_edits( ... )
+		);
+		$this->run_case(
+			'E2E-024',
+			'saving the radio text over a newer Babbel text is refused until the editor overwrites it',
+			$this->test_radio_text_conflict( ... )
+		);
+		$this->run_case(
+			'E2E-025',
+			'a speech text generated before publication creates the story, and generating again replaces the AI text',
+			$this->test_radio_text_generate( ... )
+		);
 		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
 		$this->run_case(
@@ -1698,6 +1713,232 @@ final class Knabbel_E2E_Suite {
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $bot );
 		wp_delete_user( $subscriber );
+	}
+
+	/**
+	 * Verifies that the radio text panel's choices go out with the next run.
+	 */
+	private function test_radio_text_edits(): void {
+		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst', 'Een artikel waarvan de redactie de radiotekst in WordPress schrijft.' );
+		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
+		$subscriber                 = wp_create_user( 'e2e-radio-subscriber', wp_generate_password() );
+		$voice_id                   = $this->create_babbel_voice( 'E2E Nieuwslezer' );
+
+		$this->assert_same(
+			array( 403, 403 ),
+			array(
+				$this->radio_text_request( $subscriber, 'GET', $post_id )[0],
+				$this->radio_text_request( $subscriber, 'PUT', $post_id, array( 'text' => 'Niet toegestaan.' ) )[0],
+			),
+			'A user who may not edit the post must not read or change its radio text.'
+		);
+
+		list( $code, $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
+		$this->assert_same(
+			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, true, true ),
+			array(
+				$code,
+				$data['story']['text'] ?? null,
+				$data['story']['original_speech_text'] ?? null,
+				$data['wants_story'] ?? null,
+				in_array( $voice_id, array_column( $data['voices'] ?? array(), 'id' ), true ),
+			),
+			'The panel must show the story as Babbel has it, and the voices to choose from.'
+		);
+
+		$edited              = 'De redactie heeft deze radiotekst in WordPress herschreven.';
+		list( $code, $data ) = $this->radio_text_request(
+			$admin,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => $edited,
+				'base_text' => self::GENERATED_TEXT,
+			)
+		);
+		$this->assert_same(
+			array( 200, $edited, self::GENERATED_TEXT ),
+			array( $code, $data['pending']['text'] ?? null, $this->get_babbel_story( $story_id )['text'] ?? null ),
+			'Saving the text must only store it; the request itself must not write to Babbel.'
+		);
+		$this->assert_same(
+			array( array( 'PUT /stories/' . $story_id, array( 'text' => $edited ) ) ),
+			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+			'The run must send only the edited text.'
+		);
+		$story = $this->get_babbel_story( $story_id );
+		$this->assert_same(
+			array( $edited, self::GENERATED_TEXT, array() ),
+			array( $story['text'] ?? null, $story['metadata']['original_speech_text'] ?? null, KnabbelWP\get_radio_pending( $post_id ) ),
+			'Babbel must get the edited text and keep the AI text for the edits analysis; nothing must stay pending.'
+		);
+
+		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'voice_id' => $voice_id ) );
+		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
+		$this->assert_same(
+			array(
+				array(
+					'PUT /stories/' . $story_id,
+					array(
+						'is_breaking' => true,
+						'voice_id'    => $voice_id,
+					),
+				),
+			),
+			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
+			'The run must send the voice and the breaking flag together.'
+		);
+		$story = $this->get_babbel_story( $story_id );
+		$this->assert_same(
+			array( $voice_id, true, $edited ),
+			array( $story['voice_id'] ?? null, $story['is_breaking'] ?? null, $story['text'] ?? null ),
+			'Babbel must get the voice and the breaking flag, and keep the text.'
+		);
+
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $subscriber );
+	}
+
+	/**
+	 * Verifies that a text changed in Babbel is not overwritten without asking.
+	 */
+	private function test_radio_text_conflict(): void {
+		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst conflict', 'Een artikel waarvan de tekst ook in Knabbel wordt aangepast.' );
+		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
+		$knabbel                    = 'In Knabbel aangepast door de nieuwslezer.';
+		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
+
+		$mine                = array(
+			'text'      => 'Mijn versie uit WordPress.',
+			'base_text' => self::GENERATED_TEXT,
+		);
+		list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, $mine );
+		$this->assert_same(
+			array( 409, $knabbel, array() ),
+			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id ) ),
+			'A save from an older Babbel text must be refused with the current text, and store nothing.'
+		);
+
+		list( $code ) = $this->radio_text_request( $admin, 'PUT', $post_id, $mine + array( 'force' => true ) );
+		$this->run_story( $post_id );
+		$this->assert_same(
+			array( 200, 'Mijn versie uit WordPress.' ),
+			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null ),
+			'Overwriting must store the text, and the run must send it.'
+		);
+
+		// The editor's panel still started from the AI text, but the text in Babbel now is the one WordPress sent.
+		list( $code ) = $this->radio_text_request(
+			$admin,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => 'Nog een versie uit WordPress.',
+				'base_text' => self::GENERATED_TEXT,
+			)
+		);
+		$this->run_story( $post_id );
+		$this->assert_same(
+			array( 200, 'Nog een versie uit WordPress.' ),
+			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null ),
+			'A text WordPress sent itself must not count as a change made in Babbel.'
+		);
+	}
+
+	/**
+	 * Verifies generating in the panel, before and after the story exists.
+	 */
+	private function test_radio_text_generate(): void {
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst vooraf', 'Een concept waarvan de redactie vooraf de radiotekst laat maken.' );
+		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
+		$calls   = static fn(): int => (int) get_option( 'knabbel_e2e_ai_call_count', 0 );
+		$before  = $calls();
+
+		list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
+		$this->assert_same(
+			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, null, false, $before + 1, 0 ),
+			array(
+				$code,
+				$data['pending']['text'] ?? null,
+				$data['pending']['ai_text'] ?? null,
+				array_key_exists( 'story', $data ) ? $data['story'] : 'missing',
+				$data['wants_story'] ?? null,
+				$calls(),
+				$this->story_action_count( $post_id ),
+			),
+			'Generating a draft must store the text and queue no run, since the draft cannot have a story yet.'
+		);
+
+		$rewritten = 'Vooraf door de redactie herschreven.';
+		$this->radio_text_request(
+			$admin,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => $rewritten,
+				'base_text' => null,
+			)
+		);
+		$this->publish_and_process( $post_id );
+		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+		$story    = $this->get_babbel_story( $story_id );
+		$this->assert_same(
+			array( $rewritten, self::GENERATED_TEXT, $before + 1, array() ),
+			array( $story['text'] ?? null, $story['metadata']['original_speech_text'] ?? null, $calls(), KnabbelWP\get_radio_pending( $post_id ) ),
+			'The story must get the rewritten text and the AI text it came from, without generating again.'
+		);
+
+		list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $rewritten ), '/generate' );
+		$writes       = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		$story        = $this->get_babbel_story( $story_id );
+		$this->assert_same(
+			array( 200, 1, self::GENERATED_TEXT, self::GENERATED_TEXT, $post_id ),
+			array(
+				$code,
+				count( $writes ),
+				$story['text'] ?? null,
+				$story['metadata']['original_speech_text'] ?? null,
+				$story['metadata']['wordpress_id'] ?? null,
+			),
+			'Generating again must replace the text and the AI text in one write, and keep the other metadata.'
+		);
+	}
+
+	/**
+	 * Calls a radio text route as a user.
+	 *
+	 * @param int                  $user_id User ID.
+	 * @param string               $method  HTTP method.
+	 * @param int                  $post_id Post ID.
+	 * @param array<string, mixed> $body    Body parameters.
+	 * @param string               $suffix  Route after /radio-text, such as /generate.
+	 * @return array{0: int, 1: array<string, mixed>} The status and the response data as JSON would give it.
+	 */
+	private function radio_text_request( int $user_id, string $method, int $post_id, array $body = array(), string $suffix = '' ): array {
+		wp_set_current_user( $user_id );
+		try {
+			$rest = new WP_REST_Request( $method, "/knabbel/v1/posts/{$post_id}/radio-text{$suffix}" );
+			if ( array() !== $body ) {
+				$rest->set_body_params( $body );
+			}
+			$response = rest_do_request( $rest );
+			$data     = json_decode( (string) wp_json_encode( rest_get_server()->response_to_data( $response, false ) ), true );
+			return array( $response->get_status(), is_array( $data ) ? $data : array() );
+		} finally {
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Creates a voice in Babbel.
+	 *
+	 * @param string $name Voice name.
+	 * @return int The voice ID.
+	 */
+	private function create_babbel_voice( string $name ): int {
+		$response = $this->babbel_request( 'POST', '/voices', array( 'name' => $name ) );
+		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must create the voice: ' . wp_remote_retrieve_body( $response ) );
+		return (int) ( json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? 0 );
 	}
 
 	/**
