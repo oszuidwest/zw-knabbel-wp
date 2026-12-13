@@ -46,6 +46,7 @@ require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-selection.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-cache.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/reconcile.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/speech-prompt-rest.php';
+require_once KNABBEL_PLUGIN_DIR . 'includes/radio-text.php';
 
 // Register plugin lifecycle hooks.
 add_action( 'init', __NAMESPACE__ . '\\init' );
@@ -517,6 +518,7 @@ function init(): void {
 	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
 
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\speech_prompt_register_routes' );
+	add_action( 'rest_api_init', __NAMESPACE__ . '\\radio_text_register_routes' );
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.

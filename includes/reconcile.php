@@ -255,47 +255,64 @@ function create_story( \WP_Post $post, array $state ): void {
 	);
 	save_story_state( $post_id, $state );
 
-	$article   = wp_strip_all_tags( $post->post_content );
-	$generated = ai_generate_content( $article, $post_id );
+	$article = wp_strip_all_tags( $post->post_content );
+	$pending = get_radio_pending( $post_id );
+	$texts   = radio_text_for_create( $pending, $article );
+	if ( null === $texts ) {
+		$generated = ai_generate_content( $article, $post_id );
 
-	// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
-	$post = fresh_post( $post_id );
-	if ( ! $post || ! post_wants_story( $post ) ) {
-		delete_story_state( $post_id );
-		return;
-	}
-	if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
-		// The text was made from the old article; the next run makes it again.
-		queue_reconcile( $post_id );
-		return;
-	}
+		// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
+		$post = fresh_post( $post_id );
+		if ( ! $post || ! post_wants_story( $post ) ) {
+			delete_story_state( $post_id );
+			return;
+		}
+		if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
+			// The text was made from the old article; the next run makes it again.
+			queue_reconcile( $post_id );
+			return;
+		}
 
+		if ( is_wp_error( $generated ) ) {
+			$state['status'] = StoryStatus::Error->value;
+			// Without a working AI setup, trying again fails the same way.
+			$available = 'ai_unavailable' !== $generated->get_error_code();
+			record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
+			return;
+		}
+		$texts = array(
+			'text'       => $generated['text'],
+			'ai_text'    => $generated['text'],
+			'generation' => $generated['generation'],
+		);
+	}
 	$state['status'] = StoryStatus::Error->value;
-	if ( is_wp_error( $generated ) ) {
-		// Without a working AI setup, trying again fails the same way.
-		$available = 'ai_unavailable' !== $generated->get_error_code();
-		record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
-		return;
-	}
 
-	$window = story_window( $post );
-	$result = babbel_create_story(
-		array(
-			'title'        => $post->post_title,
-			'text'         => $generated['text'],
-			'start_date'   => $window['start_date'],
-			'end_date'     => $window['end_date'],
-			'status'       => get_plugin_settings()['default_status'],
-			'weekdays'     => $window['weekdays'],
-			'metadata'     => array(
-				'wordpress_id'         => $post_id,
-				'original_speech_text' => $generated['text'],
-				'generation'           => $generated['generation'],
-			),
-			'external_id'  => (string) $post_id,
-			'external_url' => story_external_url( $post_id ),
-		)
+	// A text written by hand before anything was generated has no AI text to compare with.
+	$metadata = array( 'wordpress_id' => $post_id );
+	if ( '' !== $texts['ai_text'] ) {
+		$metadata['original_speech_text'] = $texts['ai_text'];
+		$metadata['generation']           = $texts['generation'];
+	}
+	$window     = story_window( $post );
+	$story_data = array(
+		'title'        => $post->post_title,
+		'text'         => $texts['text'],
+		'start_date'   => $window['start_date'],
+		'end_date'     => $window['end_date'],
+		'status'       => get_plugin_settings()['default_status'],
+		'weekdays'     => $window['weekdays'],
+		'metadata'     => $metadata,
+		'external_id'  => (string) $post_id,
+		'external_url' => story_external_url( $post_id ),
 	);
+	if ( isset( $pending['voice_id'] ) ) {
+		$story_data['voice_id'] = $pending['voice_id'];
+	}
+	if ( isset( $pending['is_breaking'] ) ) {
+		$story_data['is_breaking'] = $pending['is_breaking'];
+	}
+	$result = babbel_create_story( $story_data );
 
 	if ( $result['success'] ) {
 		record_success(
@@ -305,10 +322,12 @@ function create_story( \WP_Post $post, array $state ): void {
 				'story_id'              => $result['story_id'],
 				'status'                => StoryStatus::Sent->value,
 				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-				'generated_speech_text' => $generated['text'],
+				'generated_speech_text' => $texts['ai_text'],
+				'sent_text'             => $texts['text'],
 				'synced'                => synced_values( $post ),
 			)
 		);
+		clear_radio_pending( $post_id, $pending );
 		return;
 	}
 
@@ -373,8 +392,13 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
+	$pending = get_radio_pending( $post->ID );
+	$radio   = radio_fields_for_story( $post->ID, $story_id, $pending, $state, 'restore' );
+	if ( null === $radio ) {
+		return;
+	}
 	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
-	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ) );
+	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ), $radio );
 	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
 	if ( 'story.delete_event_mismatch' === ( $result['code'] ?? '' ) ) {
 		// Deleted again since the event was read; the next run reads who did that.
@@ -393,8 +417,9 @@ function restore_story( \WP_Post $post, array $state ): void {
 			'status'  => StoryStatus::Sent->value,
 			'message' => __( 'Story restored in Babbel', 'zw-knabbel-wp' ),
 			'synced'  => synced_values( $post ),
-		)
+		) + radio_state_changes( $pending )
 	);
+	clear_radio_pending( $post->ID, $pending );
 }
 
 /**
@@ -407,7 +432,12 @@ function restore_story( \WP_Post $post, array $state ): void {
  * @phpstan-param StoryState $state
  */
 function update_story( \WP_Post $post, array $state ): void {
-	$fields = changed_fields( $post, $state );
+	$pending = get_radio_pending( $post->ID );
+	$radio   = radio_fields_for_story( $post->ID, (string) $state['story_id'], $pending, $state, 'update' );
+	if ( null === $radio ) {
+		return;
+	}
+	$fields = array_merge( changed_fields( $post, $state ), $radio );
 	if ( StoryStatus::Sent->value !== ( $state['status'] ?? '' ) ) {
 		// Someone restored it in Babbel, or a run before failed.
 		$state['status']  = StoryStatus::Sent->value;
@@ -428,7 +458,61 @@ function update_story( \WP_Post $post, array $state ): void {
 	}
 
 	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
-	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) );
+	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $pending ) );
+	clear_radio_pending( $post->ID, $pending );
+}
+
+/**
+ * Returns the story fields of the editor's pending radio text choices.
+ *
+ * Only a new generation needs the story's current metadata, which Babbel
+ * replaces as a whole, so only then is the story read first.
+ *
+ * @since 2.5.0
+ * @param int                  $post_id   Post ID.
+ * @param string               $story_id  The Babbel story ID.
+ * @param array<string, mixed> $pending   The pending choices.
+ * @param array<string, mixed> $state     Story state, to store a failed read in.
+ * @param string               $operation Sync operation for a failed read: update or restore.
+ * @return array<string, mixed>|null Fields for Babbel, or null when reading the story failed and was recorded.
+ *
+ * @phpstan-param RadioPending $pending
+ * @phpstan-param StoryState $state
+ * @phpstan-return StoryUpdateData|null
+ */
+function radio_fields_for_story( int $post_id, string $story_id, array $pending, array $state, string $operation ): ?array {
+	$metadata = null;
+	if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
+		$story = babbel_get_story( $story_id );
+		if ( is_wp_error( $story ) ) {
+			record_error( $post_id, $state, $operation, $story );
+			return null;
+		}
+		$metadata = $story['metadata'];
+	}
+	return radio_pending_fields( $pending, $metadata );
+}
+
+/**
+ * Returns the story state values that change when pending radio text choices were sent.
+ *
+ * @since 2.5.0
+ * @param array<string, mixed> $pending The pending choices that were sent.
+ * @return array<string, mixed> State values.
+ *
+ * @phpstan-param RadioPending $pending
+ * @phpstan-return StoryState
+ */
+function radio_state_changes( array $pending ): array {
+	$changes = array();
+	if ( isset( $pending['text'] ) ) {
+		// The conflict check knows this text as WordPress' own, so it is not taken for a change made in Knabbel.
+		$changes['sent_text'] = $pending['text'];
+	}
+	if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
+		$changes['generated_speech_text'] = $pending['ai_text'];
+	}
+	return $changes;
 }
 
 /**
@@ -708,5 +792,5 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 		// A live story without a state was made by a run whose state write failed, so it is not an editor's choice.
 		return ( array() !== $state || $airing ) && StoryStatus::Deleted->value !== $status;
 	}
-	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
+	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post ) || array() !== get_radio_pending( $post->ID );
 }
