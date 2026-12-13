@@ -15,6 +15,7 @@ parameters:
     BabbelCredentials: 'array{base_url: string, username: string, password: string}'
     BabbelApiResponse: 'array{success: bool, message: string, story_id?: string, transient?: bool, code?: string, body?: string}'
     BabbelStory: 'array{id: int, text: string, is_breaking: bool, status: string, metadata: array<string, mixed>, deleted: bool, has_audio: bool}'
+    ComparisonStory: 'array{story_id: int, post_id: int, title: string, ai_text: string|null, text: string, babbel_status: string, has_audio: bool, created_at: string}'
     StoryData: 'array{title: string, text: string, start_date: string, end_date: string, status?: string, weekdays?: int, metadata?: array<string, mixed>, external_id: string, external_url: string, is_breaking?: bool}'
     StoryUpdateData: 'array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool, metadata?: array<string, mixed>}'
     RadioPending: 'array{text?: string, ai_text?: string, generation?: array<string, mixed>, base_text?: string|null, conflict_text?: string, is_breaking?: bool, saved_at?: string}'

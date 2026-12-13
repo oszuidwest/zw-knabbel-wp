@@ -543,6 +543,7 @@ function init(): void {
 function admin_init(): void {
 	// Load admin functions directly.
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
+	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/metabox.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
 

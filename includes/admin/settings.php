@@ -16,6 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+const SETTINGS_PAGE = 'zw-knabbel-wp-settings';
+
 /**
  * Registers the settings administration hooks.
  *
@@ -24,6 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 function settings_init(): void {
 	add_action( 'admin_menu', __NAMESPACE__ . '\\settings_add_admin_menu' );
 	add_action( 'admin_init', __NAMESPACE__ . '\\settings_register_settings' );
+	// Before menu.php refuses a page it does not know under Settings.
+	add_action( 'admin_menu', __NAMESPACE__ . '\\settings_redirect_old_url', 0 );
 	// options.php asks for manage_options by default; the settings belong to whoever manages the radio news.
 	add_filter( 'option_page_capability_knabbel_settings_group', static fn(): string => CAP_MANAGE );
 	add_action( 'admin_post_knabbel_clear_recent_errors', __NAMESPACE__ . '\\handle_clear_recent_errors' );
@@ -43,31 +47,74 @@ function handle_clear_recent_errors(): void {
 
 	delete_option( 'knabbel_recent_errors' );
 
-	$redirect_url = add_query_arg(
-		array(
-			'page'                   => 'zw-knabbel-wp-settings',
-			'knabbel_errors_cleared' => '1',
-		),
-		admin_url( 'options-general.php' )
-	);
+	$redirect_url = settings_url( array( 'knabbel_errors_cleared' => '1' ) );
 
 	wp_safe_redirect( $redirect_url . '#knabbel-recent-errors' );
 	exit;
 }
 
 /**
- * Adds the plugin settings page.
+ * Adds the Radionieuws menu with the comparison and the settings.
  *
  * @since 0.1.0
+ * @since 2.4.0 A Radionieuws menu of its own instead of a page under Settings.
  */
 function settings_add_admin_menu(): void {
-	add_options_page(
+	add_menu_page(
+		__( 'Radio news', 'zw-knabbel-wp' ),
+		__( 'Radio news', 'zw-knabbel-wp' ),
+		CAP_READ,
+		COMPARISON_PAGE,
+		__NAMESPACE__ . '\\comparison_page',
+		'dashicons-microphone',
+		26
+	);
+	add_submenu_page(
+		COMPARISON_PAGE,
+		__( 'AI and broadcast texts', 'zw-knabbel-wp' ),
+		__( 'Comparison', 'zw-knabbel-wp' ),
+		CAP_READ,
+		COMPARISON_PAGE,
+		__NAMESPACE__ . '\\comparison_page'
+	);
+	add_submenu_page(
+		COMPARISON_PAGE,
 		__( 'ZuidWest Knabbel Settings', 'zw-knabbel-wp' ),
-		__( 'ZuidWest Knabbel', 'zw-knabbel-wp' ),
+		__( 'Settings', 'zw-knabbel-wp' ),
 		CAP_MANAGE,
-		'zw-knabbel-wp-settings',
+		SETTINGS_PAGE,
 		__NAMESPACE__ . '\\settings_page'
 	);
+}
+
+/**
+ * Returns the URL of the settings page.
+ *
+ * @since 2.4.0
+ * @param array<string, string> $args Extra query arguments.
+ * @return string The URL.
+ */
+function settings_url( array $args = array() ): string {
+	return add_query_arg( array( 'page' => SETTINGS_PAGE ) + $args, admin_url( 'admin.php' ) );
+}
+
+/**
+ * Sends the old settings address under Settings to the page in the Radionieuws menu.
+ *
+ * Bookmarks and links in old messages keep working.
+ *
+ * @since 2.4.0
+ */
+function settings_redirect_old_url(): void {
+	global $pagenow;
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A redirect of a page address, no state change.
+	if ( 'options-general.php' !== $pagenow || SETTINGS_PAGE !== ( $_GET['page'] ?? null ) ) {
+		return;
+	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The same read-only query, carried along.
+	$args = array_map( 'sanitize_text_field', wp_unslash( array_diff_key( $_GET, array( 'page' => true ) ) ) );
+	wp_safe_redirect( settings_url( $args ) );
+	exit;
 }
 
 /**
@@ -592,7 +639,7 @@ function render_articles_overview(): void {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Debug post selector, no state change.
 	$selected_id = isset( $_GET['knabbel_debug_post'] ) ? intval( $_GET['knabbel_debug_post'] ) : 0;
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page slug from admin URL.
-	$page_slug = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : 'zw-knabbel-wp-settings';
+	$page_slug = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : SETTINGS_PAGE;
 
 	$latest_post  = null;
 	$latest_state = null;
@@ -684,7 +731,7 @@ function render_articles_overview(): void {
 				<span class="dashicons dashicons-clipboard card-icon"></span>
 				<h2><?php esc_html_e( 'Knabbel Story Debug Overview', 'zw-knabbel-wp' ); ?></h2>
 			</div>
-			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" style="display:inline;">
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" style="display:inline;">
 				<input type="hidden" name="page" value="<?php echo esc_attr( $page_slug ); ?>" />
 				<select id="knabbel_debug_post"
 					name="knabbel_debug_post"
