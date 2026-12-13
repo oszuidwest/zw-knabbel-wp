@@ -117,15 +117,17 @@ function babbel_get_session_cookies(): array|\WP_Error {
 }
 
 /**
- * Clears cached session cookies.
+ * Clears cached session cookies, and the voice list read with them.
  *
  * Needs only this file, so uninstall.php can call it.
  *
  * @since 0.1.0
  * @since 0.8.0 Clears the single fingerprinted session.
+ * @since 2.4.0 Also clears the cached voice list.
  */
 function babbel_clear_session_cache(): void {
 	delete_transient( KNABBEL_SESSION_TRANSIENT );
+	delete_transient( 'knabbel_voices' );
 }
 
 /**
@@ -180,18 +182,27 @@ function babbel_is_transient( \WP_Error|int $cause ): bool {
  * Builds the result of a failed Babbel write.
  *
  * @since 2.2.0
+ * @since 2.4.0 Reports the code of each rejected field.
  * @param \WP_Error|int $cause   The request error, or the HTTP status of the answer.
  * @param string        $message Error message for editors.
  * @param string        $body    The answer, for its Problem Details code.
- * @return array{success: false, message: string, transient: bool, code: string} The failure, with the Babbel error code or ''.
+ * @return array{success: false, message: string, transient: bool, code: string, invalid_fields: array<string, string>} The failure, with
+ *         the Babbel error code or '', and the code of each rejected field.
  */
 function babbel_failure( \WP_Error|int $cause, string $message, string $body = '' ): array {
 	$problem = json_decode( $body, true );
+	$fields  = array();
+	foreach ( is_array( $problem ) ? (array) ( $problem['errors'] ?? array() ) : array() as $error ) {
+		if ( is_array( $error ) && is_string( $error['field'] ?? null ) && is_string( $error['code'] ?? null ) ) {
+			$fields[ $error['field'] ] = $error['code'];
+		}
+	}
 	return array(
-		'success'   => false,
-		'message'   => $message,
-		'transient' => babbel_is_transient( $cause ),
-		'code'      => is_array( $problem ) && is_string( $problem['code'] ?? null ) ? $problem['code'] : '',
+		'success'        => false,
+		'message'        => $message,
+		'transient'      => babbel_is_transient( $cause ),
+		'code'           => is_array( $problem ) && is_string( $problem['code'] ?? null ) ? $problem['code'] : '',
+		'invalid_fields' => $fields,
 	);
 }
 
@@ -448,7 +459,7 @@ function babbel_test_connection(): array {
  * @since 0.8.0 Reports Problem Details errors.
  * @since 2.1.0 Reports a story deleted in Babbel.
  * @since 2.2.0 Reports whether trying again can help and the Babbel error code instead of a deleted flag.
- * @since 2.5.0 Also sends the speech text, voice, breaking flag and metadata.
+ * @since 2.4.0 Also sends the speech text, voice, breaking flag and metadata.
  * @param string               $story_id   The Babbel story ID.
  * @param array<string, mixed> $story_data The story data to update.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
@@ -505,57 +516,32 @@ function babbel_restore_story( string $story_id, array $story_data, int $delete_
 }
 
 /**
- * Reads one story from Babbel.
+ * Reads one story from Babbel, also when it is deleted.
  *
- * The radio text panel shows what Babbel holds now, so an editor sees a change
- * made in Knabbel before saving over it.
+ * Through the list rather than GET /stories/{id}, which answers 404 for a
+ * deleted story; a restore needs the metadata of exactly such a story.
  *
- * @since 2.5.0
+ * @since 2.4.0
  * @param string $story_id The Babbel story ID.
- * @return array{id: int, text: string, voice_id: int|null, is_breaking: bool, status: string, metadata: array<string, mixed>}|\WP_Error
- *         The story, or WP_Error on failure.
+ * @return array<string, mixed>|\WP_Error The story, or WP_Error when it cannot be read or does not exist.
+ *
+ * @phpstan-return BabbelStory|\WP_Error
  */
 function babbel_get_story( string $story_id ): array|\WP_Error {
-	$path     = '/stories/' . rawurlencode( $story_id );
-	$response = babbel_make_authenticated_request(
-		babbel_get_credentials()['base_url'] . $path,
+	$stories = babbel_list(
+		'/stories',
 		array(
-			'method'  => 'GET',
-			'timeout' => 30,
+			'filter[id]' => $story_id,
+			'trashed'    => 'with',
 		)
 	);
-	if ( is_wp_error( $response ) ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API story request failed',
-			array(
-				'story_id' => $story_id,
-				'error'    => $response->get_error_message(),
-			)
-		);
-		return $response;
+	if ( is_wp_error( $stories ) ) {
+		return $stories;
 	}
 
-	$code = (int) wp_remote_retrieve_response_code( $response );
-	$body = wp_remote_retrieve_body( $response );
-	if ( 200 !== $code ) {
-		log(
-			'error',
-			'BabbelApi',
-			'Babbel API story HTTP error',
-			array(
-				'story_id'      => $story_id,
-				'response_code' => $code,
-				'response_body' => substr( $body, 0, 500 ),
-			)
-		);
-		return new \WP_Error( 'api_error', babbel_error_message( $code, $body ), array( 'status' => $code ) );
-	}
-
-	$story = json_decode( $body, true );
-	if ( ! is_array( $story ) || ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) ) {
-		log( 'error', 'BabbelApi', 'Invalid story in Babbel API response', array( 'story_id' => $story_id ) );
+	$story = $stories[0] ?? null;
+	if ( ! is_array( $story ) || ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
+		log( 'error', 'BabbelApi', 'No valid story for an ID', array( 'story_id' => $story_id ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
 	}
 
@@ -566,36 +552,54 @@ function babbel_get_story( string $story_id ): array|\WP_Error {
 		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
 		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
 		'metadata'    => is_array( $story['metadata'] ?? null ) ? $story['metadata'] : array(),
+		'deleted'     => null !== $story['deleted_at'],
+		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
 	);
 }
 
 /**
  * Lists the voices an editor can assign a story to.
  *
- * @since 2.5.0
+ * Cached for a few minutes: every open radio text panel asks for them, and
+ * they rarely change.
+ *
+ * @since 2.4.0
  * @return array<int, array{id: int, name: string}>|\WP_Error The voices by name, or WP_Error on failure.
  */
 function babbel_list_voices(): array|\WP_Error {
-	$voices = babbel_list(
-		'/voices',
-		array(
-			'sort'  => 'name',
-			'limit' => 100,
-		)
-	);
-	if ( is_wp_error( $voices ) ) {
-		return $voices;
+	$cached = get_transient( 'knabbel_voices' );
+	if ( is_array( $cached ) ) {
+		return $cached;
 	}
 
-	$list = array();
-	foreach ( $voices as $voice ) {
-		if ( is_int( $voice['id'] ?? null ) && is_string( $voice['name'] ?? null ) ) {
-			$list[] = array(
-				'id'   => $voice['id'],
-				'name' => $voice['name'],
-			);
+	$list  = array();
+	$limit = 100;
+	for ( $offset = 0; ; $offset += $limit ) {
+		$voices = babbel_list(
+			'/voices',
+			array(
+				'sort'   => 'name',
+				'limit'  => $limit,
+				'offset' => $offset,
+			)
+		);
+		if ( is_wp_error( $voices ) ) {
+			return $voices;
+		}
+		foreach ( $voices as $voice ) {
+			if ( is_int( $voice['id'] ?? null ) && is_string( $voice['name'] ?? null ) ) {
+				$list[] = array(
+					'id'   => $voice['id'],
+					'name' => $voice['name'],
+				);
+			}
+		}
+		if ( count( $voices ) < $limit ) {
+			break;
 		}
 	}
+
+	set_transient( 'knabbel_voices', $list, 5 * MINUTE_IN_SECONDS );
 	return $list;
 }
 
