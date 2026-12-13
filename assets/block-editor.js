@@ -40,7 +40,7 @@
         const [info, setInfo] = useState(null);
         // The text as typed, or null while it is the saved one.
         const [draft, setDraft] = useState(null);
-        // The Babbel text the editor started from, for the conflict check.
+        // The text the editor started from: the one waiting to be sent, or Babbel's.
         const [baseText, setBaseText] = useState(null);
         const [busy, setBusy] = useState(null);
         const [conflict, setConflict] = useState(null);
@@ -53,7 +53,7 @@
 
         const receive = useCallback((response) => {
             setInfo(response);
-            setBaseText(response.story ? response.story.text : null);
+            setBaseText(response.pending.text ?? response.story?.text ?? null);
         }, []);
 
         const load = useCallback(
@@ -68,9 +68,15 @@
             load();
         }, [load]);
 
-        const pending = info ? Object.keys(info.pending).length > 0 : false;
+        const pendingChoices = info?.pending ?? {};
+        // As radio_pending_waits(): a parked conflict waits for the editor, not for a run.
+        const waits =
+            pendingChoices.voice_id !== undefined ||
+            pendingChoices.is_breaking !== undefined ||
+            (pendingChoices.text !== undefined &&
+                pendingChoices.conflict_text === undefined);
         // A draft keeps its choices until publication, so only a post that can have a story waits for a run.
-        const awaitingRun = pending && Boolean(info?.wants_story);
+        const awaitingRun = waits && Boolean(info?.wants_story);
         // Look again until the run took the choices, unless the editor is typing.
         useEffect(() => {
             if (!awaitingRun || draft !== null) {
@@ -98,15 +104,18 @@
         }
 
         const story = info.story;
-        const saved = info.pending.text ?? story?.text ?? '';
+        const parked = pendingChoices.conflict_text;
+        const saved = pendingChoices.text ?? story?.text ?? '';
         const value = draft ?? saved;
-        const aiText = info.pending.ai_text ?? story?.original_speech_text;
-        const readOnly = Boolean(info.error) || busy !== null;
+        const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
+        const textLocked = Boolean(info.story_error) || busy !== null;
 
         // A run picks up the choices; the Summary row then shows its outcome.
-        const afterChange = (response) => {
+        const afterChange = (response, keepDraft) => {
             receive(response);
-            setDraft(null);
+            if (!keepDraft) {
+                setDraft(null);
+            }
             setConflict(null);
             setFailure(null);
             apiFetch({
@@ -118,10 +127,10 @@
                 .catch(() => null);
         };
 
-        const send = (kind, request) => {
+        const send = (kind, request, keepDraft = false) => {
             setBusy(kind);
             return apiFetch(request)
-                .then(afterChange)
+                .then((response) => afterChange(response, keepDraft))
                 .catch((err) => {
                     if (err.code === 'knabbel_radio_text_conflict') {
                         setConflict({
@@ -139,16 +148,27 @@
                 .finally(() => setBusy(null));
         };
 
-        const saveText = () =>
+        // A recorded story read from the old text no longer matches it; saying so is enough.
+        const confirmRecorded = () =>
+            !story?.has_audio || window.confirm(t.audioWarning);
+
+        const saveText = () => {
+            if (!confirmRecorded()) {
+                return;
+            }
             send('save', {
                 path,
                 method: 'PUT',
                 data: { text: value, base_text: baseText },
             });
+        };
 
         const generate = () => {
             const edited = value !== '' && value !== aiText;
             if (edited && !window.confirm(t.confirmGenerate)) {
+                return;
+            }
+            if (!confirmRecorded()) {
                 return;
             }
             send('generate', {
@@ -158,8 +178,9 @@
             });
         };
 
+        // Keeps a text being typed: a voice or the breaking flag is a separate choice.
         const setChoice = (choice) =>
-            send('choice', { path, method: 'PUT', data: choice });
+            send('choice', { path, method: 'PUT', data: choice }, true);
 
         const statusLabel =
             {
@@ -168,26 +189,31 @@
                 expired: t.statusExpired,
             }[story?.status] ?? story?.status;
         let state = null;
-        if (!info.wants_story) {
+        if (story?.deleted) {
+            state = t.deletedInBabbel;
+        } else if (!info.wants_story) {
             state = t.unpublished;
-        } else if (pending) {
+        } else if (waits) {
             state = t.pending;
         } else if (story) {
             state = t.inBabbel.replace('%s', statusLabel);
         }
 
+        const notice = (status, body, actions = []) =>
+            el(
+                components.Notice,
+                { status, isDismissible: false, actions },
+                ...body,
+            );
+
         return el(
             Fragment,
             null,
-            info.error &&
-                el(
-                    components.Notice,
-                    {
-                        status: 'warning',
-                        isDismissible: false,
-                        actions: [{ label: t.reload, onClick: load }],
-                    },
-                    `${t.readError}: ${info.error}`,
+            info.story_error &&
+                notice(
+                    'warning',
+                    [info.story_error],
+                    [{ label: t.reload, onClick: load }],
                 ),
             failure &&
                 el(
@@ -199,33 +225,67 @@
                     `${t.failed}: ${failure}`,
                 ),
             conflict &&
-                el(
-                    components.Notice,
-                    {
-                        status: 'warning',
-                        isDismissible: false,
-                        actions: [
-                            {
-                                label: t.useBabbel,
-                                onClick: () => {
-                                    setDraft(conflict.text);
-                                    setBaseText(conflict.text);
-                                    setConflict(null);
-                                },
+                notice(
+                    'warning',
+                    [
+                        el('p', { key: 'p' }, t.conflict),
+                        el('blockquote', { key: 'q' }, conflict.text),
+                    ],
+                    [
+                        {
+                            label: t.useCurrent,
+                            onClick: () => {
+                                setDraft(null);
+                                setConflict(null);
+                                load();
                             },
-                            { label: t.overwrite, onClick: conflict.retry },
-                        ],
-                    },
-                    el('p', null, t.conflict),
-                    el('blockquote', null, conflict.text),
+                        },
+                        { label: t.overwrite, onClick: conflict.retry },
+                    ],
                 ),
+            parked !== undefined &&
+                !conflict &&
+                notice(
+                    'warning',
+                    [
+                        el('p', { key: 'p' }, t.parked),
+                        el('blockquote', { key: 'q' }, parked),
+                    ],
+                    [
+                        {
+                            label: t.useBabbel,
+                            onClick: () =>
+                                send('save', {
+                                    path,
+                                    method: 'PUT',
+                                    data: { discard_text: true },
+                                }),
+                        },
+                        {
+                            label: t.sendMine,
+                            onClick: () =>
+                                send('save', {
+                                    path,
+                                    method: 'PUT',
+                                    data: {
+                                        text: pendingChoices.text,
+                                        base_text: pendingChoices.text,
+                                    },
+                                }),
+                        },
+                    ],
+                ),
+            story?.has_audio && notice('info', [t.recorded]),
+            pendingChoices.voice_missing !== undefined &&
+                notice('warning', [t.voiceMissing]),
             el(components.TextareaControl, {
                 __nextHasNoMarginBottom: true,
                 label: t.textLabel,
                 help: t.help,
                 value,
                 rows: 8,
-                disabled: readOnly,
+                maxLength: info.max_length,
+                disabled: textLocked,
                 onChange: (next) => setDraft(next === saved ? null : next),
             }),
             el(
@@ -251,7 +311,7 @@
                         variant: 'primary',
                         size: 'compact',
                         disabled:
-                            readOnly || draft === null || value.trim() === '',
+                            textLocked || draft === null || value.trim() === '',
                         isBusy: busy === 'save',
                         onClick: saveText,
                     },
@@ -262,7 +322,7 @@
                     {
                         variant: 'secondary',
                         size: 'compact',
-                        disabled: readOnly || isDirty,
+                        disabled: textLocked || isDirty,
                         isBusy: busy === 'generate',
                         onClick: generate,
                     },
@@ -275,12 +335,13 @@
             ),
             isDirty &&
                 el('p', { className: 'knabbel-radio-hint' }, t.saveFirst),
+            info.voices_error && notice('warning', [info.voices_error]),
             el(components.SelectControl, {
                 __next40pxDefaultSize: true,
                 __nextHasNoMarginBottom: true,
                 label: t.voice,
-                value: String(info.pending.voice_id ?? story?.voice_id ?? ''),
-                disabled: readOnly,
+                value: String(pendingChoices.voice_id ?? story?.voice_id ?? ''),
+                disabled: busy !== null || Boolean(info.voices_error),
                 options: [
                     // Babbel keeps a voice once set, so there is no going back to none.
                     {
@@ -300,9 +361,9 @@
                 __nextHasNoMarginBottom: true,
                 label: t.breaking,
                 checked: Boolean(
-                    info.pending.is_breaking ?? story?.is_breaking,
+                    pendingChoices.is_breaking ?? story?.is_breaking,
                 ),
-                disabled: readOnly,
+                disabled: busy !== null,
                 onChange: (next) => setChoice({ is_breaking: next }),
             }),
             state && el('p', { className: 'knabbel-radio-state' }, state),
