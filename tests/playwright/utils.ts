@@ -23,6 +23,7 @@ export interface BabbelStory {
     status?: string;
     metadata?: {
         wordpress_id?: number;
+        original_speech_text?: string;
     };
 }
 

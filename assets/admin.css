@@ -1,8 +1,8 @@
 /**
  * Knabbel WP Admin Styles
  *
- * Styles for the settings page, the Debug Mode metabox and the block editor
- * Radio News row.
+ * Styles for the settings page, the Debug Mode metabox, the block editor
+ * Radio News row and the Radio text panel.
  */
 
 /* ==========================================================================
@@ -828,4 +828,41 @@ textarea.knabbel-field-input {
 
 .knabbel-articles-footer .footer-right {
     margin-left: auto;
+}
+
+/* ==========================================================================
+   Radio text panel - block editor
+   ========================================================================== */
+
+.knabbel-radio-text .knabbel-radio-words,
+.knabbel-radio-text .knabbel-radio-unsaved,
+.knabbel-radio-text .knabbel-radio-hint,
+.knabbel-radio-text .knabbel-radio-state {
+    margin: 4px 0 12px;
+    font-size: 12px;
+    color: #757575;
+}
+
+/* Over the guideline is a hint, not an error: the text can still be saved. */
+.knabbel-radio-text .knabbel-radio-words.is-over {
+    color: #9a6700;
+}
+
+.knabbel-radio-text .knabbel-radio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.knabbel-radio-text .components-select-control,
+.knabbel-radio-text .components-toggle-control {
+    margin-bottom: 16px;
+}
+
+.knabbel-radio-text blockquote {
+    margin: 8px 0;
+    padding-left: 8px;
+    border-left: 3px solid #dcdcde;
+    white-space: pre-wrap;
 }

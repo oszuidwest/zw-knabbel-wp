@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-05T08:47:12+00:00\n"
+"POT-Creation-Date: 2026-12-13T17:01:22+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -13,18 +13,18 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php includes/admin/settings.php:64
+#: zw-knabbel-wp.php:3 includes/admin/settings.php:64
 #: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:4
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr "https://github.com/oszuidwest/zw-knabbel-wp"
 
 #. Description of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:5
 msgid ""
 "WordPress plugin om berichten naar de Babbel API te sturen voor het "
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
@@ -33,34 +33,157 @@ msgstr ""
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 
 #. Author of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:9
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:10
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
-#: includes/admin/block-editor.php:58
+#: includes/admin/block-editor.php:60
 msgid "Radio News"
 msgstr "Radionieuws"
 
-#: includes/admin/block-editor.php:59
+#: includes/admin/block-editor.php:61
 msgid "Yes"
 msgstr "Ja"
 
-#: includes/admin/block-editor.php:60
+#: includes/admin/block-editor.php:62
 msgid "No"
 msgstr "Nee"
 
-#: includes/admin/block-editor.php:61
+#: includes/admin/block-editor.php:63
 msgid "Babbel was not updated"
 msgstr "Babbel is niet bijgewerkt"
 
-#: includes/admin/block-editor.php:62
+#: includes/admin/block-editor.php:64
 msgid "Try again"
 msgstr "Opnieuw proberen"
+
+#: includes/admin/block-editor.php:66
+msgid "Radio text"
+msgstr "Radiotekst"
+
+#: includes/admin/block-editor.php:67
+msgid "Loading the radio text..."
+msgstr "Radiotekst laden..."
+
+#: includes/admin/block-editor.php:68
+msgid "Speech text"
+msgstr "Leestekst"
+
+#: includes/admin/block-editor.php:69
+msgid "The newsreader reads this text. Recording happens in Knabbel."
+msgstr "Deze tekst leest de nieuwslezer voor. Inspreken gebeurt in Knabbel."
+
+#. translators: 1: number of words, 2: the guideline
+#: includes/admin/block-editor.php:71
+#, php-format
+msgid "%1$d words (guideline: %2$d)"
+msgstr "%1$d woorden (richtlijn: %2$d)"
+
+#: includes/admin/block-editor.php:72
+msgid "Generate speech text"
+msgstr "Genereer leestekst"
+
+#: includes/admin/block-editor.php:73
+msgid "Generate again"
+msgstr "Opnieuw genereren"
+
+#: includes/admin/block-editor.php:74
+msgid "Generating again replaces the text you changed. Continue?"
+msgstr "Opnieuw genereren vervangt de tekst die je hebt aangepast. Doorgaan?"
+
+#: includes/admin/block-editor.php:75
+msgid "Generating..."
+msgstr "Bezig met genereren..."
+
+#: includes/admin/block-editor.php:76
+msgid "Save the article first; the speech text is made from the saved article."
+msgstr ""
+"Sla het artikel eerst op; de leestekst wordt gemaakt van het opgeslagen "
+"artikel."
+
+#: includes/admin/block-editor.php:77
+msgid "Save text"
+msgstr "Tekst opslaan"
+
+#: includes/admin/block-editor.php:78
+msgid "Saving..."
+msgstr "Bezig met opslaan..."
+
+#: includes/admin/block-editor.php:79
+msgid "The text has changes that are not saved."
+msgstr "De tekst heeft wijzigingen die nog niet zijn opgeslagen."
+
+#: includes/admin/block-editor.php:80
+msgid "Newsreader"
+msgstr "Nieuwslezer"
+
+#: includes/admin/block-editor.php:81
+msgid "Not assigned yet"
+msgstr "Nog niet toegewezen"
+
+#: includes/admin/block-editor.php:82
+msgid "Breaking news"
+msgstr "Breaking nieuws"
+
+#: includes/admin/block-editor.php:83
+msgid "Waiting to be sent to Babbel."
+msgstr "Wacht op verzending naar Babbel."
+
+#: includes/admin/block-editor.php:84
+msgid "Sent to Babbel once the article is published."
+msgstr "Gaat naar Babbel zodra het artikel gepubliceerd is."
+
+#. translators: %s: Babbel story status, such as draft or active
+#: includes/admin/block-editor.php:86
+#, php-format
+msgid "In Babbel, status: %s"
+msgstr "In Babbel, status: %s"
+
+#: includes/admin/block-editor.php:87
+msgid "draft"
+msgstr "concept"
+
+#: includes/admin/block-editor.php:88
+msgid "active"
+msgstr "actief"
+
+#: includes/admin/block-editor.php:89
+msgid "expired"
+msgstr "verlopen"
+
+#: includes/admin/block-editor.php:90
+msgid ""
+"The text in Babbel changed since you opened it. This is the text in Babbel "
+"now:"
+msgstr ""
+"De tekst in Babbel is gewijzigd sinds je hem opende. Dit is de tekst die nu "
+"in Babbel staat:"
+
+#: includes/admin/block-editor.php:91
+msgid "Use the Babbel text"
+msgstr "Babbel-tekst gebruiken"
+
+#: includes/admin/block-editor.php:92
+msgid "Overwrite with my text"
+msgstr "Overschrijven met mijn tekst"
+
+#: includes/admin/block-editor.php:93
+msgid "Babbel could not be read, so the text cannot be saved now"
+msgstr ""
+"Babbel kon niet worden gelezen, dus de tekst kan nu niet worden opgeslagen"
+
+#: includes/admin/block-editor.php:94
+msgid "Reload"
+msgstr "Opnieuw laden"
+
+#: includes/admin/block-editor.php:95
+msgid "The radio text was not saved"
+msgstr "De radiotekst is niet opgeslagen"
 
 #: includes/admin/metabox.php:63
 msgid "Knabbel Status"
@@ -378,7 +501,7 @@ msgstr ""
 msgid "Could not generate speech text"
 msgstr "Kon spreektekst niet genereren"
 
-#: includes/babbel-api.php:51 includes/babbel-api.php:409
+#: includes/babbel-api.php:51 includes/babbel-api.php:415
 msgid "Username and password are required"
 msgstr "Gebruikersnaam en wachtwoord zijn vereist"
 
@@ -390,9 +513,9 @@ msgstr "Inloggen mislukt: "
 msgid "No session cookies received"
 msgstr "Geen sessiecookies ontvangen"
 
-#: includes/babbel-api.php:156 includes/babbel-api.php:569
-#: includes/babbel-api.php:575 includes/babbel-api.php:683
-#: includes/babbel-api.php:726
+#: includes/babbel-api.php:156 includes/babbel-api.php:559
+#: includes/babbel-api.php:671 includes/babbel-api.php:677
+#: includes/babbel-api.php:785 includes/babbel-api.php:828
 msgid "Invalid API response"
 msgstr "Ongeldige API-respons"
 
@@ -410,41 +533,41 @@ msgstr "Kon verhaalgegevens niet coderen"
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:372 includes/reconcile.php:307
+#: includes/babbel-api.php:378 includes/reconcile.php:324
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
-#: includes/babbel-api.php:382
+#: includes/babbel-api.php:388
 msgid "No story ID received from API"
 msgstr "Geen verhaal-ID ontvangen van API"
 
-#: includes/babbel-api.php:427
+#: includes/babbel-api.php:433
 msgid "Session verification failed: "
 msgstr "Sessieverificatie mislukt: "
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:434
+#: includes/babbel-api.php:440
 #, php-format
 msgid "Connected as: %s"
 msgstr "Verbonden als: %s"
 
-#: includes/babbel-api.php:455
+#: includes/babbel-api.php:462
 msgid "Story updated successfully"
 msgstr "Verhaal succesvol bijgewerkt"
 
-#: includes/babbel-api.php:471
+#: includes/babbel-api.php:478
 msgid "Story deleted successfully"
 msgstr "Verhaal succesvol verwijderd"
 
-#: includes/babbel-api.php:497
+#: includes/babbel-api.php:504
 msgid "Story restored successfully"
 msgstr "Verhaal succesvol hersteld"
 
-#: includes/babbel-api.php:513
+#: includes/babbel-api.php:615
 msgid "Babbel API base URL not configured"
 msgstr "Babbel API basis-URL niet geconfigureerd"
 
-#: includes/babbel-api.php:687
+#: includes/babbel-api.php:789
 msgid ""
 "Babbel has a story with this post ID, but its link does not point to this "
 "post on this site."
@@ -462,7 +585,22 @@ msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
 #: includes/post-hooks.php:110
 msgid "Whether a run is running or due, so the outcome is not known yet."
-msgstr "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet bekend is."
+msgstr ""
+"Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet "
+"bekend is."
+
+#: includes/radio-text.php:266
+msgid "This is not a post."
+msgstr "Dit is geen bericht."
+
+#: includes/radio-text.php:340
+msgid "The text in Babbel changed since you opened it."
+msgstr "De tekst in Babbel is gewijzigd sinds je hem opende."
+
+#: includes/radio-text.php:401
+msgid "Save the article first; there is no text to make a speech text from."
+msgstr ""
+"Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
 #: includes/reconcile.php:157
 msgid ""
@@ -483,7 +621,7 @@ msgstr "Verhaal verwijderd (bericht in prullenbak)"
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:368
+#: includes/reconcile.php:387
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -491,15 +629,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:394
+#: includes/reconcile.php:418
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:414
+#: includes/reconcile.php:444
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:427
+#: includes/reconcile.php:457
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 
@@ -531,6 +669,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:749
+#: zw-knabbel-wp.php:748
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"

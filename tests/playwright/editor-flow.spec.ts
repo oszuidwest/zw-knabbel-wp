@@ -266,6 +266,41 @@ test.describe
             );
         });
 
+        test('redacteur past de radiotekst aan in het paneel en de run stuurt hem naar Babbel', async ({
+            page,
+        }) => {
+            const editedText =
+                'De redactie heeft deze radiotekst in het paneel herschreven.';
+
+            await openEditor(page, postID);
+            await openSidebar(page);
+            const panel = page.locator('.knabbel-radio-text');
+            const toggle = panel.getByRole('button', { name: 'Radio text' });
+            if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+                await toggle.click();
+            }
+            const textarea = panel.getByLabel('Speech text');
+            // The panel reads the story from Babbel.
+            await expect(textarea).toHaveValue(generatedText);
+
+            await textarea.fill(editedText);
+            await panel.getByRole('button', { name: 'Save text' }).click();
+            await expect(panel).toContainText('Waiting to be sent to Babbel.');
+            // Saving the panel does not make the post itself dirty.
+            expect(
+                await page.evaluate(() =>
+                    window.wp.data.select('core/editor').isEditedPostDirty(),
+                ),
+            ).toBe(false);
+
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'sent',
+            );
+            const story = await getBabbelStory(storyID);
+            expect(story.text).toBe(editedText);
+            expect(story.metadata?.original_speech_text).toBe(generatedText);
+        });
+
         test('de Radionieuws-regel staat alleen bij berichten', async ({
             page,
         }) => {
