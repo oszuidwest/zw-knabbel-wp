@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-13T20:02:36+00:00\n"
+"POT-Creation-Date: 2026-12-13T21:49:25+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -13,17 +13,17 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php:3 includes/admin/settings.php:259
+#: zw-knabbel-wp.php includes/admin/settings.php:259
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php:4
+#: zw-knabbel-wp.php
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr "https://github.com/oszuidwest/zw-knabbel-wp"
 
 #. Description of the plugin
-#: zw-knabbel-wp.php:5
+#: zw-knabbel-wp.php
 msgid ""
 "WordPress plugin om berichten naar de Babbel API te sturen voor het "
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
@@ -32,12 +32,12 @@ msgstr ""
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 
 #. Author of the plugin
-#: zw-knabbel-wp.php:9
+#: zw-knabbel-wp.php
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php:10
+#: zw-knabbel-wp.php
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -125,20 +125,20 @@ msgstr "Gaat naar Babbel zodra het artikel gepubliceerd is."
 msgid "Not in Babbel yet."
 msgstr "Nog niet in Babbel."
 
-#: includes/admin/block-editor.php:116 includes/admin/comparison.php:199
+#: includes/admin/block-editor.php:116 includes/admin/comparison.php:232
 msgid "Draft"
 msgstr "Concept"
 
-#: includes/admin/block-editor.php:117 includes/admin/comparison.php:199
+#: includes/admin/block-editor.php:117 includes/admin/comparison.php:232
 msgid "Recorded"
 msgstr "Ingesproken"
 
-#: includes/admin/block-editor.php:118 includes/admin/comparison.php:200
+#: includes/admin/block-editor.php:118 includes/admin/comparison.php:233
 #: includes/admin/settings.php:571
 msgid "Active"
 msgstr "Actief"
 
-#: includes/admin/block-editor.php:119 includes/admin/comparison.php:201
+#: includes/admin/block-editor.php:119 includes/admin/comparison.php:234
 msgid "Expired"
 msgstr "Verlopen"
 
@@ -194,31 +194,31 @@ msgstr "Opnieuw laden"
 msgid "The radio text was not saved"
 msgstr "De radiotekst is niet opgeslagen"
 
-#: includes/admin/comparison.php:232
+#: includes/admin/comparison.php:265
 msgid "Unchanged"
 msgstr "Ongewijzigd"
 
-#: includes/admin/comparison.php:233
+#: includes/admin/comparison.php:266
 msgid "Edited"
 msgstr "Aangepast"
 
-#: includes/admin/comparison.php:234
+#: includes/admin/comparison.php:267
 msgid "Rewritten"
 msgstr "Herschreven"
 
-#: includes/admin/comparison.php:235
+#: includes/admin/comparison.php:268
 msgid "No AI"
 msgstr "Geen AI"
 
-#: includes/admin/comparison.php:246 includes/admin/settings.php:214
+#: includes/admin/comparison.php:279 includes/admin/settings.php:214
 msgid "You do not have sufficient permissions to view this page."
 msgstr "Je hebt onvoldoende rechten om deze pagina te bekijken."
 
-#: includes/admin/comparison.php:251 includes/admin/settings.php:74
+#: includes/admin/comparison.php:284 includes/admin/settings.php:74
 msgid "AI and broadcast texts"
 msgstr "AI-teksten en uitgezonden teksten"
 
-#: includes/admin/comparison.php:256
+#: includes/admin/comparison.php:289
 msgid ""
 "Babbel could not be reached, so the comparison cannot be shown now. Try "
 "again in a moment."
@@ -227,80 +227,88 @@ msgstr ""
 "worden. Probeer het zo nog eens."
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:305
+#: includes/admin/comparison.php:340
 #, php-format
 msgid ""
 "Radio stories of the last %d days: the AI text next to the text in Babbel "
-"now. Up to 5%% of the words changed counts as unchanged, over 40%% as "
-"rewritten."
+"now. The percentages count the stories that aired with an AI text, as the "
+"weekly edits analysis does: up to 5%% of the words changed is unchanged, "
+"over 40%% rewritten."
 msgstr ""
 "Radioberichten van de laatste %d dagen: de AI-tekst naast de tekst die nu in "
-"Babbel staat. Tot 5%% gewijzigde woorden telt als ongewijzigd, meer dan 40%% "
-"als herschreven."
+"Babbel staat. De percentages tellen de berichten die met een AI-tekst zijn "
+"uitgezonden, net als de wekelijkse analyse van de aanpassingen: tot 5%% "
+"gewijzigde woorden is ongewijzigd, meer dan 40%% herschreven."
 
-#: includes/admin/comparison.php:311
-msgid "Stories"
-msgstr "Berichten"
+#. translators: %d: number of stories
+#: includes/admin/comparison.php:348
+#, php-format
+msgid "Only the %d most recent stories are shown; older ones are left out."
+msgstr "Alleen de %d nieuwste berichten staan hier; oudere zijn weggelaten."
 
-#: includes/admin/comparison.php:326
+#: includes/admin/comparison.php:354
+msgid "Aired with an AI text"
+msgstr "Uitgezonden met een AI-tekst"
+
+#: includes/admin/comparison.php:369
 msgid "All"
 msgstr "Alle"
 
-#: includes/admin/comparison.php:340
+#: includes/admin/comparison.php:383
 msgid "No radio stories to compare."
 msgstr "Geen radioberichten om te vergelijken."
 
-#: includes/admin/comparison.php:345
+#: includes/admin/comparison.php:388
 msgid "Story"
 msgstr "Bericht"
 
-#: includes/admin/comparison.php:346 includes/admin/settings.php:75
+#: includes/admin/comparison.php:389 includes/admin/settings.php:75
 msgid "Comparison"
 msgstr "Vergelijking"
 
-#: includes/admin/comparison.php:347
+#: includes/admin/comparison.php:390
 msgid "Words changed"
 msgstr "Woorden gewijzigd"
 
-#: includes/admin/comparison.php:348
+#: includes/admin/comparison.php:391
 msgid "In Babbel"
 msgstr "In Babbel"
 
-#: includes/admin/comparison.php:349
+#: includes/admin/comparison.php:392
 msgid "Created"
 msgstr "Aangemaakt"
 
-#: includes/admin/comparison.php:372
+#: includes/admin/comparison.php:415
 msgid "View"
 msgstr "Bekijken"
 
-#: includes/admin/comparison.php:415
+#: includes/admin/comparison.php:458
 msgid "Back to the overview"
 msgstr "Terug naar het overzicht"
 
-#: includes/admin/comparison.php:418
+#: includes/admin/comparison.php:461
 msgid "Edit post"
 msgstr "Bericht bewerken"
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:424
+#: includes/admin/comparison.php:467
 #, php-format
 msgid "This post has no radio story in Babbel from the last %d days."
 msgstr "Dit bericht heeft geen radiobericht in Babbel van de laatste %d dagen."
 
-#: includes/admin/comparison.php:433
+#: includes/admin/comparison.php:476
 msgid "This story has no AI text to compare with."
 msgstr "Dit bericht heeft geen AI-tekst om mee te vergelijken."
 
-#: includes/admin/comparison.php:439
+#: includes/admin/comparison.php:482
 msgid "AI text"
 msgstr "AI-tekst"
 
-#: includes/admin/comparison.php:440
+#: includes/admin/comparison.php:483
 msgid "Text in Babbel"
 msgstr "Tekst in Babbel"
 
-#: includes/admin/comparison.php:447
+#: includes/admin/comparison.php:490
 msgid "No changes."
 msgstr "Geen wijzigingen."
 
@@ -694,43 +702,45 @@ msgstr ""
 "Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar "
 "dit bericht op deze site."
 
-#: includes/post-hooks.php:103
+#: includes/post-hooks.php:136
 msgid "Last Babbel sync error of the post."
 msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 
-#: includes/post-hooks.php:108
+#: includes/post-hooks.php:141
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
-#: includes/post-hooks.php:112
+#: includes/post-hooks.php:145
 msgid "Whether a run is running or due, so the outcome is not known yet."
-msgstr "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet bekend is."
+msgstr ""
+"Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet "
+"bekend is."
 
-#: includes/radio-text.php:386
+#: includes/radio-text.php:428
 msgid "This is not a post."
 msgstr "Dit is geen bericht."
 
-#: includes/radio-text.php:426
+#: includes/radio-text.php:468
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:484
+#: includes/radio-text.php:526
 msgid "The text changed since you opened it."
 msgstr "De tekst is gewijzigd sinds je hem opende."
 
-#: includes/radio-text.php:582
+#: includes/radio-text.php:624
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 "Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
-#: includes/radio-text.php:589
+#: includes/radio-text.php:631
 msgid ""
 "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 "Je hebt deze tekst een paar keer achter elkaar gegenereerd. Wacht een minuut "
 "en probeer het opnieuw."
 
-#: includes/radio-text.php:626
+#: includes/radio-text.php:679
 msgid "The radio text is being saved by someone else. Try again in a moment."
 msgstr ""
 "De radiotekst wordt door iemand anders opgeslagen. Probeer het zo opnieuw."

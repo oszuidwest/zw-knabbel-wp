@@ -2,41 +2,41 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
-"Content-Transfer-Encoding: 8bit\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"MIME-Version: 1.0\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-13T20:02:36+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-13T21:49:25+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: zw-knabbel-wp\n"
-"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php:3
+#: zw-knabbel-wp.php
 #: includes/admin/settings.php:259
 msgid "ZuidWest Knabbel"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php:4
+#: zw-knabbel-wp.php
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr ""
 
 #. Description of the plugin
-#: zw-knabbel-wp.php:5
+#: zw-knabbel-wp.php
 msgid "WordPress plugin om berichten naar de Babbel API te sturen voor het radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 msgstr ""
 
 #. Author of the plugin
-#: zw-knabbel-wp.php:9
+#: zw-knabbel-wp.php
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php:10
+#: zw-knabbel-wp.php
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
@@ -125,23 +125,23 @@ msgid "Not in Babbel yet."
 msgstr ""
 
 #: includes/admin/block-editor.php:116
-#: includes/admin/comparison.php:199
+#: includes/admin/comparison.php:232
 msgid "Draft"
 msgstr ""
 
 #: includes/admin/block-editor.php:117
-#: includes/admin/comparison.php:199
+#: includes/admin/comparison.php:232
 msgid "Recorded"
 msgstr ""
 
 #: includes/admin/block-editor.php:118
-#: includes/admin/comparison.php:200
+#: includes/admin/comparison.php:233
 #: includes/admin/settings.php:571
 msgid "Active"
 msgstr ""
 
 #: includes/admin/block-editor.php:119
-#: includes/admin/comparison.php:201
+#: includes/admin/comparison.php:234
 msgid "Expired"
 msgstr ""
 
@@ -190,106 +190,112 @@ msgstr ""
 msgid "The radio text was not saved"
 msgstr ""
 
-#: includes/admin/comparison.php:232
+#: includes/admin/comparison.php:265
 msgid "Unchanged"
 msgstr ""
 
-#: includes/admin/comparison.php:233
+#: includes/admin/comparison.php:266
 msgid "Edited"
 msgstr ""
 
-#: includes/admin/comparison.php:234
+#: includes/admin/comparison.php:267
 msgid "Rewritten"
 msgstr ""
 
-#: includes/admin/comparison.php:235
+#: includes/admin/comparison.php:268
 msgid "No AI"
 msgstr ""
 
-#: includes/admin/comparison.php:246
+#: includes/admin/comparison.php:279
 #: includes/admin/settings.php:214
 msgid "You do not have sufficient permissions to view this page."
 msgstr ""
 
-#: includes/admin/comparison.php:251
+#: includes/admin/comparison.php:284
 #: includes/admin/settings.php:74
 msgid "AI and broadcast texts"
 msgstr ""
 
-#: includes/admin/comparison.php:256
+#: includes/admin/comparison.php:289
 msgid "Babbel could not be reached, so the comparison cannot be shown now. Try again in a moment."
 msgstr ""
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:305
+#: includes/admin/comparison.php:340
 #, php-format
-msgid "Radio stories of the last %d days: the AI text next to the text in Babbel now. Up to 5%% of the words changed counts as unchanged, over 40%% as rewritten."
+msgid "Radio stories of the last %d days: the AI text next to the text in Babbel now. The percentages count the stories that aired with an AI text, as the weekly edits analysis does: up to 5%% of the words changed is unchanged, over 40%% rewritten."
 msgstr ""
 
-#: includes/admin/comparison.php:311
-msgid "Stories"
+#. translators: %d: number of stories
+#: includes/admin/comparison.php:348
+#, php-format
+msgid "Only the %d most recent stories are shown; older ones are left out."
 msgstr ""
 
-#: includes/admin/comparison.php:326
+#: includes/admin/comparison.php:354
+msgid "Aired with an AI text"
+msgstr ""
+
+#: includes/admin/comparison.php:369
 msgid "All"
 msgstr ""
 
-#: includes/admin/comparison.php:340
+#: includes/admin/comparison.php:383
 msgid "No radio stories to compare."
 msgstr ""
 
-#: includes/admin/comparison.php:345
+#: includes/admin/comparison.php:388
 msgid "Story"
 msgstr ""
 
-#: includes/admin/comparison.php:346
+#: includes/admin/comparison.php:389
 #: includes/admin/settings.php:75
 msgid "Comparison"
 msgstr ""
 
-#: includes/admin/comparison.php:347
+#: includes/admin/comparison.php:390
 msgid "Words changed"
 msgstr ""
 
-#: includes/admin/comparison.php:348
+#: includes/admin/comparison.php:391
 msgid "In Babbel"
 msgstr ""
 
-#: includes/admin/comparison.php:349
+#: includes/admin/comparison.php:392
 msgid "Created"
 msgstr ""
 
-#: includes/admin/comparison.php:372
+#: includes/admin/comparison.php:415
 msgid "View"
 msgstr ""
 
-#: includes/admin/comparison.php:415
+#: includes/admin/comparison.php:458
 msgid "Back to the overview"
 msgstr ""
 
-#: includes/admin/comparison.php:418
+#: includes/admin/comparison.php:461
 msgid "Edit post"
 msgstr ""
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:424
+#: includes/admin/comparison.php:467
 #, php-format
 msgid "This post has no radio story in Babbel from the last %d days."
 msgstr ""
 
-#: includes/admin/comparison.php:433
+#: includes/admin/comparison.php:476
 msgid "This story has no AI text to compare with."
 msgstr ""
 
-#: includes/admin/comparison.php:439
+#: includes/admin/comparison.php:482
 msgid "AI text"
 msgstr ""
 
-#: includes/admin/comparison.php:440
+#: includes/admin/comparison.php:483
 msgid "Text in Babbel"
 msgstr ""
 
-#: includes/admin/comparison.php:447
+#: includes/admin/comparison.php:490
 msgid "No changes."
 msgstr ""
 
@@ -667,39 +673,39 @@ msgstr ""
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
-#: includes/post-hooks.php:103
+#: includes/post-hooks.php:136
 msgid "Last Babbel sync error of the post."
 msgstr ""
 
-#: includes/post-hooks.php:108
+#: includes/post-hooks.php:141
 msgid "Whether saving the post again can fix the error."
 msgstr ""
 
-#: includes/post-hooks.php:112
+#: includes/post-hooks.php:145
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/radio-text.php:386
+#: includes/radio-text.php:428
 msgid "This is not a post."
 msgstr ""
 
-#: includes/radio-text.php:426
+#: includes/radio-text.php:468
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:484
+#: includes/radio-text.php:526
 msgid "The text changed since you opened it."
 msgstr ""
 
-#: includes/radio-text.php:582
+#: includes/radio-text.php:624
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:589
+#: includes/radio-text.php:631
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 
-#: includes/radio-text.php:626
+#: includes/radio-text.php:679
 msgid "The radio text is being saved by someone else. Try again in a moment."
 msgstr ""
 
