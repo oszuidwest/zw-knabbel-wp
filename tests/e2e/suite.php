@@ -982,6 +982,7 @@ final class Knabbel_E2E_Suite {
 								'id'           => (int) $story_ids[0],
 								'external_id'  => (string) $post_id,
 								'external_url' => 'https://other.example/wp-admin/post.php?post=' . $post_id . '&action=edit',
+								'text'         => 'Van een andere site.',
 								'deleted_at'   => null,
 							),
 						),
