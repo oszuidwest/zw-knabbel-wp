@@ -617,8 +617,8 @@ function activate(): void {
 		few_shot_schedule_sync();
 		schedule_reconcile_sweep();
 
-		grant_radio_capabilities();
-		update_option( 'knabbel_capabilities', CAPABILITIES_VERSION, true );
+		// Only once, as on an update: a capability a site took away stays away after deactivating and activating again.
+		migrate_radio_capabilities();
 }
 
 /**

@@ -29,10 +29,24 @@ delete_option( 'knabbel_last_sweep' );
 // Remove the prompt bot role. Users who had it are left without a role.
 remove_role( 'knabbel_prompt_bot' );
 
-// Remove the radio news capabilities from every role.
+// Remove the radio news capabilities from every role, on every site of a network: roles are stored per site.
 require_once __DIR__ . '/includes/capabilities.php';
-KnabbelWP\remove_radio_capabilities();
-delete_option( 'knabbel_capabilities' );
+if ( is_multisite() ) {
+	foreach ( get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	) as $knabbel_site ) {
+		switch_to_blog( (int) $knabbel_site );
+		KnabbelWP\remove_radio_capabilities();
+		delete_option( 'knabbel_capabilities' );
+		restore_current_blog();
+	}
+} else {
+	KnabbelWP\remove_radio_capabilities();
+	delete_option( 'knabbel_capabilities' );
+}
 
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
