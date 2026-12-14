@@ -1744,6 +1744,8 @@ final class Knabbel_E2E_Suite {
 				'post_author' => $author,
 			)
 		);
+		// That save queued a run; the saves below must queue their own.
+		$this->run_story( $post_id );
 
 		$this->assert_same(
 			array( 403, 403 ),
@@ -1793,11 +1795,20 @@ final class Knabbel_E2E_Suite {
 			'Babbel must get the edited text and keep the AI text for the edits analysis; nothing must stay pending.'
 		);
 
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
+		// A voice is no field of this route; Knabbel sets the newsreader.
+		$this->radio_text_request(
+			$admin,
+			'PUT',
+			$post_id,
+			array(
+				'is_breaking' => true,
+				'voice_id'    => 999,
+			)
+		);
 		$this->assert_same(
 			array( array( 'PUT /stories/' . $story_id, array( 'is_breaking' => true ) ) ),
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
-			'The run must send only the breaking flag.'
+			'The run must send only the breaking flag, never a voice.'
 		);
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -2041,25 +2052,6 @@ final class Knabbel_E2E_Suite {
 			'Sending anyway must make the run send the text.'
 		);
 
-		// The other way out: keep Babbel's text.
-		$this->radio_text_request(
-			$editor_a,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Nog een versie.',
-				'base_text' => 'Versie van redacteur A.',
-			)
-		);
-		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
-		$this->run_story( $post_id );
-		list( $code ) = $this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
-		$this->assert_same(
-			array( 200, array(), $knabbel ),
-			array( $code, $this->pending_without_time( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
-			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
-		);
-
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
 		$this->radio_text_request(
 			$editor_a,
@@ -2067,7 +2059,7 @@ final class Knabbel_E2E_Suite {
 			$post_id,
 			array(
 				'text'      => 'Eerste opslag.',
-				'base_text' => $knabbel,
+				'base_text' => 'Versie van redacteur A.',
 			)
 		);
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
@@ -2094,7 +2086,14 @@ final class Knabbel_E2E_Suite {
 			),
 			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
 		);
-		$this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
+
+		// The other way out: keep Babbel's text.
+		list( $code ) = $this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
+		$this->assert_same(
+			array( 200, array(), $between ),
+			array( $code, $this->pending_without_time( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
+			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
+		);
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $editor_b );
@@ -2433,7 +2432,7 @@ final class Knabbel_E2E_Suite {
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 1, $this->story_action_count( $old_id ), 'The first sweep must read every post.' );
 
-		// Radio text choices: only those a run could send are read, every sweep.
+		// Radio text choices: only those a run could send are queued.
 		list( $pending_id )       = $this->create_sent_story( 'E2E sweep radiotekst', 'Een tekst wacht op een run.' );
 		list( $conflict_id )      = $this->create_sent_story( 'E2E sweep conflict', 'Een geparkeerd conflict wacht op de redacteur.' );
 		list( $conflict_flag_id ) = $this->create_sent_story( 'E2E sweep conflict met breaking', 'Een geparkeerd conflict met een breaking-keuze.' );

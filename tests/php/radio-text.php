@@ -30,6 +30,8 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'original_speech_text' => 'Oude AI-tekst.',
 		'generation'           => array( 'version' => 1 ),
 		'priority'             => 'high',
+		// A numeric key, as JSON can bring one.
+		42                     => 'blijft',
 	);
 
 	// An edit only changes the text, so the analysis keeps comparing the AI text with what aired.
@@ -95,6 +97,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 			'original_speech_text' => 'Nieuwe AI-tekst.',
 			'generation'           => $generation,
 			'priority'             => 'high',
+			42                     => 'blijft',
 		) === $regenerated['metadata'],
 		'A new generation must replace the AI text and its record, and keep the other metadata keys.'
 	);

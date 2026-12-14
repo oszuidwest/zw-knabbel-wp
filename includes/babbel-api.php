@@ -684,7 +684,7 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 
 	// The external ID is unique in Babbel, so there is at most one story.
 	$story = $stories[0];
-	if ( ! is_int( $story['id'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
+	if ( ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
 		log( 'error', 'BabbelApi', 'Invalid story for an external ID', array( 'post_id' => $external_id ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
 	}
@@ -697,7 +697,7 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 	return array(
 		'story_id'    => (string) $story['id'],
 		'deleted'     => null !== $story['deleted_at'],
-		'text'        => is_string( $story['text'] ?? null ) ? $story['text'] : '',
+		'text'        => $story['text'],
 		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
 		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
 		'metadata'    => is_array( $story['metadata'] ?? null ) ? $story['metadata'] : array(),

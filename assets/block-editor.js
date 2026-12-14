@@ -14,7 +14,6 @@
         useCallback,
         useEffect,
         useMemo,
-        useRef,
         useState,
     } = element;
     const text = window.knabbelBlockEditor;
@@ -36,9 +35,10 @@
         return `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`;
     }
 
-    // Calls check while active, waiting twice as long each round, until the
-    // limit. A failed check is tried again in the next round.
-    function usePoll(active, check) {
+    // Fetches while active, waiting twice as long each round, until the limit,
+    // and hands each answer to deliver unless the poll stopped meanwhile. A
+    // failed fetch is tried again in the next round.
+    function usePoll(active, fetch, deliver) {
         useEffect(() => {
             if (!active) {
                 return undefined;
@@ -48,9 +48,15 @@
             let timer;
             const poll = (delay) => {
                 timer = setTimeout(async () => {
-                    await check().catch(() => null);
+                    const answer = await fetch().catch(() => null);
+                    if (stopped) {
+                        return;
+                    }
+                    if (answer) {
+                        deliver(answer);
+                    }
                     const next = Math.min(delay * 2, POLL_MAX);
-                    if (!stopped && Date.now() + next <= until) {
+                    if (Date.now() + next <= until) {
                         poll(next);
                     }
                 }, delay);
@@ -60,7 +66,7 @@
                 stopped = true;
                 clearTimeout(timer);
             };
-        }, [active, check]);
+        }, [active, fetch, deliver]);
     }
 
     /**
@@ -99,10 +105,10 @@
         const t = text.radioText;
         const path = `/knabbel/v1/posts/${postId}/radio-text`;
         const [info, setInfo] = useState(null);
-        // The text as typed, or null while it is the saved one.
+        // The text as typed with the text it started from, or null while it is
+        // the saved one. A newer text from someone else, read meanwhile, does not
+        // move that base, so it cannot pass the conflict check.
         const [draft, setDraft] = useState(null);
-        // The text the editor started from: the one waiting to be sent, or Babbel's.
-        const [baseText, setBaseText] = useState(null);
         const [busy, setBusy] = useState(null);
         const [conflict, setConflict] = useState(null);
         const [failure, setFailure] = useState(null);
@@ -111,42 +117,24 @@
             [],
         );
         const { receiveEntityRecords } = data.useDispatch('core');
-        // Read by responses that arrive later, such as a poll or the breaking flag.
-        const draftRef = useRef(draft);
-        draftRef.current = draft;
 
-        // While the editor types, the base stays the text they started from, or a
-        // newer text from someone else would pass the conflict check. The editor's
-        // own save, or choosing the current text, moves the base on.
-        const receive = useCallback((response, rebase = false) => {
-            setInfo(response);
-            if (rebase || draftRef.current === null) {
-                setBaseText(
-                    response.pending.text ?? response.story?.text ?? null,
-                );
-            }
-        }, []);
-
+        const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
         const load = useCallback(
-            (rebase = false) =>
-                apiFetch({ path })
-                    .then((response) => receive(response, rebase))
+            () =>
+                fetchInfo()
+                    .then(setInfo)
                     .catch((err) => setFailure(err.message)),
-            [path, receive],
+            [fetchInfo],
         );
 
         useEffect(() => {
-            load(true);
+            load();
         }, [load]);
 
         const pendingChoices = info?.pending ?? {};
         const awaitingRun = Boolean(info?.awaiting_run);
         // Look again until the run took the choices, unless the editor is typing.
-        const check = useCallback(
-            () => apiFetch({ path }).then((response) => receive(response)),
-            [path, receive],
-        );
-        usePoll(awaitingRun && draft === null, check);
+        usePoll(awaitingRun && draft === null, fetchInfo, setInfo);
 
         if (!info) {
             return el(
@@ -158,15 +146,18 @@
 
         const story = info.story;
         const parked = pendingChoices.conflict_text;
-        const saved = pendingChoices.text ?? story?.text ?? '';
-        const value = draft ?? saved;
+        // The text the editor sees as current: the one waiting to be sent, or Babbel's.
+        const current = pendingChoices.text ?? story?.text ?? null;
+        const saved = current ?? '';
+        const value = draft?.value ?? saved;
+        const baseText = draft?.base ?? current;
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
         const count = words(value);
 
         // A run picks up the choices; the switch above then shows its outcome.
         const afterChange = (response, keepDraft) => {
-            receive(response, !keepDraft);
+            setInfo(response);
             if (!keepDraft) {
                 setDraft(null);
             }
@@ -315,7 +306,7 @@
                             onClick: () => {
                                 setDraft(null);
                                 setConflict(null);
-                                load(true);
+                                load();
                             },
                         },
                         { label: t.overwrite, onClick: conflict.retry },
@@ -375,7 +366,10 @@
                     setDraft(
                         event.target.value === saved
                             ? null
-                            : event.target.value,
+                            : {
+                                  value: event.target.value,
+                                  base: draft?.base ?? current,
+                              },
                     ),
             }),
             el(
@@ -467,14 +461,19 @@
         // Fetches the field again until the run is done, so its error shows
         // without a reload. A save stops it: its response brings a new value.
         // Received, not edited, so the post does not count as changed.
-        const checkSync = useCallback(
-            () =>
-                apiFetch({ path: syncErrorPath(postId) }).then((record) =>
-                    receiveEntityRecords('postType', 'post', record),
-                ),
-            [postId, receiveEntityRecords],
+        const fetchSync = useCallback(
+            () => apiFetch({ path: syncErrorPath(postId) }),
+            [postId],
         );
-        usePoll(pending && !isSaving && Boolean(postId), checkSync);
+        const receiveSync = useCallback(
+            (record) => receiveEntityRecords('postType', 'post', record),
+            [receiveEntityRecords],
+        );
+        usePoll(
+            pending && !isSaving && Boolean(postId),
+            fetchSync,
+            receiveSync,
+        );
 
         // The meta box can be collapsed or out of view, so the error also
         // shows at the top of the editor.

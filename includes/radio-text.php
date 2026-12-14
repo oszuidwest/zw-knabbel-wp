@@ -73,29 +73,21 @@ function save_radio_pending( int $post_id, array $pending ): void {
 }
 
 /**
- * Changes the pending choices of a post under a short lock.
+ * Returns the pending choices of a post as stored now, not as cached earlier.
  *
- * The REST save and the run both read, change and write the meta; the lock
- * keeps one from undoing the other. It is not the run's post lock, which is
- * held for as long as an AI call takes.
+ * The REST save and the run both read, change and write the meta, each right
+ * before writing; two writes within the same milliseconds can still undo one
+ * another.
  *
  * @since 2.4.0
- * @param int                                                         $post_id Post ID.
- * @param callable(array<string, mixed>): (array<string, mixed>|null) $change Gets the current choices and returns the new ones, or null to leave them.
- * @return bool False when the lock was not had in time.
+ * @param int $post_id Post ID.
+ * @return array<string, mixed> The pending choices, or an empty array.
+ *
+ * @phpstan-return RadioPending
  */
-function update_radio_pending( int $post_id, callable $change ): bool {
-	return with_lock(
-		reconcile_lock_name( $post_id ) . '_rp',
-		5,
-		static function () use ( $post_id, $change ): void {
-			wp_cache_delete( $post_id, 'post_meta' );
-			$next = $change( get_radio_pending( $post_id ) );
-			if ( null !== $next ) {
-				save_radio_pending( $post_id, $next );
-			}
-		}
-	);
+function fresh_radio_pending( int $post_id ): array {
+	wp_cache_delete( $post_id, 'post_meta' );
+	return get_radio_pending( $post_id );
 }
 
 /**
@@ -112,19 +104,11 @@ function update_radio_pending( int $post_id, callable $change ): bool {
  * @phpstan-param RadioPending $remaining
  */
 function settle_radio_pending( int $post_id, array $sent, array $remaining ): void {
-	$changed = false;
-	$locked  = update_radio_pending(
-		$post_id,
-		static function ( array $current ) use ( $sent, $remaining, &$changed ): ?array {
-			if ( $current !== $sent ) {
-				$changed = true;
-				return null;
-			}
-			return $remaining;
-		}
-	);
-	if ( $changed || ! $locked ) {
+	$current = fresh_radio_pending( $post_id );
+	if ( $current !== $sent ) {
 		queue_reconcile( $post_id );
+	} elseif ( $current !== $remaining ) {
+		save_radio_pending( $post_id, $remaining );
 	}
 }
 
@@ -213,8 +197,8 @@ function radio_send_plan( array $pending, ?string $current, ?array $metadata ): 
 		} else {
 			$fields['text'] = $pending['text'];
 			if ( isset( $pending['ai_text'], $pending['generation'] ) && null !== $metadata ) {
-				// Babbel replaces the metadata as a whole, so the other keys are sent back as they were.
-				$fields['metadata'] = array_merge(
+				// Babbel replaces the metadata as a whole, so the other keys are sent back as they were, numeric ones too.
+				$fields['metadata'] = array_replace(
 					$metadata,
 					array(
 						'original_speech_text' => $pending['ai_text'],
@@ -502,26 +486,12 @@ function radio_text_refusal( \WP_REST_Request $request, array $pending, ?string 
  * @return array<string, mixed>|\WP_Error The panel data, or WP_Error.
  */
 function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, callable $change ): array|\WP_Error {
-	$refused = null;
-	$locked  = update_radio_pending(
-		$post->ID,
-		static function ( array $pending ) use ( $change, &$refused ): ?array {
-			$next = $change( $pending );
-			if ( is_wp_error( $next ) ) {
-				$refused = $next;
-				return null;
-			}
-			$next['saved_at'] = current_time( 'mysql' );
-			return $next;
-		}
-	);
-	if ( null !== $refused ) {
-		return $refused;
+	$next = $change( fresh_radio_pending( $post->ID ) );
+	if ( is_wp_error( $next ) ) {
+		return $next;
 	}
-	if ( ! $locked ) {
-		$message = __( 'The radio text is being saved by someone else. Try again in a moment.', 'zw-knabbel-wp' );
-		return new \WP_Error( 'knabbel_radio_text_busy', $message, array( 'status' => 503 ) );
-	}
+	$next['saved_at'] = current_time( 'mysql' );
+	save_radio_pending( $post->ID, $next );
 
 	// A post that cannot have a story yet keeps its choices until publication.
 	if ( post_wants_story( $post ) ) {

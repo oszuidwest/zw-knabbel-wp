@@ -80,27 +80,15 @@ function reconcile_story( int $post_id ): void {
  * @return bool False when another request holds the lock, so the callback did not run.
  */
 function with_post_lock( int $post_id, callable $callback ): bool {
-	return with_lock( reconcile_lock_name( $post_id ), 0, static fn() => $callback( $post_id ) );
-}
-
-/**
- * Calls a function with a named MySQL lock.
- *
- * @since 2.4.0
- * @param string           $lock     Lock name, at most 64 characters.
- * @param int              $wait     Seconds to wait for the lock.
- * @param callable(): void $callback The function.
- * @return bool False when the lock was not had within the wait, so the callback did not run.
- */
-function with_lock( string $lock, int $wait, callable $callback ): bool {
 	global $wpdb;
 
+	$lock = reconcile_lock_name( $post_id );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
-	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, $wait ) ) ) {
+	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
 		return false;
 	}
 	try {
-		$callback();
+		$callback( $post_id );
 	} finally {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A lock, not data.
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
@@ -663,29 +651,6 @@ function schedule_reconcile_sweep(): void {
 }
 
 /**
- * Returns the published posts with radio text choices, for the sweep to check.
- *
- * Drafts are left out, as their choices wait for publication. Which of the
- * others a run could still send, state_behind_post() decides.
- *
- * @since 2.4.0
- * @return list<int> Post IDs.
- */
-function radio_pending_post_ids(): array {
-	global $wpdb;
-
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded by the sweep.
-	$ids = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT m.post_id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
-			WHERE m.meta_key = %s AND p.post_status IN ( 'publish', 'future' )",
-			RADIO_PENDING_META
-		)
-	);
-	return array_map( 'intval', $ids );
-}
-
-/**
  * Queues a run for each post whose run was missed.
  *
  * A run is missed when queuing it failed, when deactivating the plugin cleared
@@ -724,9 +689,6 @@ function sweep_missed_runs(): void {
 	);
 	// The next sweep reads these posts again when the query or queuing a run failed.
 	$done = '' === $wpdb->last_error;
-	// Radio text choices change no post field, so their posts are found by the meta alone, every sweep; a failed read here is
-	// made up by the next one.
-	$post_ids = array_merge( $post_ids, radio_pending_post_ids() );
 	// A post deleted for good has no state left, so only its live story shows it needs a run.
 	$airing   = babbel_live_story_post_ids();
 	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, $airing ) ) );

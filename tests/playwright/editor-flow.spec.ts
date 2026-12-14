@@ -23,11 +23,13 @@ const originalContent =
 const generatedText = 'Deterministische E2E-radiospreektekst.';
 const tryAgain = { name: 'Try again' };
 
-const settingsURL = '/wp-admin/admin.php?page=zw-knabbel-wp-settings';
+const settingsURL = '/wp-admin/options-general.php?page=zw-knabbel-wp-settings';
 
 async function submitSettings(page: Page): Promise<void> {
     await Promise.all([
-        page.waitForURL(/\/wp-admin\/admin\.php\?page=zw-knabbel-wp-settings/),
+        page.waitForURL(
+            /\/wp-admin\/options-general\.php\?page=zw-knabbel-wp-settings/,
+        ),
         page.locator('button[form="knabbel-settings-form"]').click(),
     ]);
 }
