@@ -43,6 +43,9 @@ function register_post_hooks(): void {
 		)
 	);
 
+	// The block editor sends every registered meta value with each save, the switch included.
+	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\\keep_unchanged_switch', 10, 2 );
+
 	// The block editor shows the last sync error; it comes back with every save response, and says when a run is running or due.
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_sync_warning_field' );
 
@@ -60,6 +63,36 @@ function register_post_hooks(): void {
 	add_action( SWEEP_HOOK, __NAMESPACE__ . '\\sweep_missed_runs' );
 	// Runs queued by an older version.
 	add_action( 'knabbel_process_story', __NAMESPACE__ . '\\reconcile_story', 10, 1 );
+}
+
+/**
+ * Leaves an unchanged Radio News switch out of a REST save of a post.
+ *
+ * The block editor sends the switch with every save once any meta changes,
+ * also when it stays as it is, and core asks for the right to edit it when no
+ * value is stored yet. Without this, someone who may edit the post but not the
+ * radio news could not save it at all. A change still needs that right.
+ *
+ * @since 2.4.0
+ * @param mixed            $prepared The post about to be stored.
+ * @param \WP_REST_Request $request  The request.
+ * @return mixed The post, unchanged.
+ *
+ * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
+ */
+function keep_unchanged_switch( mixed $prepared, \WP_REST_Request $request ): mixed {
+	$meta = $request['meta'];
+	$key  = '_zw_knabbel_send_to_babbel';
+	if ( ! is_array( $meta ) || ! array_key_exists( $key, $meta ) || current_user_can( CAP_EDIT ) ) {
+		return $prepared;
+	}
+	$post_id = $prepared instanceof \stdClass && isset( $prepared->ID ) ? (int) $prepared->ID : 0;
+	$stored  = $post_id > 0 && (bool) get_post_meta( $post_id, $key, true );
+	if ( filter_var( $meta[ $key ], FILTER_VALIDATE_BOOLEAN ) === $stored ) {
+		unset( $meta[ $key ] );
+		$request->set_param( 'meta', $meta );
+	}
+	return $prepared;
 }
 
 /**
