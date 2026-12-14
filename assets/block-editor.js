@@ -14,6 +14,7 @@
         useCallback,
         useEffect,
         useMemo,
+        useRef,
         useState,
     } = element;
     const text = window.knabbelBlockEditor;
@@ -85,22 +86,32 @@
             [],
         );
         const { receiveEntityRecords } = data.useDispatch('core');
+        // Read by responses that arrive later, such as a poll or the breaking flag.
+        const draftRef = useRef(draft);
+        draftRef.current = draft;
 
-        const receive = useCallback((response) => {
+        // While the editor types, the base stays the text they started from, or a
+        // newer text from someone else would pass the conflict check. The editor's
+        // own save, or choosing the current text, moves the base on.
+        const receive = useCallback((response, rebase = false) => {
             setInfo(response);
-            setBaseText(response.pending.text ?? response.story?.text ?? null);
+            if (rebase || draftRef.current === null) {
+                setBaseText(
+                    response.pending.text ?? response.story?.text ?? null,
+                );
+            }
         }, []);
 
         const load = useCallback(
-            () =>
+            (rebase = false) =>
                 apiFetch({ path })
-                    .then(receive)
+                    .then((response) => receive(response, rebase))
                     .catch((err) => setFailure(err.message)),
             [path, receive],
         );
 
         useEffect(() => {
-            load();
+            load(true);
         }, [load]);
 
         const pendingChoices = info?.pending ?? {};
@@ -123,7 +134,7 @@
                     return;
                 }
                 apiFetch({ path })
-                    .then(receive)
+                    .then((response) => receive(response))
                     .catch(() => null);
             }, RADIO_POLL);
             return () => clearInterval(timer);
@@ -147,7 +158,7 @@
 
         // A run picks up the choices; the switch above then shows its outcome.
         const afterChange = (response, keepDraft) => {
-            receive(response);
+            receive(response, !keepDraft);
             if (!keepDraft) {
                 setDraft(null);
             }
@@ -272,7 +283,7 @@
                 notice(
                     'warning',
                     [info.story_error],
-                    [{ label: t.reload, onClick: load }],
+                    [{ label: t.reload, onClick: () => load() }],
                 ),
             failure &&
                 el(
@@ -296,7 +307,7 @@
                             onClick: () => {
                                 setDraft(null);
                                 setConflict(null);
-                                load();
+                                load(true);
                             },
                         },
                         { label: t.overwrite, onClick: conflict.retry },
