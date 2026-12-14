@@ -13,7 +13,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 ## Requirements
 
-- WordPress 7.0+
+- WordPress 7.2+
 - PHP 8.4 or 8.5
 - Posts edited in the block editor; the Classic Editor is not supported
 - A compatible AI provider configured under **Settings > Connectors**
@@ -38,7 +38,7 @@ npm run lint
 shellcheck tests/e2e/run.sh
 ```
 
-Run the isolated WordPress 7.1 and Babbel regression suite with:
+Run the isolated WordPress 7.2 and Babbel regression suite with:
 
 ```bash
 BABBEL_PATH=../zwfm-babbel tests/e2e/run.sh

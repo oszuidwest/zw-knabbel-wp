@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8d08e055d579b2b5719990c41b7529f1",
+    "content-hash": "b36233e74712568dbe4e9d75b1c8a408",
     "packages": [
         {
             "name": "woocommerce/action-scheduler",
@@ -202,7 +202,8 @@
                 "issues": "https://github.com/php-stubs/wordpress-stubs/issues",
                 "source": "https://github.com/php-stubs/wordpress-stubs/tree/v7.2.0"
             },
-            "time": "2026-12-08T18:51:28+00:00"
+            "time": "2026-12-08T18:51:28+00:00",
+            "published-time": "2026-12-08T18:55:17+00:00"
         },
         {
             "name": "phpcompatibility/php-compatibility",
@@ -913,14 +914,7 @@
             "time": "2026-07-27T11:53:23+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "php-stubs/wordpress-stubs",
-            "version": "7.2.0.0",
-            "alias": "6.9.99",
-            "alias_normalized": "6.9.99.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {},
     "prefer-stable": false,
@@ -932,5 +926,5 @@
     "platform-overrides": {
         "php": "8.4.1"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
