@@ -693,6 +693,33 @@ function schedule_reconcile_sweep(): void {
 }
 
 /**
+ * Returns the posts whose radio text choices a run could still send.
+ *
+ * Left out are drafts, whose choices wait for publication, and a parked
+ * conflict without a breaking flag, which waits for the editor: no run could
+ * move either, and the editor's next save queues one.
+ *
+ * @since 2.4.0
+ * @return list<int> Post IDs.
+ */
+function radio_pending_post_ids(): array {
+	global $wpdb;
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded by the sweep.
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT m.post_id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
+			WHERE m.meta_key = %s AND p.post_status IN ( 'publish', 'future' )
+			AND ( m.meta_value NOT LIKE %s OR m.meta_value LIKE %s )",
+			RADIO_PENDING_META,
+			'%' . $wpdb->esc_like( 's:13:"conflict_text"' ) . '%',
+			'%' . $wpdb->esc_like( 's:11:"is_breaking"' ) . '%'
+		)
+	);
+	return array_map( 'intval', $ids );
+}
+
+/**
  * Queues a run for each post whose run was missed.
  *
  * A run is missed when queuing it failed, when deactivating the plugin cleared
@@ -733,8 +760,7 @@ function sweep_missed_runs(): void {
 	$done = '' === $wpdb->last_error;
 	// Radio text choices change no post field, so their posts are found by the meta alone, every sweep; a failed read here is
 	// made up by the next one.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for the IDs; the posts are loaded below.
-	$post_ids = array_merge( $post_ids, $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", RADIO_PENDING_META ) ) );
+	$post_ids = array_merge( $post_ids, radio_pending_post_ids() );
 	// A post deleted for good has no state left, so only its live story shows it needs a run.
 	$airing   = babbel_live_story_post_ids();
 	$post_ids = array_unique( array_map( 'intval', array_merge( $post_ids, $airing ) ) );
