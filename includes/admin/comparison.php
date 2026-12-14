@@ -24,9 +24,11 @@ const COMPARISON_PAGE = 'knabbel-radionieuws';
 // Share of words changed, as babbel-analyse measures it: up to 5% counts as unchanged, up to 40% as edited.
 const COMPARISON_UNCHANGED_MAX = 0.05;
 const COMPARISON_EDITED_MAX    = 0.40;
-// How far back the page looks, and how many stories it reads at most.
+// How far back the page looks, how many of this site's stories it shows at most, and how many list calls of a hundred it
+// makes for them, as Babbel also holds the stories of other sites.
 const COMPARISON_DAYS        = 90;
 const COMPARISON_MAX_STORIES = 300;
+const COMPARISON_MAX_PAGES   = 10;
 const COMPARISON_PER_PAGE    = 20;
 
 /**
@@ -123,34 +125,57 @@ function comparison_counts( array $rows ): array {
 }
 
 /**
- * Reads the recent radio stories of this site from Babbel, a few minutes cached.
+ * Counts the stories the percentages are about, per status.
  *
- * One list call per hundred stories rather than a call per post. Only what the
- * page shows is kept, so the cache does not hold the articles stored with each
- * generation record.
+ * Like the weekly edits analysis, only stories that aired, expired in Babbel,
+ * with an AI text: a story still in the works can change, and one without an
+ * AI text has nothing to compare.
  *
  * @since 2.4.0
- * @return list<array<string, mixed>>|\WP_Error The stories, newest first, or WP_Error when Babbel cannot be read.
+ * @param list<array{status: string, babbel_status: string}> $rows Compared stories.
+ * @return array<string, int> Count per status, plus all.
+ */
+function comparison_aired_counts( array $rows ): array {
+	$aired = array_values( array_filter( $rows, static fn( array $row ): bool => 'expired' === $row['babbel_status'] && 'no_ai' !== $row['status'] ) );
+	return comparison_counts( $aired );
+}
+
+/**
+ * Reads the recent radio stories of this site from Babbel, a few minutes cached.
  *
- * @phpstan-return list<ComparisonStory>|\WP_Error
+ * One list call per hundred stories rather than a call per post, with only
+ * the fields the page needs. Babbel cannot leave out the article inside each
+ * story's metadata, so only what the page shows is cached.
+ *
+ * @since 2.4.0
+ * @return array<string, mixed>|\WP_Error The stories, newest first, and whether the list was cut off; or WP_Error when
+ *                                         Babbel cannot be read.
+ *
+ * @phpstan-return array{stories: list<ComparisonStory>, truncated: bool}|\WP_Error
  */
 function comparison_stories(): array|\WP_Error {
 	$cached = get_transient( 'knabbel_comparison' );
-	if ( is_array( $cached ) ) {
+	if ( is_array( $cached ) && isset( $cached['stories'], $cached['truncated'] ) ) {
 		return $cached;
 	}
 
-	$since   = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
-	$stories = array();
-	for ( $offset = 0; $offset < COMPARISON_MAX_STORIES; $offset += 100 ) {
+	$since     = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
+	$stories   = array();
+	$truncated = false;
+	for ( $page_number = 0; ; ++$page_number ) {
+		if ( COMPARISON_MAX_PAGES === $page_number ) {
+			$truncated = true;
+			break;
+		}
 		$page = babbel_list(
 			'/stories',
 			array(
 				'filter[external_id][null]' => 'false',
 				'filter[created_at][gte]'   => $since,
 				'sort'                      => '-created_at',
+				'fields'                    => 'id,title,text,status,external_id,external_url,audio_file,created_at,metadata',
 				'limit'                     => 100,
-				'offset'                    => $offset,
+				'offset'                    => $page_number * 100,
 			)
 		);
 		if ( is_wp_error( $page ) ) {
@@ -162,6 +187,10 @@ function comparison_stories(): array|\WP_Error {
 			$ours = ( $story['external_url'] ?? null ) === story_external_url( $post_id );
 			if ( ! $ours || ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) ) {
 				continue;
+			}
+			if ( COMPARISON_MAX_STORIES === count( $stories ) ) {
+				$truncated = true;
+				break 2;
 			}
 			$ai        = $story['metadata']['original_speech_text'] ?? null;
 			$stories[] = array(
@@ -180,8 +209,12 @@ function comparison_stories(): array|\WP_Error {
 		}
 	}
 
-	set_transient( 'knabbel_comparison', $stories, 5 * MINUTE_IN_SECONDS );
-	return $stories;
+	$result = array(
+		'stories'   => $stories,
+		'truncated' => $truncated,
+	);
+	set_transient( 'knabbel_comparison', $result, 5 * MINUTE_IN_SECONDS );
+	return $result;
 }
 
 /**
@@ -250,16 +283,16 @@ function comparison_page(): void {
 	echo '<div class="wrap knabbel-admin knabbel-comparison">';
 	echo '<h1>' . esc_html__( 'AI and broadcast texts', 'zw-knabbel-wp' ) . '</h1>';
 
-	$stories = comparison_stories();
-	if ( is_wp_error( $stories ) ) {
-		log( 'error', 'Comparison', 'Could not read the stories for the comparison', array( 'error' => $stories->get_error_message() ) );
+	$read = comparison_stories();
+	if ( is_wp_error( $read ) ) {
+		log( 'error', 'Comparison', 'Could not read the stories for the comparison', array( 'error' => $read->get_error_message() ) );
 		$message = __( 'Babbel could not be reached, so the comparison cannot be shown now. Try again in a moment.', 'zw-knabbel-wp' );
 		echo '<div class="notice notice-error inline"><p>' . esc_html( $message ) . '</p></div></div>';
 		return;
 	}
 
 	$rows = array();
-	foreach ( $stories as $story ) {
+	foreach ( $read['stories'] as $story ) {
 		$rows[] = $story + comparison_compare( $story['ai_text'], $story['text'] );
 	}
 
@@ -268,7 +301,7 @@ function comparison_page(): void {
 	if ( $detail > 0 ) {
 		comparison_render_detail( $rows, $detail );
 	} else {
-		comparison_render_list( $rows );
+		comparison_render_list( $rows, $read['truncated'] );
 	}
 	echo '</div>';
 }
@@ -277,11 +310,13 @@ function comparison_page(): void {
  * Renders the list of stories with their status.
  *
  * @since 2.4.0
- * @param list<array<string, mixed>> $rows Compared stories.
+ * @param list<array<string, mixed>> $rows      Compared stories.
+ * @param bool                       $truncated Whether older stories were left out.
  */
-function comparison_render_list( array $rows ): void {
+function comparison_render_list( array $rows, bool $truncated ): void {
 	$labels = comparison_status_labels();
 	$counts = comparison_counts( $rows );
+	$aired  = comparison_aired_counts( $rows );
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
 	$filter = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
 	if ( ! isset( $labels[ $filter ] ) ) {
@@ -297,18 +332,26 @@ function comparison_render_list( array $rows ): void {
 	$paged = min( $pages, max( 1, isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1 ) );
 	$shown = array_slice( $shown, ( $paged - 1 ) * COMPARISON_PER_PAGE, COMPARISON_PER_PAGE );
 
-	$share = static fn( int $n ): string => $counts['all'] > 0 ? round( $n / $counts['all'] * 100 ) . '%' : '-';
+	$share = static fn( int $n ): string => $aired['all'] > 0 ? round( $n / $aired['all'] * 100 ) . '%' : '-';
 	?>
 	<p class="description">
 		<?php
 		/* translators: %d: number of days */
-		$intro = __( 'Radio stories of the last %d days: the AI text next to the text in Babbel now. Up to 5%% of the words changed counts as unchanged, over 40%% as rewritten.', 'zw-knabbel-wp' ); // phpcs:ignore Generic.Files.LineLength.TooLong -- One translatable sentence.
+		$intro = __( 'Radio stories of the last %d days: the AI text next to the text in Babbel now. The percentages count the stories that aired with an AI text, as the weekly edits analysis does: up to 5%% of the words changed is unchanged, over 40%% rewritten.', 'zw-knabbel-wp' ); // phpcs:ignore Generic.Files.LineLength.TooLong -- One translatable sentence.
 		echo esc_html( sprintf( $intro, COMPARISON_DAYS ) );
 		?>
 	</p>
+	<?php if ( $truncated ) : ?>
+	<div class="notice notice-info inline"><p>
+		<?php
+		/* translators: %d: number of stories */
+		echo esc_html( sprintf( __( 'Only the %d most recent stories are shown; older ones are left out.', 'zw-knabbel-wp' ), count( $rows ) ) );
+		?>
+	</p></div>
+	<?php endif; ?>
 	<dl class="knabbel-audit-stats">
 		<?php
-		$cards = array( __( 'Stories', 'zw-knabbel-wp' ) => (string) $counts['all'] );
+		$cards = array( __( 'Aired with an AI text', 'zw-knabbel-wp' ) => (string) $aired['all'] );
 		foreach ( array( 'unchanged', 'edited', 'rewritten' ) as $status ) {
 			$cards[ $labels[ $status ] ] = $share( $counts[ $status ] );
 		}

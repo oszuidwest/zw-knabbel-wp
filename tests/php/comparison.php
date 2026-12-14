@@ -76,5 +76,39 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 		'Each status must be counted.'
 	);
 
+	$ensure(
+		array(
+			'all'       => 2,
+			'unchanged' => 1,
+			'edited'    => 0,
+			'rewritten' => 1,
+			'no_ai'     => 0,
+		) === KnabbelWP\comparison_aired_counts(
+			array(
+				array(
+					'status'        => 'unchanged',
+					'babbel_status' => 'expired',
+				),
+				array(
+					'status'        => 'rewritten',
+					'babbel_status' => 'expired',
+				),
+				array(
+					'status'        => 'edited',
+					'babbel_status' => 'active',
+				),
+				array(
+					'status'        => 'unchanged',
+					'babbel_status' => 'draft',
+				),
+				array(
+					'status'        => 'no_ai',
+					'babbel_status' => 'expired',
+				),
+			)
+		),
+		'Only stories that aired with an AI text must count toward the percentages.'
+	);
+
 	echo "Comparison tests passed.\n";
 } )();
