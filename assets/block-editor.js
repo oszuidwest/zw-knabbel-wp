@@ -150,7 +150,7 @@
         const current = pendingChoices.text ?? story?.text ?? null;
         const saved = current ?? '';
         const value = draft?.value ?? saved;
-        const baseText = draft?.base ?? current;
+        const baseText = draft === null ? current : draft.base;
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
         const count = words(value);
@@ -362,15 +362,15 @@
                 maxLength: info.max_length,
                 disabled: textLocked,
                 'aria-describedby': 'knabbel-radio-help',
-                onChange: (event) =>
+                onChange: (event) => {
+                    // An overwrite offered for the text before this change would send that text.
+                    setConflict(null);
                     setDraft(
                         event.target.value === saved
                             ? null
-                            : {
-                                  value: event.target.value,
-                                  base: draft?.base ?? current,
-                              },
-                    ),
+                            : { value: event.target.value, base: baseText },
+                    );
+                },
             }),
             el(
                 'div',

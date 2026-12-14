@@ -2433,8 +2433,11 @@ final class Knabbel_E2E_Suite {
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 1, $this->story_action_count( $old_id ), 'The first sweep must read every post.' );
 
-		// Radio text choices: only those a run could send are queued.
-		list( $pending_id )       = $this->create_sent_story( 'E2E sweep radiotekst', 'Een tekst wacht op een run.' );
+		// Radio text choices: only those a run could send are queued. The old post has no story yet and no change since the
+		// last sweep, so only its choice brings it in.
+		$went_up( $old );
+		update_option( 'knabbel_last_sweep', time(), false );
+		$pending_id               = $old_id;
 		list( $conflict_id )      = $this->create_sent_story( 'E2E sweep conflict', 'Een geparkeerd conflict wacht op de redacteur.' );
 		list( $conflict_flag_id ) = $this->create_sent_story( 'E2E sweep conflict met breaking', 'Een geparkeerd conflict met een breaking-keuze.' );
 		$draft_id                 = $this->create_enabled_draft( 'E2E sweep concept', 'Een concept met een tekst die op publicatie wacht.' );

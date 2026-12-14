@@ -665,7 +665,8 @@ function sweep_missed_runs(): void {
 	$now  = time();
 	$last = (int) get_option( 'knabbel_last_sweep' );
 	// Changed or gone live since the last sweep; the margin covers a run that was still queued or retrying then. The
-	// first sweep has no time bound. Only posts with a state or the switch on can need a run.
+	// first sweep has no time bound. Only posts with a state or the switch on can need a run. Radio text choices change
+	// no post field, so a post with them is read every sweep.
 	$since = $last ? gmdate( 'Y-m-d H:i:s', $last - HOUR_IN_SECONDS ) : '0000-00-00 00:00:00';
 	// A run only matters while a story can still air. Without a live story, that is until the window of the post date
 	// ends; a run later would send old news from today. A live story is found through Babbel below. This is the end date
@@ -677,9 +678,10 @@ function sweep_missed_runs(): void {
 		$wpdb->prepare(
 			"SELECT DISTINCT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID
 			WHERE p.post_type = 'post' AND p.post_date >= %s
-			AND ( m.meta_key = %s OR ( m.meta_key = %s AND m.meta_value NOT IN ( '', '0' ) ) )
-			AND ( p.post_modified_gmt >= %s OR p.post_date_gmt BETWEEN %s AND %s )",
+			AND ( m.meta_key = %s OR ( ( m.meta_key = %s OR ( m.meta_key = %s AND m.meta_value NOT IN ( '', '0' ) ) )
+			AND ( p.post_modified_gmt >= %s OR p.post_date_gmt BETWEEN %s AND %s ) ) )",
 			$first_day,
+			RADIO_PENDING_META,
 			'_zw_knabbel_story_state',
 			'_zw_knabbel_send_to_babbel',
 			$since,
