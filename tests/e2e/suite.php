@@ -2457,11 +2457,11 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 		update_post_meta( $draft_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op publicatie.' ) );
-		$found = array_values( array_intersect( array( $pending_id, $conflict_id, $conflict_flag_id, $draft_id ), KnabbelWP\radio_pending_post_ids() ) );
+		KnabbelWP\sweep_missed_runs();
 		$this->assert_same(
-			array( $pending_id, $conflict_flag_id ),
-			$found,
-			'The sweep must read published choices and a parked conflict with a breaking flag, and leave drafts and a bare parked conflict to the editor.'
+			array( 1, 0, 1, 0 ),
+			array_map( $this->story_action_count( ... ), array( $pending_id, $conflict_id, $conflict_flag_id, $draft_id ) ),
+			'The sweep must queue published choices and a parked conflict with a breaking flag, and leave drafts and a bare parked conflict to the editor.'
 		);
 	}
 

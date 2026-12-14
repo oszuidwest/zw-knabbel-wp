@@ -26,8 +26,6 @@
     const POLL_MAX = 30000;
     // Generating the speech text can take a while.
     const POLL_LIMIT = 3 * 60 * 1000;
-    // How often the box looks whether its choices reached Babbel.
-    const RADIO_POLL = 10000;
 
     function words(value) {
         const trimmed = value.trim();
@@ -36,6 +34,33 @@
 
     function syncErrorPath(postId) {
         return `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`;
+    }
+
+    // Calls check while active, waiting twice as long each round, until the
+    // limit. A failed check is tried again in the next round.
+    function usePoll(active, check) {
+        useEffect(() => {
+            if (!active) {
+                return undefined;
+            }
+            const until = Date.now() + POLL_LIMIT;
+            let stopped = false;
+            let timer;
+            const poll = (delay) => {
+                timer = setTimeout(async () => {
+                    await check().catch(() => null);
+                    const next = Math.min(delay * 2, POLL_MAX);
+                    if (!stopped && Date.now() + next <= until) {
+                        poll(next);
+                    }
+                }, delay);
+            };
+            poll(POLL_FIRST);
+            return () => {
+                stopped = true;
+                clearTimeout(timer);
+            };
+        }, [active, check]);
     }
 
     /**
@@ -115,30 +140,13 @@
         }, [load]);
 
         const pendingChoices = info?.pending ?? {};
-        // As radio_pending_waits(): a parked conflict waits for the editor, not for a run.
-        const waits =
-            pendingChoices.is_breaking !== undefined ||
-            (pendingChoices.text !== undefined &&
-                pendingChoices.conflict_text === undefined);
-        // A draft keeps its choices until publication, so only a post that can have a story waits for a run.
-        const awaitingRun = waits && Boolean(info?.wants_story);
+        const awaitingRun = Boolean(info?.awaiting_run);
         // Look again until the run took the choices, unless the editor is typing.
-        useEffect(() => {
-            if (!awaitingRun || draft !== null) {
-                return undefined;
-            }
-            const until = Date.now() + POLL_LIMIT;
-            const timer = setInterval(() => {
-                if (Date.now() > until) {
-                    clearInterval(timer);
-                    return;
-                }
-                apiFetch({ path })
-                    .then((response) => receive(response))
-                    .catch(() => null);
-            }, RADIO_POLL);
-            return () => clearInterval(timer);
-        }, [awaitingRun, draft, path, receive]);
+        const check = useCallback(
+            () => apiFetch({ path }).then((response) => receive(response)),
+            [path, receive],
+        );
+        usePoll(awaitingRun && draft === null, check);
 
         if (!info) {
             return el(
@@ -229,7 +237,7 @@
         let state = null;
         if (!info.wants_story) {
             state = t.unpublished;
-        } else if (waits) {
+        } else if (awaitingRun) {
             state = t.pending;
         } else if (!story) {
             state = t.notInBabbel;
@@ -458,38 +466,15 @@
 
         // Fetches the field again until the run is done, so its error shows
         // without a reload. A save stops it: its response brings a new value.
-        useEffect(() => {
-            if (!pending || isSaving || !postId) {
-                return undefined;
-            }
-            const until = Date.now() + POLL_LIMIT;
-            let stopped = false;
-            let timer;
-            const poll = (delay) => {
-                timer = setTimeout(async () => {
-                    const record = await apiFetch({
-                        path: syncErrorPath(postId),
-                    }).catch(() => null);
-                    if (stopped) {
-                        return;
-                    }
-                    // Received, not edited, so the post does not count as changed.
-                    if (record) {
-                        receiveEntityRecords('postType', 'post', record);
-                    }
-                    // A failed request is tried again in the next round.
-                    const next = Math.min(delay * 2, POLL_MAX);
-                    if (Date.now() + next <= until) {
-                        poll(next);
-                    }
-                }, delay);
-            };
-            poll(POLL_FIRST);
-            return () => {
-                stopped = true;
-                clearTimeout(timer);
-            };
-        }, [pending, isSaving, postId, receiveEntityRecords]);
+        // Received, not edited, so the post does not count as changed.
+        const checkSync = useCallback(
+            () =>
+                apiFetch({ path: syncErrorPath(postId) }).then((record) =>
+                    receiveEntityRecords('postType', 'post', record),
+                ),
+            [postId, receiveEntityRecords],
+        );
+        usePoll(pending && !isSaving && Boolean(postId), checkSync);
 
         // The meta box can be collapsed or out of view, so the error also
         // shows at the top of the editor.

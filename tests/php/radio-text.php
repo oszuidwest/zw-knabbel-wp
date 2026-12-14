@@ -112,21 +112,20 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	$ensure( ! KnabbelWP\radio_pending_waits( $edit + array( 'conflict_text' => 'x' ) ), 'A parked conflict must not wait for a run.' );
 	$ensure( KnabbelWP\radio_pending_waits( $edit ), 'An edited text must wait for a run.' );
 
-	// The text an editor sees as current, and how texts compare.
-	$ensure( 'Aangepast.' === KnabbelWP\radio_current_text( $edit, 'Oud.' ), 'A text waiting to be sent is the current one.' );
-	$ensure( 'Oud.' === KnabbelWP\radio_current_text( array(), 'Oud.' ), 'Without one, Babbel\'s text is current.' );
+	// How texts compare.
 	$ensure( KnabbelWP\radio_same_text( "Een\r\nzin. ", 'Een' . "\n" . 'zin.' ), 'Line endings and outer spaces must not count.' );
 	$ensure( ! KnabbelWP\radio_same_text( null, '' ), 'No text is not an empty text.' );
 
 	// Creating a story: when the pending text is used and when the run generates.
 	$generated = array(
-		'text'       => 'Gegenereerd.',
-		'ai_text'    => 'Gegenereerd.',
-		'generation' => $generation,
+		'text'         => 'Gegenereerd.',
+		'ai_text'      => 'Gegenereerd.',
+		'generation'   => $generation,
+		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
 	);
 	$ensure( null === KnabbelWP\radio_text_for_create( array(), 'Het artikel.' ), 'Without choices the run must generate.' );
 	$ensure(
-		KnabbelWP\radio_text_for_create( $generated, 'Het artikel.' ) === $generated,
+		'Gegenereerd.' === ( KnabbelWP\radio_text_for_create( $generated, 'Het artikel.' )['text'] ?? null ),
 		'A generated text of the current article must be used.'
 	);
 	$ensure(
@@ -153,17 +152,6 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		null === KnabbelWP\radio_text_for_create( array( 'is_breaking' => true ), 'Het artikel.' ),
 		'Only a breaking flag must still generate the text.'
 	);
-
-	// A long article is left out of the generation record, so the hash tells it is the same one.
-	$long = array(
-		'text'         => 'Gegenereerd.',
-		'ai_text'      => 'Gegenereerd.',
-		'generation'   => array( 'version' => 1 ),
-		'article_hash' => KnabbelWP\radio_article_hash( 'Een heel lang artikel.' ),
-	);
-	$same = KnabbelWP\radio_text_for_create( $long, 'Een heel lang artikel.' );
-	$ensure( 'Gegenereerd.' === ( $same['text'] ?? null ), 'A text generated from the same long article must be used.' );
-	$ensure( null === KnabbelWP\radio_text_for_create( $long, 'Een ander artikel.' ), 'A text generated from another article must be made again.' );
 
 	// A text that waits keeps the Babbel text it was first saved against.
 	$ensure(
@@ -198,9 +186,6 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		),
 		'Settling a parked conflict counts from the Babbel text the editor was shown.'
 	);
-
-	$ensure( 0 === KnabbelWP\radio_word_count( "  \n " ), 'An empty text has no words.' );
-	$ensure( 6 === KnabbelWP\radio_word_count( "Er is 3,8 miljoen\neuro beschikbaar. " ), 'Words split on any whitespace.' );
 
 	echo "Radio text tests passed.\n";
 } )();

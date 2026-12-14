@@ -502,47 +502,6 @@ function babbel_restore_story( string $story_id, array $story_data, int $delete_
 }
 
 /**
- * Reads one story from Babbel, also when it is deleted.
- *
- * Through the list rather than GET /stories/{id}, which answers 404 for a
- * deleted story; a restore needs the metadata of exactly such a story.
- *
- * @since 2.4.0
- * @param string $story_id The Babbel story ID.
- * @return array<string, mixed>|\WP_Error The story, or WP_Error when it cannot be read or does not exist.
- *
- * @phpstan-return BabbelStory|\WP_Error
- */
-function babbel_get_story( string $story_id ): array|\WP_Error {
-	$stories = babbel_list(
-		'/stories',
-		array(
-			'filter[id]' => $story_id,
-			'trashed'    => 'with',
-		)
-	);
-	if ( is_wp_error( $stories ) ) {
-		return $stories;
-	}
-
-	$story = $stories[0] ?? null;
-	if ( ! is_array( $story ) || ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
-		log( 'error', 'BabbelApi', 'No valid story for an ID', array( 'story_id' => $story_id ) );
-		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
-	}
-
-	return array(
-		'id'          => $story['id'],
-		'text'        => $story['text'],
-		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
-		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
-		'metadata'    => is_array( $story['metadata'] ?? null ) ? $story['metadata'] : array(),
-		'deleted'     => null !== $story['deleted_at'],
-		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
-	);
-}
-
-/**
  * Returns the items of a Babbel list endpoint that match a query.
  *
  * @since 1.0.0
@@ -701,10 +660,12 @@ function babbel_live_story_post_ids(): array {
  *
  * @since 1.0.0
  * @since 2.2.0 Returns null when Babbel has no story with the external ID.
+ * @since 2.4.0 Also returns the text, breaking flag, status, metadata and whether it has audio.
  * @param string $external_id  The external ID the story was created with.
  * @param string $external_url The link the story was created with.
- * @return array{story_id: string, deleted: bool}|null|\WP_Error The story ID and whether it is deleted, null when there is
- *                                                               no story, or WP_Error on failure.
+ * @return array<string, mixed>|null|\WP_Error The story, null when there is no story, or WP_Error on failure.
+ *
+ * @phpstan-return BabbelStory|null|\WP_Error
  */
 function babbel_find_story_by_external_id( string $external_id, string $external_url ): array|null|\WP_Error {
 	$stories = babbel_list(
@@ -734,8 +695,13 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 	}
 
 	return array(
-		'story_id' => (string) $story['id'],
-		'deleted'  => null !== $story['deleted_at'],
+		'story_id'    => (string) $story['id'],
+		'deleted'     => null !== $story['deleted_at'],
+		'text'        => is_string( $story['text'] ?? null ) ? $story['text'] : '',
+		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
+		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
+		'metadata'    => is_array( $story['metadata'] ?? null ) ? $story['metadata'] : array(),
+		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
 	);
 }
 

@@ -184,18 +184,22 @@ function reconcile_post( int $post_id ): void {
  * Brings back or updates an existing story of a post that wants one.
  *
  * @since 2.2.0
- * @param \WP_Post                               $post  The post.
- * @param array<string, mixed>                   $state Story state.
- * @param array{story_id: string, deleted: bool} $story The Babbel story.
+ * @since 2.4.0 Sends the editor's radio text choices, checked against the text Babbel has now.
+ * @param \WP_Post             $post  The post.
+ * @param array<string, mixed> $state Story state.
+ * @param array<string, mixed> $story The Babbel story.
  *
  * @phpstan-param StoryState $state
+ * @phpstan-param BabbelStory $story
  */
 function sync_story( \WP_Post $post, array $state, array $story ): void {
 	$state['story_id'] = $story['story_id'];
+	$pending           = get_radio_pending( $post->ID );
+	$plan              = radio_send_plan( $pending, $story['text'], $story['metadata'] );
 	if ( $story['deleted'] ) {
-		restore_story( $post, $state );
+		restore_story( $post, $state, $pending, $plan );
 	} else {
-		update_story( $post, $state );
+		update_story( $post, $state, $pending, $plan );
 	}
 }
 
@@ -267,9 +271,10 @@ function create_story( \WP_Post $post, array $state ): void {
 	);
 	save_story_state( $post_id, $state );
 
-	$article = wp_strip_all_tags( $post->post_content );
-	$pending = get_radio_pending( $post_id );
-	$texts   = radio_text_for_create( $pending, $article );
+	$article         = wp_strip_all_tags( $post->post_content );
+	$pending         = get_radio_pending( $post_id );
+	$texts           = radio_text_for_create( $pending, $article );
+	$state['status'] = StoryStatus::Error->value;
 	if ( null === $texts ) {
 		$generated = ai_generate_content( $article, $post_id );
 
@@ -286,7 +291,6 @@ function create_story( \WP_Post $post, array $state ): void {
 		}
 
 		if ( is_wp_error( $generated ) ) {
-			$state['status'] = StoryStatus::Error->value;
 			// Without a working AI setup, trying again fails the same way.
 			$available = 'ai_unavailable' !== $generated->get_error_code();
 			record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
@@ -298,7 +302,6 @@ function create_story( \WP_Post $post, array $state ): void {
 			'generation' => $generated['generation'],
 		);
 	}
-	$state['status'] = StoryStatus::Error->value;
 
 	// A text written by hand before anything was generated has no AI text to compare with.
 	$metadata = array( 'wordpress_id' => $post_id );
@@ -367,12 +370,16 @@ function create_story( \WP_Post $post, array $state ): void {
  * the event was read is not undone.
  *
  * @since 2.2.0
- * @param \WP_Post             $post  The post.
- * @param array<string, mixed> $state Story state, with the story ID.
+ * @param \WP_Post             $post    The post.
+ * @param array<string, mixed> $state   Story state, with the story ID.
+ * @param array<string, mixed> $pending The editor's radio text choices.
+ * @param array<string, mixed> $plan    What radio_send_plan() sends of them.
  *
  * @phpstan-param StoryState $state
+ * @phpstan-param RadioPending $pending
+ * @phpstan-param array{fields: StoryUpdateData, conflict: string|null} $plan
  */
-function restore_story( \WP_Post $post, array $state ): void {
+function restore_story( \WP_Post $post, array $state, array $pending, array $plan ): void {
 	$story_id = (string) $state['story_id'];
 	$event    = babbel_latest_delete_event( $story_id );
 	if ( is_wp_error( $event ) ) {
@@ -400,11 +407,6 @@ function restore_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 
-	$pending = get_radio_pending( $post->ID );
-	$plan    = radio_story_plan( $post->ID, $story_id, $pending, $state, 'restore' );
-	if ( null === $plan ) {
-		return;
-	}
 	// The window is worked out again on a restore, even when dates are not updated, as the old one may have passed.
 	$fields = array_merge( changed_fields( $post, $state ), story_window( $post ), $plan['fields'] );
 	$result = babbel_restore_story( $story_id, $fields, $event['id'] );
@@ -434,17 +436,16 @@ function restore_story( \WP_Post $post, array $state ): void {
  * Sends the title and window of a live story when they changed in WordPress.
  *
  * @since 2.2.0
- * @param \WP_Post             $post  The post.
- * @param array<string, mixed> $state Story state, with the story ID.
+ * @param \WP_Post             $post    The post.
+ * @param array<string, mixed> $state   Story state, with the story ID.
+ * @param array<string, mixed> $pending The editor's radio text choices.
+ * @param array<string, mixed> $plan    What radio_send_plan() sends of them.
  *
  * @phpstan-param StoryState $state
+ * @phpstan-param RadioPending $pending
+ * @phpstan-param array{fields: StoryUpdateData, conflict: string|null} $plan
  */
-function update_story( \WP_Post $post, array $state ): void {
-	$pending = get_radio_pending( $post->ID );
-	$plan    = radio_story_plan( $post->ID, (string) $state['story_id'], $pending, $state, 'update' );
-	if ( null === $plan ) {
-		return;
-	}
+function update_story( \WP_Post $post, array $state, array $pending, array $plan ): void {
 	$fields = array_merge( changed_fields( $post, $state ), $plan['fields'] );
 	if ( StoryStatus::Sent->value !== ( $state['status'] ?? '' ) ) {
 		// Someone restored it in Babbel, or a run before failed.
@@ -468,37 +469,6 @@ function update_story( \WP_Post $post, array $state ): void {
 	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
 	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $fields, $pending ) );
 	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'] ) );
-}
-
-/**
- * Works out what a run sends for the editor's pending radio text choices.
- *
- * A pending text is checked against the text Babbel has now, and a new
- * generation needs the story's metadata, which Babbel replaces as a whole; in
- * both cases the story is read first, also when it is deleted.
- *
- * @since 2.4.0
- * @param int                  $post_id   Post ID.
- * @param string               $story_id  The Babbel story ID.
- * @param array<string, mixed> $pending   The pending choices.
- * @param array<string, mixed> $state     Story state, to store a failed read in.
- * @param string               $operation Sync operation for a failed read: update or restore.
- * @return array{fields: array<string, mixed>, conflict: string|null}|null The plan, or null when reading the story failed and was recorded.
- *
- * @phpstan-param RadioPending $pending
- * @phpstan-param StoryState $state
- * @phpstan-return array{fields: StoryUpdateData, conflict: string|null}|null
- */
-function radio_story_plan( int $post_id, string $story_id, array $pending, array $state, string $operation ): ?array {
-	if ( ! isset( $pending['text'] ) ) {
-		return radio_send_plan( $pending, null, null );
-	}
-	$story = babbel_get_story( $story_id );
-	if ( is_wp_error( $story ) ) {
-		record_error( $post_id, $state, $operation, $story );
-		return null;
-	}
-	return radio_send_plan( $pending, $story['text'], $story['metadata'] );
 }
 
 /**
@@ -693,11 +663,10 @@ function schedule_reconcile_sweep(): void {
 }
 
 /**
- * Returns the posts whose radio text choices a run could still send.
+ * Returns the published posts with radio text choices, for the sweep to check.
  *
- * Left out are drafts, whose choices wait for publication, and a parked
- * conflict without a breaking flag, which waits for the editor: no run could
- * move either, and the editor's next save queues one.
+ * Drafts are left out, as their choices wait for publication. Which of the
+ * others a run could still send, state_behind_post() decides.
  *
  * @since 2.4.0
  * @return list<int> Post IDs.
@@ -709,11 +678,8 @@ function radio_pending_post_ids(): array {
 	$ids = $wpdb->get_col(
 		$wpdb->prepare(
 			"SELECT m.post_id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
-			WHERE m.meta_key = %s AND p.post_status IN ( 'publish', 'future' )
-			AND ( m.meta_value NOT LIKE %s OR m.meta_value LIKE %s )",
-			RADIO_PENDING_META,
-			'%' . $wpdb->esc_like( 's:13:"conflict_text"' ) . '%',
-			'%' . $wpdb->esc_like( 's:11:"is_breaking"' ) . '%'
+			WHERE m.meta_key = %s AND p.post_status IN ( 'publish', 'future' )",
+			RADIO_PENDING_META
 		)
 	);
 	return array_map( 'intval', $ids );
