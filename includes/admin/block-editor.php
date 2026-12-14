@@ -36,14 +36,13 @@ function block_editor_init(): void {
 /**
  * Adds the Radionieuws meta box under the editor of posts.
  *
- * Only in the block editor, which the script needs, and only for people who
- * may write the radio news.
+ * Only in the block editor, which the script needs.
  *
  * @since 2.4.0
  * @param \WP_Post $post The post being edited.
  */
 function block_editor_add_meta_box( \WP_Post $post ): void {
-	if ( ! current_user_can( CAP_EDIT ) || ! use_block_editor_for_post( $post ) ) {
+	if ( ! use_block_editor_for_post( $post ) ) {
 		return;
 	}
 	add_meta_box(
@@ -75,7 +74,7 @@ function block_editor_render_meta_box(): void {
  */
 function block_editor_enqueue_assets(): void {
 	$post = get_post();
-	if ( ! $post || 'post' !== $post->post_type || ! current_user_can( CAP_EDIT ) ) {
+	if ( ! $post || 'post' !== $post->post_type ) {
 		return;
 	}
 
@@ -94,6 +93,7 @@ function block_editor_enqueue_assets(): void {
 			'label'            => __( 'Radio News', 'zw-knabbel-wp' ),
 			'syncWarningTitle' => __( 'Babbel was not updated', 'zw-knabbel-wp' ),
 			'tryAgain'         => __( 'Try again', 'zw-knabbel-wp' ),
+			'canEditText'      => current_user_can( RADIO_TEXT_CAP ),
 			'radioText'        => array(
 				'title'           => __( 'Speech text', 'zw-knabbel-wp' ),
 				'loading'         => __( 'Loading the radio text...', 'zw-knabbel-wp' ),

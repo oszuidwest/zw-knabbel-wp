@@ -27,6 +27,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 const RADIO_PENDING_META = '_zw_knabbel_radio_pending';
+// Who may write the radio text of a post they can edit: editors and administrators.
+const RADIO_TEXT_CAP = 'edit_others_posts';
 // The length the default speech prompt asks for; the panel shows it as a guide, not a limit.
 const RADIO_WORD_GUIDELINE = 65;
 // Generous for a radio item; it keeps a pasted article out of Babbel.
@@ -349,7 +351,7 @@ function radio_word_count( string $text ): int {
  * @since 2.4.0
  */
 function radio_text_register_routes(): void {
-	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( CAP_EDIT ) && current_user_can( 'edit_post', (int) $request['id'] );
+	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( RADIO_TEXT_CAP ) && current_user_can( 'edit_post', (int) $request['id'] );
 	$post_arg   = array(
 		'type'     => 'integer',
 		'required' => true,

@@ -367,52 +367,6 @@ test.describe
             await expect(textarea).toHaveValue(generatedText);
         });
 
-        test('de vergelijking zet de AI-tekst naast de tekst in Babbel', async ({
-            page,
-        }) => {
-            // No cross-fade between admin pages in the screenshots.
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            await page.goto('/wp-admin/admin.php?page=knabbel-radionieuws');
-            await expect(
-                page.getByRole('heading', { name: 'AI and broadcast texts' }),
-            ).toBeVisible();
-            // The text the meta box rewrote shares no word with the AI text.
-            const row = page
-                .locator('.knabbel-audit-table tr')
-                .filter({ hasText: 'Browser E2E titel tijdens fout' });
-            await expect(row.locator('.knabbel-audit-badge')).toHaveText(
-                'Rewritten',
-            );
-            await page.screenshot({
-                path: test.info().outputPath('comparison.png'),
-                fullPage: true,
-            });
-
-            await page
-                .locator('.knabbel-audit-filter')
-                .getByRole('link', { name: /^Rewritten/ })
-                .click();
-            await expect(row).toBeVisible();
-            await expect(
-                page
-                    .locator('.knabbel-audit-table tr')
-                    .filter({ hasText: 'Browser E2E concept met radiotekst' }),
-            ).toHaveCount(0);
-
-            await row.getByRole('link', { name: 'View' }).click();
-            const diff = page.locator('table.diff');
-            await expect(diff).toContainText(generatedText);
-            await expect(diff).toContainText('in de meta box herschreven');
-            await page.screenshot({
-                path: test.info().outputPath('comparison-detail.png'),
-                fullPage: true,
-            });
-            await page.getByRole('link', { name: 'Edit post' }).click();
-            await expect(page).toHaveURL(
-                new RegExp(`post=${postID}&action=edit`),
-            );
-        });
-
         test('een collega slaat op terwijl de redacteur typt; breaking omzetten verschuift de basis niet en opslaan geeft een conflict', async ({
             page,
             expectedBrowserErrors,
@@ -464,30 +418,6 @@ test.describe
                 .getByRole('button', { name: 'Use the current text' })
                 .click();
             await expect(textarea).toHaveValue(colleague);
-        });
-
-        test('het Radionieuws-menu vervangt de pagina onder Instellingen', async ({
-            page,
-        }) => {
-            // An old bookmark still reaches the settings.
-            await page.goto(
-                '/wp-admin/options-general.php?page=zw-knabbel-wp-settings',
-            );
-            await expect(page).toHaveURL(
-                /\/wp-admin\/admin\.php\?page=zw-knabbel-wp-settings$/,
-            );
-            const menu = page.locator('#toplevel_page_knabbel-radionieuws');
-            await expect(
-                menu.getByRole('link', { name: 'Comparison' }),
-            ).toBeAttached();
-            await expect(
-                menu.getByRole('link', { name: 'Settings' }),
-            ).toBeAttached();
-            await expect(
-                page.locator(
-                    '#menu-settings a[href*="zw-knabbel-wp-settings"]',
-                ),
-            ).toHaveCount(0);
         });
 
         test('de Radionieuws-meta box staat alleen bij berichten', async ({

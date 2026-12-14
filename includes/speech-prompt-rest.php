@@ -27,8 +27,7 @@ const SPEECH_PROMPT_CAPABILITY = 'knabbel_manage_speech_prompt';
  * @since 2.4.0
  */
 function speech_prompt_register_routes(): void {
-	// The prompt bot role has only its own capability; people who manage the radio news settings may too.
-	$permission = static fn(): bool => current_user_can( SPEECH_PROMPT_CAPABILITY ) || current_user_can( CAP_MANAGE );
+	$permission = static fn(): bool => current_user_can( SPEECH_PROMPT_CAPABILITY ) || current_user_can( 'manage_options' );
 
 	register_rest_route(
 		'knabbel/v1',

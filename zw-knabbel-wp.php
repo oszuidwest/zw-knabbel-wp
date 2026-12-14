@@ -38,7 +38,6 @@ require_once KNABBEL_PLUGIN_DIR . 'vendor/autoload.php';
 require_once KNABBEL_PLUGIN_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
 
 // Direct includes.
-require_once KNABBEL_PLUGIN_DIR . 'includes/capabilities.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/story-status.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/weekdays.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/babbel-api.php';
@@ -486,13 +485,9 @@ function post_wants_story( \WP_Post $post ): bool {
  * @since 2.2.0 Moves story states to the reconcile format once.
  * @since 2.3.0 Schedules the sweep for missed runs.
  * @since 2.4.0 Adds the prompt bot role and registers the speech prompt REST route.
- * @since 2.4.0 Grants the radio news capabilities once.
  */
 function init(): void {
 	load_plugin_textdomain( 'zw-knabbel-wp', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
-
-	// Its own version, so the grants reach a site whichever release first carries them.
-	migrate_radio_capabilities();
 
 	// Run one-time migrations only when the installed version changes.
 	if ( KNABBEL_VERSION !== get_option( 'knabbel_version' ) ) {
@@ -543,7 +538,6 @@ function init(): void {
 function admin_init(): void {
 	// Load admin functions directly.
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
-	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/metabox.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
 
@@ -605,7 +599,6 @@ function get_plugin_settings(): array {
  * @since 0.1.0
  * @since 0.8.0 Leaves legacy cleanup to the version gate in init().
  * @since 2.3.0 Schedules the sweep for missed runs.
- * @since 2.4.0 Grants the radio news capabilities.
  */
 function activate(): void {
 		// Explicitly set autoload to true since these settings are needed on every admin page load.
@@ -616,9 +609,6 @@ function activate(): void {
 		// via the version gate.
 		few_shot_schedule_sync();
 		schedule_reconcile_sweep();
-
-		// Only once, as on an update: a capability a site took away stays away after deactivating and activating again.
-		migrate_radio_capabilities();
 }
 
 /**
@@ -754,7 +744,7 @@ function migrate_story_state( int $post_id ): bool {
 function ajax_test_api(): void {
 	check_ajax_referer( 'knabbel_test_api_nonce' );
 
-	if ( ! current_user_can( CAP_MANAGE ) ) {
+	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( esc_html__( 'Insufficient permissions', 'zw-knabbel-wp' ) );
 	}
 

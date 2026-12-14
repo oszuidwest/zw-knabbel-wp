@@ -553,6 +553,7 @@
                     el('div', null, message),
                 ),
             enabled &&
+                text.canEditText &&
                 el(
                     'div',
                     { className: 'knabbel-fields' },

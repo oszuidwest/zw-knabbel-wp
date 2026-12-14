@@ -42,7 +42,7 @@
     "lint": "phpcs",
     "lint:fix": "phpcbf",
     "stan": "phpstan analyse --memory-limit=2G",
-    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php'; require 'tests/php/radio-text.php'; require 'tests/php/comparison.php';\"",
+    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php'; require 'tests/php/radio-text.php';\"",
     "quality": [
       "@lint",
       "@stan",
