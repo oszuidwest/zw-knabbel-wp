@@ -34,7 +34,9 @@ const RADIO_TEXT_MAX_LENGTH = 5000;
 // Generating costs an AI call, so each editor gets a few per post per minute.
 const RADIO_GENERATE_LIMIT = 5;
 // The pending keys that belong to a text, kept together when a run parks a conflict.
-const RADIO_TEXT_KEYS = array( 'text', 'ai_text', 'generation', 'base_text', 'conflict_text' );
+const RADIO_TEXT_KEYS = array( 'text', 'ai_text', 'generation', 'article_hash', 'base_text', 'conflict_text' );
+// What the meta box reads of the pending choices; the generation record holds the whole article and prompt.
+const RADIO_PENDING_SHOWN = array( 'text', 'ai_text', 'conflict_text', 'is_breaking' );
 
 /**
  * Returns the radio text choices of a post that Babbel does not have yet.
@@ -155,6 +157,31 @@ function radio_same_text( ?string $a, ?string $b ): bool {
  */
 function radio_current_text( array $pending, ?string $babbel_text ): ?string {
 	return $pending['text'] ?? $babbel_text;
+}
+
+/**
+ * Returns the Babbel text a saved or generated text counts as written against.
+ *
+ * A text that already waits keeps the base it was first saved against, so a
+ * change in Babbel since then still shows at the run, however often the
+ * editor saves. A parked conflict is settled from the Babbel text the editor
+ * was shown. Otherwise it is Babbel's text now.
+ *
+ * @since 2.4.0
+ * @param array<string, mixed> $pending     The pending choices before the save.
+ * @param string|null          $babbel_text The story text in Babbel now, or null without a story.
+ * @return string|null The base text.
+ *
+ * @phpstan-param RadioPending $pending
+ */
+function radio_base_for_save( array $pending, ?string $babbel_text ): ?string {
+	if ( isset( $pending['conflict_text'] ) ) {
+		return $pending['conflict_text'];
+	}
+	if ( isset( $pending['text'] ) && array_key_exists( 'base_text', $pending ) ) {
+		return $pending['base_text'];
+	}
+	return $babbel_text;
 }
 
 /**
@@ -279,7 +306,11 @@ function radio_text_for_create( array $pending, string $article ): ?array {
 
 	$text   = $pending['text'] ?? $pending['ai_text'];
 	$edited = $text !== $pending['ai_text'];
-	if ( ! $edited && ( $pending['generation']['article'] ?? null ) !== $article ) {
+	// The generation record leaves out a very long article, so the hash tells whether it is the same one.
+	$same_article = isset( $pending['article_hash'] )
+		? hash_equals( $pending['article_hash'], radio_article_hash( $article ) )
+		: ( $pending['generation']['article'] ?? null ) === $article;
+	if ( ! $edited && ! $same_article ) {
 		return null;
 	}
 	return array(
@@ -287,6 +318,17 @@ function radio_text_for_create( array $pending, string $article ): ?array {
 		'ai_text'    => $pending['ai_text'],
 		'generation' => $pending['generation'],
 	);
+}
+
+/**
+ * Returns the fingerprint of the article a text was generated from.
+ *
+ * @since 2.4.0
+ * @param string $article The article without tags.
+ * @return string The hash.
+ */
+function radio_article_hash( string $article ): string {
+	return hash( 'sha256', $article );
 }
 
 /**
@@ -407,7 +449,7 @@ function radio_text_response( int $post_id ): array|\WP_Error {
 
 	return array(
 		'story'       => is_wp_error( $story ) ? null : $story,
-		'pending'     => (object) get_radio_pending( $post_id ),
+		'pending'     => (object) array_intersect_key( get_radio_pending( $post_id ), array_flip( RADIO_PENDING_SHOWN ) ),
 		// Without the story the panel cannot tell whether saving would overwrite a newer text, so it offers no saving.
 		'story_error' => is_wp_error( $story ) ? radio_text_unreachable() : null,
 		'wants_story' => post_wants_story( $post ),
@@ -527,8 +569,8 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 					$refused = radio_text_conflict( $current );
 					return null;
 				}
+				$pending['base_text'] = radio_base_for_save( $pending, $babbel_text );
 				$pending['text']      = (string) $request['text'];
-				$pending['base_text'] = $babbel_text;
 				unset( $pending['conflict_text'] );
 			}
 			if ( $request->has_param( 'is_breaking' ) ) {
@@ -596,18 +638,29 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 		return new \WP_Error( $generated->get_error_code(), $generated->get_error_message(), array( 'status' => 502 ) );
 	}
 
-	$locked = update_radio_pending(
+	$refused = null;
+	$locked  = update_radio_pending(
 		$post_id,
-		static function ( array $pending ) use ( $generated, $babbel_text ): array {
-			$pending['text']       = $generated['text'];
-			$pending['ai_text']    = $generated['text'];
-			$pending['generation'] = $generated['generation'];
-			$pending['base_text']  = $babbel_text;
-			$pending['saved_at']   = current_time( 'mysql' );
+		static function ( array $pending ) use ( $request, $generated, $article, $babbel_text, &$refused ): ?array {
+			// Another editor may have saved while the AI was writing.
+			$current = radio_current_text( $pending, $babbel_text );
+			if ( ! $request['force'] && ! radio_same_text( $request['base_text'], $current ) ) {
+				$refused = radio_text_conflict( $current );
+				return null;
+			}
+			$pending['base_text']    = radio_base_for_save( $pending, $babbel_text );
+			$pending['text']         = $generated['text'];
+			$pending['ai_text']      = $generated['text'];
+			$pending['generation']   = $generated['generation'];
+			$pending['article_hash'] = radio_article_hash( $article );
+			$pending['saved_at']     = current_time( 'mysql' );
 			unset( $pending['conflict_text'] );
 			return $pending;
 		}
 	);
+	if ( null !== $refused ) {
+		return $refused;
+	}
 	if ( ! $locked ) {
 		return radio_text_busy();
 	}

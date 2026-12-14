@@ -18,7 +18,7 @@ parameters:
     ComparisonStory: 'array{story_id: int, post_id: int, title: string, ai_text: string|null, text: string, babbel_status: string, has_audio: bool, created_at: string}'
     StoryData: 'array{title: string, text: string, start_date: string, end_date: string, status?: string, weekdays?: int, metadata?: array<string, mixed>, external_id: string, external_url: string, is_breaking?: bool}'
     StoryUpdateData: 'array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool, metadata?: array<string, mixed>}'
-    RadioPending: 'array{text?: string, ai_text?: string, generation?: array<string, mixed>, base_text?: string|null, conflict_text?: string, is_breaking?: bool, saved_at?: string}'
+    RadioPending: 'array{text?: string, ai_text?: string, generation?: array<string, mixed>, article_hash?: string, base_text?: string|null, conflict_text?: string, is_breaking?: bool, saved_at?: string}'
     LastSyncError: 'array{message: string, occurred_at: string, operation: string, retry?: bool}'
     StoryState: 'array{status?: string, story_id?: string, status_changed_at?: string, message?: string, generated_speech_text?: string, post_id?: int, last_sync_error?: LastSyncError, attempts?: int, synced?: array{title: string|null, day: string|null}, pending_update?: StoryUpdateData}'
     RecentError: 'array{timestamp: string, component: string, message: string, context: array<string, mixed>}'

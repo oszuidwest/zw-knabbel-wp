@@ -154,6 +154,51 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'Only a breaking flag must still generate the text.'
 	);
 
+	// A long article is left out of the generation record, so the hash tells it is the same one.
+	$long = array(
+		'text'         => 'Gegenereerd.',
+		'ai_text'      => 'Gegenereerd.',
+		'generation'   => array( 'version' => 1 ),
+		'article_hash' => KnabbelWP\radio_article_hash( 'Een heel lang artikel.' ),
+	);
+	$same = KnabbelWP\radio_text_for_create( $long, 'Een heel lang artikel.' );
+	$ensure( 'Gegenereerd.' === ( $same['text'] ?? null ), 'A text generated from the same long article must be used.' );
+	$ensure( null === KnabbelWP\radio_text_for_create( $long, 'Een ander artikel.' ), 'A text generated from another article must be made again.' );
+
+	// A text that waits keeps the Babbel text it was first saved against.
+	$ensure(
+		'B0' === KnabbelWP\radio_base_for_save(
+			array(
+				'text'      => 'T1',
+				'base_text' => 'B0',
+			),
+			'B1'
+		),
+		'A second save must keep the first base, so a change in Babbel still shows.'
+	);
+	$ensure(
+		null === KnabbelWP\radio_base_for_save(
+			array(
+				'text'      => 'T1',
+				'base_text' => null,
+			),
+			'B1'
+		),
+		'A text saved before the story existed keeps having no base.'
+	);
+	$ensure( 'B1' === KnabbelWP\radio_base_for_save( array( 'is_breaking' => true ), 'B1' ), 'Without a waiting text the base is Babbel\'s text now.' );
+	$ensure(
+		'K' === KnabbelWP\radio_base_for_save(
+			array(
+				'text'          => 'T1',
+				'base_text'     => 'B0',
+				'conflict_text' => 'K',
+			),
+			'B2'
+		),
+		'Settling a parked conflict counts from the Babbel text the editor was shown.'
+	);
+
 	$ensure( 0 === KnabbelWP\radio_word_count( "  \n " ), 'An empty text has no words.' );
 	$ensure( 6 === KnabbelWP\radio_word_count( "Er is 3,8 miljoen\neuro beschikbaar. " ), 'Words split on any whitespace.' );
 
