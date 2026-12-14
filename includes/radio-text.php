@@ -461,16 +461,14 @@ function radio_text_refusal( \WP_REST_Request $request, array $pending, ?string 
  * Changes the pending choices of a post for the next run, and answers with the panel data.
  *
  * @since 2.4.0
- * @param \WP_Post                                                         $post   The post.
- * @param array<string, mixed>|null|\WP_Error                              $story  The story as read at the start of the request.
- * @param callable(array<string, mixed>): (array<string, mixed>|\WP_Error) $change Gets the current choices and returns the new ones, or a refusal.
- * @return array<string, mixed>|\WP_Error The panel data, or WP_Error.
+ * @param \WP_Post                            $post  The post.
+ * @param array<string, mixed>|null|\WP_Error $story The story as read at the start of the request.
+ * @param array<string, mixed>                $next  The choices to store.
+ * @return array<string, mixed> The panel data.
+ *
+ * @phpstan-param RadioPending $next
  */
-function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, callable $change ): array|\WP_Error {
-	$next = $change( fresh_radio_pending( $post->ID ) );
-	if ( is_wp_error( $next ) ) {
-		return $next;
-	}
+function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, array $next ): array {
 	unset( $next['saved_at'] );
 	if ( array() !== $next ) {
 		$next['saved_at'] = current_time( 'mysql' );
@@ -510,27 +508,22 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	}
 	$babbel_text = is_array( $story ) ? $story['text'] : null;
 
-	return radio_text_store(
-		$post,
-		$story,
-		static function ( array $pending ) use ( $request, $babbel_text ): array|\WP_Error {
-			if ( $request['discard_text'] ) {
-				$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
-			} elseif ( $request->has_param( 'text' ) ) {
-				$refused = radio_text_refusal( $request, $pending, $babbel_text );
-				if ( null !== $refused ) {
-					return $refused;
-				}
-				$pending['base_text'] = radio_base_for_save( $pending, $babbel_text );
-				$pending['text']      = (string) $request['text'];
-				unset( $pending['conflict_text'] );
-			}
-			if ( $request->has_param( 'is_breaking' ) ) {
-				$pending['is_breaking'] = (bool) $request['is_breaking'];
-			}
-			return $pending;
+	$pending = fresh_radio_pending( $post->ID );
+	if ( $request['discard_text'] ) {
+		$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+	} elseif ( $request->has_param( 'text' ) ) {
+		$refused = radio_text_refusal( $request, $pending, $babbel_text );
+		if ( null !== $refused ) {
+			return $refused;
 		}
-	);
+		$pending['base_text'] = radio_base_for_save( $pending, $babbel_text );
+		$pending['text']      = (string) $request['text'];
+		unset( $pending['conflict_text'] );
+	}
+	if ( $request->has_param( 'is_breaking' ) ) {
+		$pending['is_breaking'] = (bool) $request['is_breaking'];
+	}
+	return radio_text_store( $post, $story, $pending );
 }
 
 /**
@@ -579,22 +572,17 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 		return new \WP_Error( $generated->get_error_code(), $generated->get_error_message(), array( 'status' => 502 ) );
 	}
 
-	return radio_text_store(
-		$post,
-		$story,
-		static function ( array $pending ) use ( $request, $generated, $article, $babbel_text ): array|\WP_Error {
-			// Another editor may have saved while the AI was writing.
-			$refused = radio_text_refusal( $request, $pending, $babbel_text );
-			if ( null !== $refused ) {
-				return $refused;
-			}
-			$pending['base_text']    = radio_base_for_save( $pending, $babbel_text );
-			$pending['text']         = $generated['text'];
-			$pending['ai_text']      = $generated['text'];
-			$pending['generation']   = $generated['generation'];
-			$pending['article_hash'] = radio_article_hash( $article );
-			unset( $pending['conflict_text'] );
-			return $pending;
-		}
-	);
+	// Another editor may have saved while the AI was writing.
+	$pending = fresh_radio_pending( $post->ID );
+	$refused = radio_text_refusal( $request, $pending, $babbel_text );
+	if ( null !== $refused ) {
+		return $refused;
+	}
+	$pending['base_text']    = radio_base_for_save( $pending, $babbel_text );
+	$pending['text']         = $generated['text'];
+	$pending['ai_text']      = $generated['text'];
+	$pending['generation']   = $generated['generation'];
+	$pending['article_hash'] = radio_article_hash( $article );
+	unset( $pending['conflict_text'] );
+	return radio_text_store( $post, $story, $pending );
 }

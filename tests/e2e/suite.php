@@ -1749,9 +1749,10 @@ final class Knabbel_E2E_Suite {
 		$this->run_story( $post_id );
 
 		$this->assert_same(
-			array( 403, 403 ),
+			array( 403, 403, 403 ),
 			array(
 				$this->radio_text_request( $author, 'GET', $post_id )[0],
+				$this->radio_text_request( $author, 'PUT', $post_id, array( 'is_breaking' => true ) )[0],
 				$this->radio_text_request( $author, 'POST', $post_id, array(), '/generate' )[0],
 			),
 			'An author, even on their own post, must not read or change its radio text.'
@@ -1913,6 +1914,7 @@ final class Knabbel_E2E_Suite {
 			array( $story['text'] ?? null, $story['metadata']['original_speech_text'] ?? null, $calls(), KnabbelWP\get_radio_pending( $post_id ) ),
 			'The story must get the rewritten text and the AI text it came from, without generating again.'
 		);
+		$this->assert_same( true, $story['is_breaking'] ?? null, 'Creating the story must send the breaking flag set on the draft.' );
 
 		list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $rewritten ), '/generate' );
 		$writes       = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
@@ -2137,7 +2139,7 @@ final class Knabbel_E2E_Suite {
 				$story['text'] ?? null,
 				$story['metadata']['original_speech_text'] ?? null,
 				$story['metadata']['wordpress_id'] ?? null,
-				( $story['metadata']['generation']['generated_at'] ?? null ) !== $before,
+				( $story['metadata']['generation']['generated_at'] ?? $before ) !== $before,
 				KnabbelWP\get_radio_pending( $post_id ),
 			),
 			'The restore must bring the story back with the edited text, the new generation and the other metadata, and leave nothing pending.'

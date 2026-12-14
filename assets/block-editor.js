@@ -101,7 +101,7 @@
      * story; the box reads it from Babbel and its changes go out with the next
      * run, like any other change of the post.
      */
-    function RadioText({ postId }) {
+    function RadioText({ postId, refreshSync }) {
         const t = text.radioText;
         const path = `/knabbel/v1/posts/${postId}/radio-text`;
         const [info, setInfo] = useState(null);
@@ -116,7 +116,6 @@
             (select) => select('core/editor').isEditedPostDirty(),
             [],
         );
-        const { receiveEntityRecords } = data.useDispatch('core');
 
         const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
         const load = useCallback(
@@ -164,11 +163,9 @@
             }
             setConflict(null);
             setFailure(null);
-            apiFetch({ path: syncErrorPath(postId) })
-                .then((record) =>
-                    receiveEntityRecords('postType', 'post', record),
-                )
-                .catch(() => null);
+            if (response.wants_story) {
+                refreshSync();
+            }
         };
 
         const send = (kind, request, keepDraft = false) => {
@@ -460,6 +457,10 @@
             (record) => receiveEntityRecords('postType', 'post', record),
             [receiveEntityRecords],
         );
+        const refreshSync = () =>
+            fetchSync()
+                .then(receiveSync)
+                .catch(() => null);
         usePoll(
             pending && !isSaving && Boolean(postId),
             fetchSync,
@@ -532,7 +533,7 @@
                 el(
                     'div',
                     { className: 'knabbel-fields' },
-                    el(RadioText, { postId }),
+                    el(RadioText, { postId, refreshSync }),
                 ),
         );
     }
