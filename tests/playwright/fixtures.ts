@@ -7,9 +7,17 @@ const allowedBrowserErrors = [
 
 export { expect };
 
-export const test = base.extend<{ assertNoBrowserErrors: undefined }>({
+export const test = base.extend<{
+    assertNoBrowserErrors: undefined;
+    expectedBrowserErrors: RegExp[];
+}>({
+    // A test that provokes an error on purpose, such as a refused save, lists it here.
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures from the destructuring.
+    expectedBrowserErrors: async ({}, use) => {
+        await use([]);
+    },
     assertNoBrowserErrors: [
-        async ({ page }, use) => {
+        async ({ page, expectedBrowserErrors }, use) => {
             const errors: string[] = [];
             page.on('pageerror', (error) =>
                 errors.push(`pageerror: ${error.message}`),
@@ -27,9 +35,10 @@ export const test = base.extend<{ assertNoBrowserErrors: undefined }>({
             expect(
                 errors.filter(
                     (error) =>
-                        !allowedBrowserErrors.some((pattern) =>
-                            pattern.test(error),
-                        ),
+                        ![
+                            ...allowedBrowserErrors,
+                            ...expectedBrowserErrors,
+                        ].some((pattern) => pattern.test(error)),
                 ),
                 'Unexpected browser JavaScript errors must be empty.',
             ).toEqual([]);

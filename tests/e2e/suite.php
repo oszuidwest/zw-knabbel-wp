@@ -1931,6 +1931,68 @@ final class Knabbel_E2E_Suite {
 			),
 			'Generating again must replace the text and the AI text in one write, and keep the other metadata.'
 		);
+
+		// The panel gets only what it shows: the generation record holds the whole article and the prompt.
+		$draft = $this->create_enabled_draft( 'E2E radiotekst velden', 'Een concept waarvan het paneel alleen de keuzes krijgt.' );
+		$this->radio_text_request( $admin, 'POST', $draft, array( 'base_text' => null ), '/generate' );
+		$this->radio_text_request( $admin, 'PUT', $draft, array( 'is_breaking' => true ) );
+		list( , $data ) = $this->radio_text_request( $admin, 'GET', $draft );
+		$keys           = array_keys( $data['pending'] ?? array() );
+		sort( $keys );
+		$this->assert_same(
+			array( array( 'ai_text', 'is_breaking', 'text' ), true ),
+			array( $keys, isset( KnabbelWP\get_radio_pending( $draft )['generation'] ) ),
+			'The panel must get the text, AI text and breaking flag, while the generation record stays in WordPress.'
+		);
+		wp_delete_post( $draft, true );
+
+		// Another editor saves while the AI writes: the generated text must not overwrite theirs.
+		list( $busy_id ) = $this->create_sent_story( 'E2E radiotekst genereren tijdens opslag', 'Een artikel waar twee redacteuren tegelijk aan werken.' );
+		$editor_b        = wp_create_user( 'e2e-radio-generator', wp_generate_password() );
+		get_userdata( $editor_b )->set_role( 'editor' );
+		$colleague = 'Opgeslagen door een collega tijdens het genereren.';
+		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $busy_id, $colleague ): false|array|WP_Error {
+			if ( 'https://api.openai.com/v1/responses' === $url ) {
+				remove_filter( 'pre_http_request', $filter, 5 );
+				$generating_as = get_current_user_id();
+				$this->radio_text_request(
+					$editor_b,
+					'PUT',
+					$busy_id,
+					array(
+						'text'      => $colleague,
+						'base_text' => self::GENERATED_TEXT,
+					)
+				);
+				wp_set_current_user( $generating_as );
+			}
+			return $pre;
+		};
+		add_filter( 'pre_http_request', $filter, 5, 3 );
+		try {
+			list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $busy_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
+		} finally {
+			remove_filter( 'pre_http_request', $filter, 5 );
+		}
+		$this->assert_same(
+			array( 409, $colleague, $colleague ),
+			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $busy_id )['text'] ?? null ),
+			'A text saved during generation must win, and generating must answer with it as a conflict.'
+		);
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $editor_b );
+
+		// A very long article is left out of the generation record, so the hash must tell it was generated from this one.
+		$long   = str_repeat( 'Een zin uit een heel lang artikel over de gemeenteraad van Breda. ', 3200 );
+		$big_id = $this->create_enabled_draft( 'E2E radiotekst lang artikel', $long );
+		$this->radio_text_request( $admin, 'POST', $big_id, array( 'base_text' => null ), '/generate' );
+		$generated = $calls();
+		$this->publish_and_process( $big_id );
+		$this->assert_same(
+			array( true, $generated, StoryStatus::Sent->value ),
+			array( strlen( $long ) > 200000, $calls(), KnabbelWP\get_story_state( $big_id )['status'] ?? null ),
+			'Publishing an article over 200 KB must use the text generated beforehand instead of generating again.'
+		);
 	}
 
 	/**
@@ -2022,6 +2084,42 @@ final class Knabbel_E2E_Suite {
 			array( $code, $this->pending_without_time( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
 		);
+
+		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
+		$this->radio_text_request(
+			$editor_a,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => 'Eerste opslag.',
+				'base_text' => $knabbel,
+			)
+		);
+		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
+		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
+		list( $code )   = $this->radio_text_request(
+			$editor_a,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => 'Tweede opslag.',
+				'base_text' => 'Eerste opslag.',
+			)
+		);
+		$writes         = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		list( , $data ) = $this->radio_text_request( $editor_a, 'GET', $post_id );
+		$this->assert_same(
+			array( 200, array(), $between, 'Tweede opslag.', $between ),
+			array(
+				$code,
+				$writes,
+				$this->get_babbel_story( $story_id )['text'] ?? null,
+				$data['pending']['text'] ?? null,
+				$data['pending']['conflict_text'] ?? null,
+			),
+			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
+		);
+		$this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $editor_b );
@@ -2160,6 +2258,8 @@ final class Knabbel_E2E_Suite {
 		get_role( 'editor' )->remove_cap( KnabbelWP\CAP_EDIT );
 		KnabbelWP\migrate_radio_capabilities();
 		$this->assert_same( array( KnabbelWP\CAP_READ ), $holds( 'editor' ), 'A capability a site took away must not come back on the next request.' );
+		KnabbelWP\activate();
+		$this->assert_same( array( KnabbelWP\CAP_READ ), $holds( 'editor' ), 'Activating the plugin again must not bring a removed capability back either.' );
 		get_role( 'editor' )->add_cap( KnabbelWP\CAP_EDIT );
 
 		$admin = (int) get_user_by( 'login', 'admin' )->ID;
@@ -2240,6 +2340,47 @@ final class Knabbel_E2E_Suite {
 			'Only who may write the radio news, and edit the post, may use its radio text, switch and meta box; only editors and up may read the comparison.'
 		);
 
+		// The block editor sends the switch with every save; without the right to change it, an unchanged one must not block the save.
+		$users['contributor'] = wp_create_user( 'e2e-cap-contributor', wp_generate_password() );
+		get_userdata( $users['contributor'] )->set_role( 'contributor' );
+		$contributor_post = $this->create_draft( 'E2E rechten bijdrager', 'Een concept van een bijdrager, zonder radionieuws.' );
+		wp_update_post(
+			array(
+				'ID'          => $contributor_post,
+				'post_author' => $users['contributor'],
+			)
+		);
+		$saves = array(
+			'author keeps it on'             => $this->rest_save_post( $users['author'], $post_id, true, 'E2E rechten auteur bewerkt' ),
+			'author turns it off'            => $this->rest_save_post( $users['author'], $post_id, false, 'E2E rechten auteur uit' ),
+			// Core stores the post before the meta, so a refused switch may still change the title; the allowed save comes last.
+			'contributor turns it on'        => $this->rest_save_post( $users['contributor'], $contributor_post, true, 'E2E rechten bijdrager aan' ),
+			'contributor keeps it off'       => $this->rest_save_post( $users['contributor'], $contributor_post, false, 'E2E rechten bijdrager bewerkt' ),
+			'editor turns the author\'s off' => $this->rest_save_post( $users['editor'], $post_id, false, 'E2E rechten redacteur uit' ),
+		);
+		$this->assert_same(
+			array(
+				'author keeps it on'             => 200,
+				'author turns it off'            => 403,
+				'contributor turns it on'        => 403,
+				'contributor keeps it off'       => 200,
+				'editor turns the author\'s off' => 200,
+			),
+			$saves,
+			'A save with the switch as it is must go through for an author or a contributor; changing it must ask for the right.'
+		);
+		$this->assert_same(
+			array( 'E2E rechten redacteur uit', false, 'E2E rechten bijdrager bewerkt', false ),
+			array(
+				get_post( $post_id )->post_title,
+				(bool) get_post_meta( $post_id, '_zw_knabbel_send_to_babbel', true ),
+				get_post( $contributor_post )->post_title,
+				(bool) get_post_meta( $contributor_post, '_zw_knabbel_send_to_babbel', true ),
+			),
+			'The saves that went through must store the title, and only the editor may have changed the switch.'
+		);
+		wp_delete_post( $contributor_post, true );
+
 		$prompt = static function ( int $user_id ): int {
 			wp_set_current_user( $user_id );
 			try {
@@ -2265,10 +2406,35 @@ final class Knabbel_E2E_Suite {
 
 		wp_delete_post( $post_id, true );
 		require_once ABSPATH . 'wp-admin/includes/user.php';
-		foreach ( array( 'editor', 'author', 'subscriber', 'manager' ) as $name ) {
+		foreach ( array( 'editor', 'author', 'subscriber', 'manager', 'contributor' ) as $name ) {
 			wp_delete_user( $users[ $name ] );
 		}
 		remove_role( 'e2e_radio_manager' );
+	}
+
+	/**
+	 * Saves a post through the REST API as the block editor does, with the Radio News switch and a new title.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param int    $post_id Post ID.
+	 * @param bool   $enabled Value of the Radio News switch in the request.
+	 * @param string $title   New title.
+	 * @return int HTTP status.
+	 */
+	private function rest_save_post( int $user_id, int $post_id, bool $enabled, string $title ): int {
+		wp_set_current_user( $user_id );
+		try {
+			$request = new WP_REST_Request( 'POST', "/wp/v2/posts/{$post_id}" );
+			$request->set_body_params(
+				array(
+					'title' => $title,
+					'meta'  => array( '_zw_knabbel_send_to_babbel' => $enabled ),
+				)
+			);
+			return rest_do_request( $request )->get_status();
+		} finally {
+			wp_set_current_user( 0 );
+		}
 	}
 
 	/**
@@ -2346,9 +2512,13 @@ final class Knabbel_E2E_Suite {
 			remove_filter( 'http_response', $other );
 		}
 		$this->assert_same( array( 'GET /stories' ), array_unique( array_column( $calls, 0 ) ), 'The comparison must read the stories with list calls only.' );
-		$this->assert_same( true, is_array( $stories ), 'The comparison must read the stories.' );
+		$this->assert_same(
+			array( true, false ),
+			array( is_array( $stories['stories'] ?? null ), $stories['truncated'] ?? null ),
+			'The comparison must read the stories, and not report a cut-off list for a handful of stories.'
+		);
 		$rated = array();
-		foreach ( $stories as $story ) {
+		foreach ( $stories['stories'] as $story ) {
 			$rated[ $story['post_id'] ][] = KnabbelWP\comparison_compare( $story['ai_text'], $story['text'] )['status'];
 		}
 		$this->assert_same(
@@ -2630,6 +2800,37 @@ final class Knabbel_E2E_Suite {
 		delete_option( 'knabbel_last_sweep' );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 1, $this->story_action_count( $old_id ), 'The first sweep must read every post.' );
+
+		// Radio text choices: only those a run could send are read, every sweep.
+		list( $pending_id )       = $this->create_sent_story( 'E2E sweep radiotekst', 'Een tekst wacht op een run.' );
+		list( $conflict_id )      = $this->create_sent_story( 'E2E sweep conflict', 'Een geparkeerd conflict wacht op de redacteur.' );
+		list( $conflict_flag_id ) = $this->create_sent_story( 'E2E sweep conflict met breaking', 'Een geparkeerd conflict met een breaking-keuze.' );
+		$draft_id                 = $this->create_enabled_draft( 'E2E sweep concept', 'Een concept met een tekst die op publicatie wacht.' );
+		update_post_meta( $pending_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op de run.' ) );
+		update_post_meta(
+			$conflict_id,
+			KnabbelWP\RADIO_PENDING_META,
+			array(
+				'text'          => 'Tegengehouden.',
+				'conflict_text' => 'In Knabbel.',
+			)
+		);
+		update_post_meta(
+			$conflict_flag_id,
+			KnabbelWP\RADIO_PENDING_META,
+			array(
+				'text'          => 'Tegengehouden.',
+				'conflict_text' => 'In Knabbel.',
+				'is_breaking'   => true,
+			)
+		);
+		update_post_meta( $draft_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op publicatie.' ) );
+		$found = array_values( array_intersect( array( $pending_id, $conflict_id, $conflict_flag_id, $draft_id ), KnabbelWP\radio_pending_post_ids() ) );
+		$this->assert_same(
+			array( $pending_id, $conflict_flag_id ),
+			$found,
+			'The sweep must read published choices and a parked conflict with a breaking flag, and leave drafts and a bare parked conflict to the editor.'
+		);
 	}
 
 	/**

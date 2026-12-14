@@ -413,6 +413,59 @@ test.describe
             );
         });
 
+        test('een collega slaat op terwijl de redacteur typt; breaking omzetten verschuift de basis niet en opslaan geeft een conflict', async ({
+            page,
+            expectedBrowserErrors,
+        }) => {
+            // The refused save is the point of this test; Chrome logs every 409.
+            expectedBrowserErrors.push(
+                /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/,
+            );
+            await openEditor(page, postID);
+            const panel = radioNewsBox(page).locator('.knabbel-radio-text');
+            const textarea = panel.getByLabel('Text for the newsreader');
+            await expect(textarea).not.toHaveValue('');
+            const opened = await textarea.inputValue();
+            const breaking = panel.getByLabel('Breaking news');
+            const wasBreaking = await breaking.isChecked();
+
+            const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
+            const colleague =
+                'Opgeslagen door een collega in een ander venster.';
+            await textarea.fill(mine);
+            // The colleague's panel opened on the same text and saves first.
+            await page.evaluate(
+                ({ id, base, text }) =>
+                    window.wp.apiFetch({
+                        path: `/knabbel/v1/posts/${id}/radio-text`,
+                        method: 'PUT',
+                        data: { text, base_text: base },
+                    }),
+                { id: postID, base: opened, text: colleague },
+            );
+
+            // Changing the flag while typing must not take the colleague's text as the base of the typed one.
+            await breaking.click();
+            if (wasBreaking) {
+                await expect(breaking).not.toBeChecked();
+            } else {
+                await expect(breaking).toBeChecked();
+            }
+            await expect(textarea).toHaveValue(mine);
+
+            await panel.getByRole('button', { name: 'Save text' }).click();
+            await expect(panel).toContainText(
+                'The text changed since you opened it.',
+            );
+            await expect(panel.locator('blockquote')).toHaveText(colleague);
+            await expect(textarea).toHaveValue(mine);
+
+            await panel
+                .getByRole('button', { name: 'Use the current text' })
+                .click();
+            await expect(textarea).toHaveValue(colleague);
+        });
+
         test('het Radionieuws-menu vervangt de pagina onder Instellingen', async ({
             page,
         }) => {
