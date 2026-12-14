@@ -292,7 +292,9 @@ test.describe
             );
 
             await panel.getByRole('button', { name: 'Save text' }).click();
-            await expect(panel).toContainText('Waiting to be sent to Babbel.');
+            await expect(panel).toContainText(
+                'The newsreader reads this text.',
+            );
             // Saving the text does not make the post itself dirty.
             expect(
                 await page.evaluate(() =>
@@ -377,13 +379,13 @@ test.describe
             expectedBrowserErrors.push(
                 /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/,
             );
-            await openEditor(page, postID);
+            await openEditor(page);
+            await setBabbelEnabled(page, true);
+            const draftID = await currentPostID(page);
             const panel = radioNewsBox(page).locator('.knabbel-radio-text');
             const textarea = panel.getByLabel('Text for the newsreader');
-            await expect(textarea).not.toHaveValue('');
-            const opened = await textarea.inputValue();
+            await expect(textarea).toHaveValue('');
             const breaking = panel.getByLabel('Breaking news');
-            const wasBreaking = await breaking.isChecked();
 
             const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
             const colleague =
@@ -391,30 +393,33 @@ test.describe
             await textarea.fill(mine);
             // The colleague's panel opened on the same text and saves first.
             await page.evaluate(
-                ({ id, base, text }) =>
+                ({ id, text }) =>
                     window.wp.apiFetch({
                         path: `/knabbel/v1/posts/${id}/radio-text`,
                         method: 'PUT',
-                        data: { text, base_text: base },
+                        data: { text, base_text: null },
                     }),
-                { id: postID, base: opened, text: colleague },
+                { id: draftID, text: colleague },
             );
 
             // Changing the flag while typing must not take the colleague's text as the base of the typed one.
             await breaking.click();
-            if (wasBreaking) {
-                await expect(breaking).not.toBeChecked();
-            } else {
-                await expect(breaking).toBeChecked();
-            }
+            await expect(breaking).toBeChecked();
             await expect(textarea).toHaveValue(mine);
+            const revised = 'Mijn herziene versie.';
+            await textarea.fill(revised);
 
             await panel.getByRole('button', { name: 'Save text' }).click();
             await expect(panel).toContainText(
                 'The text changed since you opened it.',
             );
             await expect(panel.locator('blockquote')).toHaveText(colleague);
-            await expect(textarea).toHaveValue(mine);
+            await expect(textarea).toHaveValue(revised);
+            await textarea.fill(mine);
+            await expect(
+                panel.getByRole('button', { name: 'Overwrite with my text' }),
+            ).toHaveCount(0);
+            await panel.getByRole('button', { name: 'Save text' }).click();
 
             await panel
                 .getByRole('button', { name: 'Use the current text' })

@@ -153,6 +153,7 @@
         const baseText = draft === null ? current : draft.base;
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
+        const canSendText = !textLocked && value.trim() !== '';
         const count = words(value);
 
         // A run picks up the choices; the switch above then shows its outcome.
@@ -330,18 +331,9 @@
                                     data: { discard_text: true },
                                 }),
                         },
-                        {
-                            label: t.sendMine,
-                            onClick: () =>
-                                send('save', {
-                                    path,
-                                    method: 'PUT',
-                                    data: {
-                                        text: pendingChoices.text,
-                                        base_text: pendingChoices.text,
-                                    },
-                                }),
-                        },
+                        ...(canSendText
+                            ? [{ label: t.sendMine, onClick: saveText }]
+                            : []),
                     ],
                 ),
             story?.has_audio && notice('info', [t.recorded]),
@@ -401,8 +393,7 @@
                     {
                         type: 'button',
                         className: 'button button-primary',
-                        disabled:
-                            textLocked || draft === null || value.trim() === '',
+                        disabled: !canSendText || draft === null,
                         onClick: saveText,
                     },
                     busy === 'save' ? t.saving : t.save,

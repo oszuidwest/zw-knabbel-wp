@@ -41,8 +41,8 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	);
 	$ensure(
 		array(
-			'fields'   => array( 'text' => 'Aangepast.' ),
-			'conflict' => null,
+			'fields'    => array( 'text' => 'Aangepast.' ),
+			'remaining' => array(),
 		) === KnabbelWP\radio_send_plan( $edit, 'Oud.', $metadata ),
 		'An edit of the text Babbel still has must send only the text.'
 	);
@@ -52,15 +52,15 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	);
 	$ensure(
 		array(
-			'fields'   => array( 'is_breaking' => true ),
-			'conflict' => 'In Knabbel aangepast.',
+			'fields'    => array( 'is_breaking' => true ),
+			'remaining' => $edit + array( 'conflict_text' => 'In Knabbel aangepast.' ),
 		) === KnabbelWP\radio_send_plan( $edit + array( 'is_breaking' => true ), 'In Knabbel aangepast.', $metadata ),
 		'A text changed in Babbel after the save must be held back as a conflict, while the breaking flag still goes.'
 	);
 	$ensure(
 		array(
-			'fields'   => array(),
-			'conflict' => 'Oud.',
+			'fields'    => array(),
+			'remaining' => $edit + array( 'conflict_text' => 'Oud.' ),
 		) === KnabbelWP\radio_send_plan( $edit + array( 'conflict_text' => 'Oud.' ), 'Oud.', $metadata ),
 		'A parked conflict must wait for the editor.'
 	);
@@ -76,7 +76,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'Entities must not make the same text look changed.'
 	);
 	$ensure(
-		array( 'is_breaking' => false ) === KnabbelWP\radio_send_plan( array( 'is_breaking' => false ), null, null )['fields'],
+		array( 'is_breaking' => false ) === KnabbelWP\radio_send_plan( array( 'is_breaking' => false ), 'Oud.', $metadata )['fields'],
 		'An unset breaking flag must be sent.'
 	);
 
@@ -102,16 +102,6 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'A new generation must replace the AI text and its record, and keep the other metadata keys.'
 	);
 
-	// What stays after a run.
-	$ensure( array() === KnabbelWP\radio_pending_after_send( $edit + array( 'is_breaking' => true ), null ), 'A sent set must leave nothing.' );
-	$ensure(
-		array(
-			'text'          => 'Aangepast.',
-			'base_text'     => 'Oud.',
-			'conflict_text' => 'Nieuw in Babbel.',
-		) === KnabbelWP\radio_pending_after_send( $edit + array( 'is_breaking' => true ), 'Nieuw in Babbel.' ),
-		'A conflict must keep the text and its base, and drop what was sent.'
-	);
 	$ensure( ! KnabbelWP\radio_pending_waits( $edit + array( 'conflict_text' => 'x' ) ), 'A parked conflict must not wait for a run.' );
 	$ensure( KnabbelWP\radio_pending_waits( $edit ), 'An edited text must wait for a run.' );
 

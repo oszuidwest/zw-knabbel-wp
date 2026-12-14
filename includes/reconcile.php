@@ -326,7 +326,7 @@ function create_story( \WP_Post $post, array $state ): void {
 				'synced'                => synced_values( $post ),
 			)
 		);
-		settle_radio_pending( $post_id, $pending, radio_pending_after_send( $pending, null ) );
+		settle_radio_pending( $post_id, $pending, array() );
 		return;
 	}
 
@@ -365,7 +365,7 @@ function create_story( \WP_Post $post, array $state ): void {
  *
  * @phpstan-param StoryState $state
  * @phpstan-param RadioPending $pending
- * @phpstan-param array{fields: StoryUpdateData, conflict: string|null} $plan
+ * @phpstan-param array{fields: StoryUpdateData, remaining: RadioPending} $plan
  */
 function restore_story( \WP_Post $post, array $state, array $pending, array $plan ): void {
 	$story_id = (string) $state['story_id'];
@@ -417,7 +417,7 @@ function restore_story( \WP_Post $post, array $state, array $pending, array $pla
 			'synced'  => synced_values( $post ),
 		) + radio_state_changes( $fields, $pending )
 	);
-	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'] ) );
+	settle_radio_pending( $post->ID, $pending, $plan['remaining'] );
 }
 
 /**
@@ -431,7 +431,7 @@ function restore_story( \WP_Post $post, array $state, array $pending, array $pla
  *
  * @phpstan-param StoryState $state
  * @phpstan-param RadioPending $pending
- * @phpstan-param array{fields: StoryUpdateData, conflict: string|null} $plan
+ * @phpstan-param array{fields: StoryUpdateData, remaining: RadioPending} $plan
  */
 function update_story( \WP_Post $post, array $state, array $pending, array $plan ): void {
 	$fields = array_merge( changed_fields( $post, $state ), $plan['fields'] );
@@ -456,7 +456,7 @@ function update_story( \WP_Post $post, array $state, array $pending, array $plan
 
 	// A change of a field that is not updated counts as handled too, so switching its setting on sends only later changes.
 	record_success( $post->ID, $state, array( 'synced' => synced_values( $post ) ) + radio_state_changes( $fields, $pending ) );
-	settle_radio_pending( $post->ID, $pending, radio_pending_after_send( $pending, $plan['conflict'] ) );
+	settle_radio_pending( $post->ID, $pending, $plan['remaining'] );
 }
 
 /**

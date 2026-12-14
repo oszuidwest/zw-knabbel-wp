@@ -179,24 +179,25 @@ function radio_pending_waits( array $pending ): bool {
  * editor saved, and the text is parked as a conflict for the editor to settle.
  *
  * @since 2.4.0
- * @param array<string, mixed>      $pending  The pending choices.
- * @param string|null               $current  The story text in Babbel now, or null when it was not read.
- * @param array<string, mixed>|null $metadata The story's metadata, needed only for a new generation.
- * @return array{fields: array<string, mixed>, conflict: string|null} Fields for Babbel, and Babbel's text when the text conflicts.
+ * @param array<string, mixed> $pending  The pending choices.
+ * @param string               $current  The text of the existing Babbel story.
+ * @param array<string, mixed> $metadata The existing story's metadata.
+ * @return array{fields: array<string, mixed>, remaining: array<string, mixed>} Fields for Babbel and the choices left after success.
  *
  * @phpstan-param RadioPending $pending
- * @phpstan-return array{fields: StoryUpdateData, conflict: string|null}
+ * @phpstan-return array{fields: StoryUpdateData, remaining: RadioPending}
  */
-function radio_send_plan( array $pending, ?string $current, ?array $metadata ): array {
-	$fields   = array();
-	$conflict = null;
+function radio_send_plan( array $pending, string $current, array $metadata ): array {
+	$fields    = array();
+	$remaining = array();
 	if ( isset( $pending['text'] ) ) {
 		$base = $pending['base_text'] ?? null;
 		if ( isset( $pending['conflict_text'] ) || ( ! radio_same_text( $current, $base ) && ! radio_same_text( $current, $pending['text'] ) ) ) {
-			$conflict = $current ?? '';
+			$remaining                  = array_intersect_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+			$remaining['conflict_text'] = $current;
 		} else {
 			$fields['text'] = $pending['text'];
-			if ( isset( $pending['ai_text'], $pending['generation'] ) && null !== $metadata ) {
+			if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
 				// Babbel replaces the metadata as a whole, so the other keys are sent back as they were, numeric ones too.
 				$fields['metadata'] = array_replace(
 					$metadata,
@@ -212,29 +213,9 @@ function radio_send_plan( array $pending, ?string $current, ?array $metadata ): 
 		$fields['is_breaking'] = $pending['is_breaking'];
 	}
 	return array(
-		'fields'   => $fields,
-		'conflict' => $conflict,
+		'fields'    => $fields,
+		'remaining' => $remaining,
 	);
-}
-
-/**
- * Returns what stays pending after a run sent the choices.
- *
- * @since 2.4.0
- * @param array<string, mixed> $pending       The choices the run read.
- * @param string|null          $conflict Babbel's text when the text was parked as a conflict.
- * @return array<string, mixed> The choices that stay.
- *
- * @phpstan-param RadioPending $pending
- * @phpstan-return RadioPending
- */
-function radio_pending_after_send( array $pending, ?string $conflict ): array {
-	if ( null === $conflict ) {
-		return array();
-	}
-	$remaining                  = array_intersect_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
-	$remaining['conflict_text'] = $conflict;
-	return $remaining;
 }
 
 /**
@@ -490,11 +471,14 @@ function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, callable
 	if ( is_wp_error( $next ) ) {
 		return $next;
 	}
-	$next['saved_at'] = current_time( 'mysql' );
+	unset( $next['saved_at'] );
+	if ( array() !== $next ) {
+		$next['saved_at'] = current_time( 'mysql' );
+	}
 	save_radio_pending( $post->ID, $next );
 
 	// A post that cannot have a story yet keeps its choices until publication.
-	if ( post_wants_story( $post ) ) {
+	if ( array() !== $next && post_wants_story( $post ) ) {
 		queue_reconcile( $post->ID );
 	}
 	return radio_text_response( $post, $story );

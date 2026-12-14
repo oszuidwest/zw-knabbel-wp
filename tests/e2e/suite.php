@@ -1891,9 +1891,19 @@ final class Knabbel_E2E_Suite {
 			'PUT',
 			$post_id,
 			array(
-				'text'      => $rewritten,
-				'base_text' => self::GENERATED_TEXT,
+				'text'        => $rewritten,
+				'is_breaking' => true,
+				'base_text'   => self::GENERATED_TEXT,
 			)
+		);
+		// The panel gets only what it shows: the generation record stays in WordPress.
+		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
+		$keys           = array_keys( $data['pending'] ?? array() );
+		sort( $keys );
+		$this->assert_same(
+			array( array( 'ai_text', 'is_breaking', 'text' ), true ),
+			array( $keys, isset( KnabbelWP\get_radio_pending( $post_id )['generation'] ) ),
+			'The panel must get the text, AI text and breaking flag, while the generation record stays in WordPress.'
 		);
 		$this->publish_and_process( $post_id );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
@@ -1919,33 +1929,18 @@ final class Knabbel_E2E_Suite {
 			'Generating again must replace the text and the AI text in one write, and keep the other metadata.'
 		);
 
-		// The panel gets only what it shows: the generation record holds the whole article and the prompt.
-		$draft = $this->create_enabled_draft( 'E2E radiotekst velden', 'Een concept waarvan het paneel alleen de keuzes krijgt.' );
-		$this->radio_text_request( $admin, 'POST', $draft, array( 'base_text' => null ), '/generate' );
-		$this->radio_text_request( $admin, 'PUT', $draft, array( 'is_breaking' => true ) );
-		list( , $data ) = $this->radio_text_request( $admin, 'GET', $draft );
-		$keys           = array_keys( $data['pending'] ?? array() );
-		sort( $keys );
-		$this->assert_same(
-			array( array( 'ai_text', 'is_breaking', 'text' ), true ),
-			array( $keys, isset( KnabbelWP\get_radio_pending( $draft )['generation'] ) ),
-			'The panel must get the text, AI text and breaking flag, while the generation record stays in WordPress.'
-		);
-		wp_delete_post( $draft, true );
-
 		// Another editor saves while the AI writes: the generated text must not overwrite theirs.
-		list( $busy_id ) = $this->create_sent_story( 'E2E radiotekst genereren tijdens opslag', 'Een artikel waar twee redacteuren tegelijk aan werken.' );
-		$editor_b        = wp_create_user( 'e2e-radio-generator', wp_generate_password() );
+		$editor_b = wp_create_user( 'e2e-radio-generator', wp_generate_password() );
 		get_userdata( $editor_b )->set_role( 'editor' );
 		$colleague = 'Opgeslagen door een collega tijdens het genereren.';
-		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $busy_id, $colleague ): false|array|WP_Error {
+		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $post_id, $colleague ): false|array|WP_Error {
 			if ( 'https://api.openai.com/v1/responses' === $url ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
 				$generating_as = get_current_user_id();
 				$this->radio_text_request(
 					$editor_b,
 					'PUT',
-					$busy_id,
+					$post_id,
 					array(
 						'text'      => $colleague,
 						'base_text' => self::GENERATED_TEXT,
@@ -1957,13 +1952,13 @@ final class Knabbel_E2E_Suite {
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $busy_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
+			list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
 		$this->assert_same(
 			array( 409, $colleague, $colleague ),
-			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $busy_id )['text'] ?? null ),
+			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
 			'A text saved during generation must win, and generating must answer with it as a conflict.'
 		);
 		require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -2092,7 +2087,7 @@ final class Knabbel_E2E_Suite {
 		list( $code ) = $this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
 		$this->assert_same(
 			array( 200, array(), $between ),
-			array( $code, $this->pending_without_time( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
+			array( $code, KnabbelWP\get_radio_pending( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
 		);
 
@@ -2199,20 +2194,12 @@ final class Knabbel_E2E_Suite {
 		update_option( 'knabbel_last_sweep', time(), false );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The sweep must queue a run for a pending choice.' );
-		$this->run_story( $post_id );
-		$this->assert_same( false, $this->get_babbel_story( $story_id )['is_breaking'] ?? null, 'The missed choice must reach Babbel.' );
-	}
-
-	/**
-	 * Returns the pending choices of a post without the time they were saved.
-	 *
-	 * @param int $post_id Post ID.
-	 * @return array<string, mixed> The choices.
-	 */
-	private function pending_without_time( int $post_id ): array {
-		$pending = KnabbelWP\get_radio_pending( $post_id );
-		unset( $pending['saved_at'] );
-		return $pending;
+		$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		$this->assert_same(
+			array( array( 'PUT /stories/' . $story_id, array( 'is_breaking' => false ) ) ),
+			$writes,
+			'The recovered run must send the explicit false breaking flag to Babbel.'
+		);
 	}
 
 	/**
