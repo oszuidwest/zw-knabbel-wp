@@ -491,7 +491,7 @@ test.describe
                 return request.postDataJSON();
             };
             const retry = await clickAction('Overwrite with my text');
-            expect(retry.base_text).toBe(colleague);
+            expect(retry).toEqual({ text: mine, base_text: colleague });
             await expect(panel.locator('blockquote')).toHaveText(latest);
             // E2E-026 covers parking. Give the successful read a parked notice.
             latestInfo.pending.conflict_text = 'Herzien in Knabbel.';
