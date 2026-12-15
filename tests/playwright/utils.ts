@@ -139,14 +139,23 @@ export async function setBabbelEnabled(
     page: Page,
     enabled: boolean,
 ): Promise<void> {
-    const button = radioNewsButton(page);
+    await radioNewsButton(page).click();
+    await page
+        .getByRole('radiogroup', { name: 'Radio News' })
+        .getByRole('radio', { name: enabled ? 'Yes' : 'No' })
+        .click();
+    await page.keyboard.press('Escape');
+    await expectBabbelEnabled(page, enabled);
+}
 
-    await expect(button).toBeVisible();
-    if ((await button.getAttribute('aria-checked')) !== String(enabled)) {
-        await button.click();
-    }
-    await expect(button).toHaveAttribute('aria-checked', String(enabled));
-    await expect(button).toHaveText(enabled ? 'Yes' : 'No');
+/** Core describes the edit button with the value. */
+export async function expectBabbelEnabled(
+    page: Page,
+    enabled: boolean,
+): Promise<void> {
+    await expect(radioNewsButton(page)).toHaveAccessibleDescription(
+        enabled ? 'Yes' : 'No',
+    );
 }
 
 /**
@@ -161,8 +170,8 @@ export async function openSidebar(page: Page): Promise<void> {
     });
 }
 
-export function radioNewsButton(page: Page): Locator {
-    return page.getByRole('switch', { name: 'Radio News', exact: true });
+function radioNewsButton(page: Page): Locator {
+    return page.getByRole('button', { name: 'Edit Radio News', exact: true });
 }
 
 export async function controlStory(

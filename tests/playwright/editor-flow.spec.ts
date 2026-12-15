@@ -6,10 +6,10 @@ import {
     controlStory,
     currentPostID,
     disposeBabbelContext,
+    expectBabbelEnabled,
     getBabbelStory,
     openEditor,
     openSidebar,
-    radioNewsButton,
     savePost,
     setBabbelEnabled,
 } from './utils';
@@ -172,10 +172,7 @@ test.describe
             await expect(
                 page.locator('.knabbel-status-badge.sent'),
             ).toBeAttached();
-            await expect(radioNewsButton(page)).toHaveAttribute(
-                'aria-checked',
-                'true',
-            );
+            await expectBabbelEnabled(page, true);
 
             const story = await getBabbelStory(storyID);
             expect(story.title).toBe(originalTitle);
@@ -195,10 +192,7 @@ test.describe
             expect(await babbelStoryStatus(storyID)).toBe(404);
 
             await openEditor(page, postID);
-            await expect(radioNewsButton(page)).toHaveAttribute(
-                'aria-checked',
-                'false',
-            );
+            await expectBabbelEnabled(page, false);
             await setBabbelEnabled(page, true);
             await savePost(page);
             expect((await controlStory(page, postID, 'run')).state.status).toBe(
@@ -274,10 +268,15 @@ test.describe
                 window.wp?.data?.select('core/editor')?.getCurrentPostId(),
             );
             await openSidebar(page);
-            // The Summary panel, where the Radio News row would be drawn.
-            await expect(page.locator('.editor-post-summary')).toBeVisible();
+            // Wait for core's Summary rows first.
             // Not by role: a welcome guide can hide the sidebar from the
             // accessibility tree, which would make this pass without checking.
-            await expect(page.locator('.knabbel-post-status')).toHaveCount(0);
+            const summary = page.locator('.editor-post-summary');
+            await expect(
+                summary.getByText('Status', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                summary.getByText('Radio News', { exact: true }),
+            ).toHaveCount(0);
         });
     });

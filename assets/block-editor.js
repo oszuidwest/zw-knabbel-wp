@@ -1,12 +1,10 @@
 /**
- * Radio News row in the block editor's Summary panel, and the last Babbel sync
- * error under it and as an editor notice. Strings come from
- * includes/admin/block-editor.php.
+ * The last Babbel sync error, under the Radio News row and as an editor notice.
+ * Strings come from includes/admin/block-editor.php.
  */
 (({ apiFetch, components, coreData, data, editor, element, plugins }) => {
-    const { createElement: el, Fragment, useEffect, useMemo } = element;
+    const { createElement: el, useEffect, useMemo } = element;
     const text = window.knabbelBlockEditor;
-    const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
     // The wait doubles after each check, up to half a minute.
     const POLL_FIRST = 5000;
@@ -14,12 +12,7 @@
     // Generating the speech text can take a while.
     const POLL_LIMIT = 3 * 60 * 1000;
 
-    function RadioNews() {
-        const [meta, setMeta] = coreData.useEntityProp(
-            'postType',
-            'post',
-            'meta',
-        );
+    function SyncWarning() {
         // Every save response carries this field. While a run is running or
         // due it only says so, and the editor checks back below.
         const [syncWarning] = coreData.useEntityProp(
@@ -27,7 +20,7 @@
             'post',
             'knabbel_sync_error',
         );
-        const [postId] = coreData.useEntityProp('postType', 'post', 'id');
+        const postId = coreData.useEntityId('postType', 'post');
         const isSaving = data.useSelect((select) => {
             const { isAutosavingPost, isSavingPost } = select('core/editor');
             return isSavingPost() && !isAutosavingPost();
@@ -36,7 +29,6 @@
             data.useDispatch('core/notices');
         const { savePost } = data.useDispatch('core/editor');
         const { receiveEntityRecords } = data.useDispatch('core');
-        const enabled = Boolean(meta?.[META_KEY]);
         const pending = Boolean(syncWarning?.pending);
         const message = syncWarning?.message;
         // False when saving again would fail the same way; the message then
@@ -101,59 +93,25 @@
             }
         }, [message, actions, createWarningNotice, removeNotice]);
 
-        return el(
-            Fragment,
-            null,
-            // Same row markup as core's Summary rows (Status, Slug).
+        return (
+            message &&
             el(
                 editor.PluginPostStatusInfo,
                 { className: 'knabbel-post-status' },
                 el(
-                    'div',
-                    { className: 'editor-post-panel__row' },
-                    el(
-                        'div',
-                        { className: 'editor-post-panel__row-label' },
-                        text.label,
-                    ),
-                    el(
-                        'div',
-                        { className: 'editor-post-panel__row-control' },
-                        el(
-                            components.Button,
-                            {
-                                size: 'compact',
-                                variant: 'tertiary',
-                                // Not aria-pressed: that turns the button black.
-                                role: 'switch',
-                                'aria-label': text.label,
-                                'aria-checked': enabled,
-                                onClick: () =>
-                                    setMeta({ [META_KEY]: !enabled }),
-                            },
-                            enabled ? text.yes : text.no,
-                        ),
-                    ),
+                    components.Notice,
+                    {
+                        className: 'knabbel-sync-notice',
+                        status: 'warning',
+                        isDismissible: false,
+                        actions,
+                    },
+                    el('strong', null, text.syncWarningTitle),
+                    el('div', null, message),
                 ),
-            ),
-            message &&
-                el(
-                    editor.PluginPostStatusInfo,
-                    { className: 'knabbel-post-status' },
-                    el(
-                        components.Notice,
-                        {
-                            className: 'knabbel-sync-notice',
-                            status: 'warning',
-                            isDismissible: false,
-                            actions,
-                        },
-                        el('strong', null, text.syncWarningTitle),
-                        el('div', null, message),
-                    ),
-                ),
+            )
         );
     }
 
-    plugins.registerPlugin('zw-knabbel-wp-radio-news', { render: RadioNews });
+    plugins.registerPlugin('zw-knabbel-wp-radio-news', { render: SyncWarning });
 })(window.wp);
