@@ -169,10 +169,7 @@ function radio_base_for_save( array $pending, ?string $babbel_text, ?string $see
  * @phpstan-param RadioPending $pending
  */
 function radio_pending_waits( array $pending ): bool {
-	if ( isset( $pending['is_breaking'] ) ) {
-		return true;
-	}
-	return isset( $pending['text'] ) && ! isset( $pending['conflict_text'] );
+	return isset( $pending['is_breaking'] ) || ( isset( $pending['text'] ) && ! isset( $pending['conflict_text'] ) );
 }
 
 /**
@@ -202,14 +199,10 @@ function radio_send_plan( array $pending, string $current, array $metadata ): ar
 		} else {
 			$fields['text'] = $pending['text'];
 			if ( isset( $pending['ai_text'], $pending['generation'] ) ) {
-				// Babbel replaces the metadata as a whole, so the other keys are sent back as they were, numeric ones too.
-				$fields['metadata'] = array_replace(
-					$metadata,
-					array(
-						'original_speech_text' => $pending['ai_text'],
-						'generation'           => $pending['generation'],
-					)
-				);
+				// Babbel replaces the whole metadata object.
+				$metadata['original_speech_text'] = $pending['ai_text'];
+				$metadata['generation']           = $pending['generation'];
+				$fields['metadata']               = $metadata;
 			}
 		}
 	}
@@ -287,10 +280,7 @@ function radio_text_register_routes(): void {
 	);
 	$guard_args = array(
 		// The text the editor started from: the pending one, or Babbel's; null when there was none.
-		'base_text'     => array(
-			'type'     => array( 'string', 'null' ),
-			'required' => false,
-		),
+		'base_text'     => array( 'type' => array( 'string', 'null' ) ),
 		'seen_conflict' => array( 'type' => 'string' ),
 		'force'         => array(
 			'type'    => 'boolean',
@@ -315,7 +305,6 @@ function radio_text_register_routes(): void {
 					'id'           => $post_arg,
 					'text'         => array(
 						'type'      => 'string',
-						'required'  => false,
 						// Babbel refuses a blank text.
 						'pattern'   => '[^\s]',
 						'maxLength' => RADIO_TEXT_MAX_LENGTH,
@@ -324,10 +313,7 @@ function radio_text_register_routes(): void {
 						'type'    => 'boolean',
 						'default' => false,
 					),
-					'is_breaking'  => array(
-						'type'     => 'boolean',
-						'required' => false,
-					),
+					'is_breaking'  => array( 'type' => 'boolean' ),
 				) + $guard_args,
 				'callback'            => __NAMESPACE__ . '\\radio_text_save',
 			),
@@ -552,7 +538,7 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 		return $post;
 	}
 	$article = wp_strip_all_tags( $post->post_content );
-	if ( '' === trim( $article ) ) {
+	if ( '' === $article ) {
 		$message = __( 'Save the article first; there is no text to make a speech text from.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_empty', $message, array( 'status' => 400 ) );
 	}

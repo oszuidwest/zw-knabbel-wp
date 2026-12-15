@@ -112,19 +112,25 @@
         const [busy, setBusy] = useState(null);
         const [conflict, setConflict] = useState(null);
         const [failure, setFailure] = useState(null);
-        const isDirty = data.useSelect(
-            (select) => select('core/editor').isEditedPostDirty(),
-            [],
-        );
+        const { isDirty, wantsStory } = data.useSelect((select) => {
+            const editor = select('core/editor');
+            return {
+                isDirty: editor.isEditedPostDirty(),
+                wantsStory:
+                    ['publish', 'future'].includes(
+                        editor.getCurrentPostAttribute('status'),
+                    ) &&
+                    Boolean(editor.getCurrentPostAttribute('meta')?.[META_KEY]),
+            };
+        }, []);
 
         const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
-        const load = useCallback(
-            () =>
-                fetchInfo()
-                    .then(setInfo)
-                    .catch((err) => setFailure(err.message)),
-            [fetchInfo],
-        );
+        const load = useCallback(() => {
+            setFailure(null);
+            return fetchInfo()
+                .then(setInfo)
+                .catch((err) => setFailure(err.message));
+        }, [fetchInfo]);
 
         useEffect(() => {
             load();
@@ -135,11 +141,16 @@
         // Look again until the run took the choices, unless the editor is typing.
         usePoll(awaitingRun && draft === null, fetchInfo, setInfo);
 
+        const reload =
+            busy === null &&
+            el(components.Button, { variant: 'link', onClick: load }, t.reload);
         if (!info) {
             return el(
                 'p',
                 { className: 'knabbel-radio-state' },
-                failure ? `${t.failed}: ${failure}` : t.loading,
+                failure || t.loading,
+                failure && ' ',
+                failure && reload,
             );
         }
 
@@ -176,6 +187,7 @@
                 .catch((err) => {
                     if (err.code === 'knabbel_radio_text_conflict') {
                         setConflict({
+                            kind,
                             text: err.data?.text ?? '',
                             retry: () =>
                                 send(kind, {
@@ -225,18 +237,29 @@
             send('choice', { path, method: 'PUT', data: choice }, true);
 
         let state = null;
-        if (!info.wants_story) {
+        if (!wantsStory) {
             state = t.unpublished;
         } else if (awaitingRun) {
             state = t.pending;
-        } else if (!story) {
-            state = t.notInBabbel;
+        } else if (!info.story_error && (!story || !info.wants_story)) {
+            state = el(
+                element.Fragment,
+                null,
+                info.wants_story && t.notInBabbel,
+                ' ',
+                reload,
+            );
         }
 
+        const retry = { label: t.overwrite, onClick: conflict?.retry };
         const notice = (status, body, actions = []) =>
             el(
                 components.Notice,
-                { status, isDismissible: false, actions },
+                {
+                    status,
+                    isDismissible: false,
+                    actions: busy === null ? actions : [],
+                },
                 ...body,
             );
 
@@ -257,22 +280,18 @@
                     story && el(StoryBadge, { story }),
                 ),
                 el(
-                    'div',
-                    { className: 'knabbel-ai-section' },
-                    el(
-                        'button',
-                        {
-                            type: 'button',
-                            className: 'button',
-                            disabled: textLocked || isDirty,
-                            onClick: generate,
-                        },
-                        busy === 'generate'
-                            ? t.generating
-                            : value === ''
-                              ? t.generate
-                              : t.regenerate,
-                    ),
+                    'button',
+                    {
+                        type: 'button',
+                        className: 'button',
+                        disabled: textLocked || isDirty,
+                        onClick: generate,
+                    },
+                    busy === 'generate'
+                        ? t.generating
+                        : value === ''
+                          ? t.generate
+                          : t.regenerate,
                 ),
             ),
             isDirty &&
@@ -308,7 +327,9 @@
                                 load();
                             },
                         },
-                        { label: t.overwrite, onClick: conflict.retry },
+                        ...(conflict.kind === 'generate' && isDirty
+                            ? []
+                            : [retry]),
                     ],
                 ),
             parked !== undefined &&

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T00:06:54+00:00\n"
+"POT-Creation-Date: 2026-12-15T00:19:05+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -517,7 +517,7 @@ msgid "API connection failed: "
 msgstr ""
 
 #: includes/babbel-api.php:375
-#: includes/reconcile.php:324
+#: includes/reconcile.php:320
 msgid "Story created successfully"
 msgstr ""
 
@@ -567,27 +567,27 @@ msgstr ""
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/radio-text.php:359
+#: includes/radio-text.php:345
 msgid "This is not a post."
 msgstr ""
 
-#: includes/radio-text.php:411
+#: includes/radio-text.php:397
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:457
+#: includes/radio-text.php:443
 msgid "The text changed since you opened it."
 msgstr ""
 
-#: includes/radio-text.php:482
+#: includes/radio-text.php:468
 msgid "WordPress could not store your radio choices. Try again."
 msgstr ""
 
-#: includes/radio-text.php:556
+#: includes/radio-text.php:542
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:573
+#: includes/radio-text.php:559
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 
@@ -607,19 +607,19 @@ msgstr ""
 msgid "Story deleted (post unpublished)"
 msgstr ""
 
-#: includes/reconcile.php:390
+#: includes/reconcile.php:386
 msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/reconcile.php:416
+#: includes/reconcile.php:412
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:441
+#: includes/reconcile.php:437
 msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:454
+#: includes/reconcile.php:450
 msgid "Story updated in Babbel"
 msgstr ""
 

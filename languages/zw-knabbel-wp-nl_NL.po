@@ -538,7 +538,7 @@ msgstr "Kon verhaalgegevens niet coderen"
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:375 includes/reconcile.php:324
+#: includes/babbel-api.php:375 includes/reconcile.php:320
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
@@ -594,28 +594,28 @@ msgstr ""
 "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet "
 "bekend is."
 
-#: includes/radio-text.php:359
+#: includes/radio-text.php:345
 msgid "This is not a post."
 msgstr "Dit is geen bericht."
 
-#: includes/radio-text.php:411
+#: includes/radio-text.php:397
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:457
+#: includes/radio-text.php:443
 msgid "The text changed since you opened it."
 msgstr "De tekst is gewijzigd sinds je hem opende."
 
-#: includes/radio-text.php:482
+#: includes/radio-text.php:468
 msgid "WordPress could not store your radio choices. Try again."
 msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
 
-#: includes/radio-text.php:556
+#: includes/radio-text.php:542
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 "Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
-#: includes/radio-text.php:573
+#: includes/radio-text.php:559
 msgid ""
 "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
@@ -641,7 +641,7 @@ msgstr "Verhaal verwijderd (bericht in prullenbak)"
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:390
+#: includes/reconcile.php:386
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -649,15 +649,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:416
+#: includes/reconcile.php:412
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:441
+#: includes/reconcile.php:437
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:454
+#: includes/reconcile.php:450
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 

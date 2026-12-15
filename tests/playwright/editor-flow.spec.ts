@@ -364,7 +364,7 @@ test.describe
             expect(
                 (await controlStory(page, draftID, 'run')).state.status,
             ).toBe('sent');
-            await openEditor(page, draftID);
+            await panel.getByRole('button', { name: 'Reload' }).click();
             await expect(panel.locator('.knabbel-story-badge')).toHaveText(
                 'Draft',
             );

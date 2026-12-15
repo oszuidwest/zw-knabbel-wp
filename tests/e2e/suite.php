@@ -1770,7 +1770,20 @@ final class Knabbel_E2E_Suite {
 			'The panel must show the story as Babbel has it.'
 		);
 
-		$edited              = 'De redactie heeft deze radiotekst in WordPress herschreven.';
+		foreach ( array( " \n\t ", str_repeat( 'é', KnabbelWP\RADIO_TEXT_MAX_LENGTH + 1 ) ) as $invalid ) {
+			$this->assert_same( 400, $this->save_radio_text( $admin, $post_id, $invalid, self::GENERATED_TEXT )[0], 'Reject blank or oversized radio text.' );
+		}
+
+		$block = static fn( $check, $id, $key ) => $id === $post_id && KnabbelWP\RADIO_PENDING_META === $key ? false : $check;
+		add_filter( 'update_post_metadata', $block, 10, 3 );
+		try {
+			list( $code ) = $this->save_radio_text( $admin, $post_id, 'Geblokkeerde tekst.', self::GENERATED_TEXT );
+		} finally {
+			remove_filter( 'update_post_metadata', $block );
+		}
+		$this->assert_same( array( 500, 0 ), array( $code, $this->story_action_count( $post_id ) ), 'A failed radio save must queue no run.' );
+
+		$edited              = 'De redactie leest het pad C:\\radio voor.';
 		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
 		$this->assert_same(
 			array( 200, $edited, self::GENERATED_TEXT ),
@@ -1839,16 +1852,13 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// A panel still on the AI text is behind, even though WordPress sent the current text itself.
-		$stale = array(
-			'text'      => 'Nog een versie uit WordPress.',
-			'base_text' => self::GENERATED_TEXT,
-		);
-		$this->assert_same( 409, $this->radio_text_request( $admin, 'PUT', $post_id, $stale )[0], 'Only the text the editor saw may count as the base.' );
+		$next = 'Nog een versie uit WordPress.';
+		$this->assert_same( 409, $this->save_radio_text( $admin, $post_id, $next, self::GENERATED_TEXT )[0], 'Reject a stale base after the run.' );
 		// The panel that saved takes its text as the new base.
-		list( $code ) = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'base_text' => 'Mijn versie uit WordPress.' ) + $stale );
+		list( $code ) = $this->save_radio_text( $admin, $post_id, $next, 'Mijn versie uit WordPress.' );
 		$this->run_story( $post_id );
 		$this->assert_same(
-			array( 200, 'Nog een versie uit WordPress.' ),
+			array( 200, $next ),
 			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'A save from the text the editor last saved must go through.'
 		);
@@ -1912,10 +1922,12 @@ final class Knabbel_E2E_Suite {
 		$writes       = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
 		$story        = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( 200, 1, self::GENERATED_TEXT, self::GENERATED_TEXT, $post_id ),
+			array( 200, 1, self::GENERATED_TEXT, true, self::GENERATED_TEXT, self::GENERATED_TEXT, $post_id ),
 			array(
 				$code,
 				count( $writes ),
+				$writes[0][1]['metadata']['original_speech_text'] ?? null,
+				isset( $writes[0][1]['metadata']['generation']['generated_at'] ),
 				$story['text'] ?? null,
 				$story['metadata']['original_speech_text'] ?? null,
 				$story['metadata']['wordpress_id'] ?? null,
@@ -1991,7 +2003,7 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same(
 			array( $knabbel, 'Versie van redacteur A.', $knabbel, 0 ),
 			array(
-				$this->get_babbel_story( $story_id )['text'] ?? null,
+				$data['story']['text'] ?? null,
 				$data['pending']['text'] ?? null,
 				$data['pending']['conflict_text'] ?? null,
 				$this->story_action_count( $post_id ),
@@ -2029,7 +2041,7 @@ final class Knabbel_E2E_Suite {
 			array(
 				$code,
 				$writes,
-				$this->get_babbel_story( $story_id )['text'] ?? null,
+				$data['story']['text'] ?? null,
 				$data['pending']['text'] ?? null,
 				$data['pending']['conflict_text'] ?? null,
 			),
@@ -2381,33 +2393,19 @@ final class Knabbel_E2E_Suite {
 		// last sweep, so only its choice brings it in.
 		$went_up( $old );
 		update_option( 'knabbel_last_sweep', time(), false );
-		$pending_id               = $old_id;
-		list( $conflict_id )      = $this->create_sent_story( 'E2E sweep conflict', 'Een geparkeerd conflict wacht op de redacteur.' );
-		list( $conflict_flag_id ) = $this->create_sent_story( 'E2E sweep conflict met breaking', 'Een geparkeerd conflict met een breaking-keuze.' );
-		$draft_id                 = $this->create_enabled_draft( 'E2E sweep concept', 'Een concept met een tekst die op publicatie wacht.' );
-		update_post_meta( $pending_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op de run.' ) );
-		update_post_meta(
-			$conflict_id,
-			KnabbelWP\RADIO_PENDING_META,
-			array(
-				'text'          => 'Tegengehouden.',
-				'conflict_text' => 'In Knabbel.',
-			)
+		$draft_id = $this->create_enabled_draft( 'E2E sweep concept', 'Een concept met een tekst die op publicatie wacht.' );
+		$parked   = array(
+			'text'          => 'Tegengehouden.',
+			'conflict_text' => 'In Knabbel.',
 		);
-		update_post_meta(
-			$conflict_flag_id,
-			KnabbelWP\RADIO_PENDING_META,
-			array(
-				'text'          => 'Tegengehouden.',
-				'conflict_text' => 'In Knabbel.',
-				'is_breaking'   => true,
-			)
-		);
+		update_post_meta( $old_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op de run.' ) );
+		update_post_meta( $synced_id, KnabbelWP\RADIO_PENDING_META, $parked );
+		update_post_meta( $new_id, KnabbelWP\RADIO_PENDING_META, $parked + array( 'is_breaking' => true ) );
 		update_post_meta( $draft_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op publicatie.' ) );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same(
 			array( 1, 0, 1, 0 ),
-			array_map( $this->story_action_count( ... ), array( $pending_id, $conflict_id, $conflict_flag_id, $draft_id ) ),
+			array_map( $this->story_action_count( ... ), array( $old_id, $synced_id, $new_id, $draft_id ) ),
 			'The sweep must queue published choices and a parked conflict with a breaking flag, and leave drafts and a bare parked conflict to the editor.'
 		);
 	}

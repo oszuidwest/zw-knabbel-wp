@@ -284,11 +284,7 @@ function create_story( \WP_Post $post, array $state ): void {
 			record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
 			return;
 		}
-		$texts = array(
-			'text'       => $generated['text'],
-			'ai_text'    => $generated['text'],
-			'generation' => $generated['generation'],
-		);
+		$texts = $generated + array( 'ai_text' => $generated['text'] );
 	}
 
 	// A text written by hand before anything was generated has no AI text to compare with.
@@ -745,9 +741,10 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 	$state    = get_story_state( $post->ID );
 	$error    = get_story_sync_error( $state );
 	$attempts = $state['attempts'] ?? 0;
-	$pending  = get_radio_pending( $post->ID );
+	$wants    = post_wants_story( $post );
+	$pending  = $wants ? get_radio_pending( $post->ID ) : array();
 	// Radio text choices saved after the last error are new work, which a save of the post would not show.
-	if ( post_wants_story( $post ) && radio_pending_waits( $pending ) && ( null === $error || ( $pending['saved_at'] ?? '' ) > $error['occurred_at'] ) ) {
+	if ( radio_pending_waits( $pending ) && ( null === $error || ( $pending['saved_at'] ?? '' ) > $error['occurred_at'] ) ) {
 		return true;
 	}
 	// A run that gave up waits for the next save, unless the post was saved after it and the run of that save was missed.
@@ -755,7 +752,7 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 		return false;
 	}
 	$status = $state['status'] ?? '';
-	if ( ! post_wants_story( $post ) ) {
+	if ( ! $wants ) {
 		// A live story without a state was made by a run whose state write failed, so it is not an editor's choice.
 		return ( array() !== $state || $airing ) && StoryStatus::Deleted->value !== $status;
 	}

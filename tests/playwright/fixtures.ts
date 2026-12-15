@@ -1,10 +1,5 @@
 import { test as base, expect } from '@playwright/test';
 
-const allowedBrowserErrors = [
-    // WordPress admin navigation can skip Chrome View Transitions without affecting the page update.
-    /^pageerror: Transition was skipped$/,
-];
-
 export { expect };
 
 export const test = base.extend<{
@@ -14,7 +9,10 @@ export const test = base.extend<{
     // A test that provokes an error on purpose, such as a refused save, lists it here.
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures from the destructuring.
     expectedBrowserErrors: async ({}, use) => {
-        await use([]);
+        await use([
+            // WordPress admin navigation can skip Chrome View Transitions without affecting the page update.
+            /^pageerror: Transition was skipped$/,
+        ]);
     },
     assertNoBrowserErrors: [
         async ({ page, expectedBrowserErrors }, use) => {
@@ -35,10 +33,9 @@ export const test = base.extend<{
             expect(
                 errors.filter(
                     (error) =>
-                        ![
-                            ...allowedBrowserErrors,
-                            ...expectedBrowserErrors,
-                        ].some((pattern) => pattern.test(error)),
+                        !expectedBrowserErrors.some((pattern) =>
+                            pattern.test(error),
+                        ),
                 ),
                 'Unexpected browser JavaScript errors must be empty.',
             ).toEqual([]);
