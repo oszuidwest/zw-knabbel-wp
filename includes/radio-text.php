@@ -366,7 +366,6 @@ function radio_text_response( \WP_Post $post, array|null|\WP_Error $story, array
 	return array(
 		'story'        => is_wp_error( $story ) ? null : $story,
 		'pending'      => (object) array_intersect_key( $pending, array_flip( RADIO_PENDING_SHOWN ) ),
-		// Without the story the panel cannot tell whether saving would overwrite a newer text, so it offers no saving.
 		'story_error'  => is_wp_error( $story ) ? $story->get_error_message() : null,
 		'wants_story'  => $wants,
 		// A draft keeps its choices until publication, so only a post that can have a story waits for a run.
@@ -407,17 +406,16 @@ function radio_text_story( int $post_id ): array|null|\WP_Error {
  * The current text is the one still waiting to be sent, or else Babbel's.
  *
  * @since 2.4.0
- * @param \WP_REST_Request     $request     The request, with the base text the editor started from.
+ * @param string|null          $base_text   The text the editor started from.
  * @param array<string, mixed> $pending     The pending choices.
  * @param string|null          $babbel_text The story text in Babbel, or null without a story.
  * @return \WP_Error|null A 409 with the current text, or null when the change may go ahead.
  *
- * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
  * @phpstan-param RadioPending $pending
  */
-function radio_text_refusal( \WP_REST_Request $request, array $pending, ?string $babbel_text ): ?\WP_Error {
+function radio_text_refusal( ?string $base_text, array $pending, ?string $babbel_text ): ?\WP_Error {
 	$current = $pending['text'] ?? $babbel_text;
-	if ( radio_same_text( $request['base_text'], $current ) ) {
+	if ( radio_same_text( $base_text, $current ) ) {
 		return null;
 	}
 	return new \WP_Error(
@@ -486,14 +484,13 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 
 	$pending = fresh_radio_pending( $post->ID );
 	if ( $request['discard_text'] ) {
-		$matches = ! $request->has_param( 'base_text' ) || ( $pending['text'] ?? null ) === $request['base_text'];
-		if ( isset( $pending['conflict_text'] ) && $matches ) {
+		if ( isset( $pending['conflict_text'], $pending['text'] ) && $pending['text'] === $request['base_text'] ) {
 			$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
 		} elseif ( ! $request->has_param( 'is_breaking' ) ) {
 			return radio_text_response( $post, $story, $pending );
 		}
 	} elseif ( $request->has_param( 'text' ) ) {
-		$refused = radio_text_refusal( $request, $pending, $babbel_text );
+		$refused = radio_text_refusal( $request['base_text'], $pending, $babbel_text );
 		if ( null !== $refused ) {
 			return $refused;
 		}
@@ -536,7 +533,7 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 	}
 	$babbel_text = $story['text'] ?? null;
 	$before      = get_radio_pending( $post->ID );
-	$refused     = radio_text_refusal( $request, $before, $babbel_text );
+	$refused     = radio_text_refusal( $request['base_text'], $before, $babbel_text );
 	if ( null !== $refused ) {
 		return $refused;
 	}
@@ -563,7 +560,7 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 	if ( ! isset( $pending['text'] ) && isset( $before['text'] ) && ! isset( $before['conflict_text'] ) ) {
 		$babbel_text = $before['text'];
 	}
-	$refused = radio_text_refusal( $request, $pending, $babbel_text );
+	$refused = radio_text_refusal( $request['base_text'], $pending, $babbel_text );
 	if ( null !== $refused ) {
 		return $refused;
 	}

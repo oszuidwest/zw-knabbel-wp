@@ -606,24 +606,24 @@ msgstr ""
 msgid "This is not a post."
 msgstr "Dit is geen bericht."
 
-#: includes/radio-text.php:392
+#: includes/radio-text.php:391
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:425
+#: includes/radio-text.php:423
 msgid "The text changed since you opened it."
 msgstr "De tekst is gewijzigd sinds je hem opende."
 
-#: includes/radio-text.php:450
+#: includes/radio-text.php:448
 msgid "WordPress could not store your radio choices. Try again."
 msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
 
-#: includes/radio-text.php:529
+#: includes/radio-text.php:526
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 "Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
-#: includes/radio-text.php:549
+#: includes/radio-text.php:546
 msgid ""
 "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""

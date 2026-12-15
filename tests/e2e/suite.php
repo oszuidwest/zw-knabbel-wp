@@ -1849,11 +1849,8 @@ final class Knabbel_E2E_Suite {
 		$knabbel = 'In Knabbel aangepast door de nieuwslezer.';
 		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
 
-		$mine                = array(
-			'text'      => 'Mijn versie uit WordPress.',
-			'base_text' => $manual,
-		);
-		list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, $mine );
+		$mine                = 'Mijn versie uit WordPress.';
+		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, $mine, $manual );
 		$this->assert_same(
 			array( 409, $knabbel, array() ),
 			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id ) ),
@@ -1861,10 +1858,10 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// Overwriting saves again from the text the 409 showed.
-		list( $code ) = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'base_text' => $knabbel ) + $mine );
+		list( $code ) = $this->save_radio_text( $admin, $post_id, $mine, $data['data']['text'] );
 		$this->run_story( $post_id );
 		$this->assert_same(
-			array( 200, 'Mijn versie uit WordPress.' ),
+			array( 200, $mine ),
 			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'Overwriting must store the text, and the run must send it.'
 		);
@@ -1873,7 +1870,7 @@ final class Knabbel_E2E_Suite {
 		$next = 'Nog een versie uit WordPress.';
 		$this->assert_same( 409, $this->save_radio_text( $admin, $post_id, $next, $manual )[0], 'Reject a stale base after the run.' );
 		// The panel that saved takes its text as the new base.
-		list( $code ) = $this->save_radio_text( $admin, $post_id, $next, 'Mijn versie uit WordPress.' );
+		list( $code ) = $this->save_radio_text( $admin, $post_id, $next, $mine );
 		$this->run_story( $post_id );
 		$this->assert_same(
 			array( 200, $next ),
@@ -2055,9 +2052,11 @@ final class Knabbel_E2E_Suite {
 			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
 		);
 
-		// The old notice still names the first edit, even though a different edit is now parked.
-		list( $code, $data ) = $this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
-		$this->assert_same( array( 200, 'Tweede opslag.' ), array( $code, $data['pending']['text'] ?? null ), 'Keep a newer parked edit.' );
+		// Both a missing base and the base of an older parked text leave this revision in place.
+		foreach ( array( array( 'discard_text' => true ), $discard ) as $stale ) {
+			list( $code, $data ) = $this->radio_text_request( $editor_b, 'PUT', $post_id, $stale );
+			$this->assert_same( array( 200, 'Tweede opslag.' ), array( $code, $data['pending']['text'] ?? null ), 'Keep a newer parked edit.' );
+		}
 		// The other way out: keep Babbel's text.
 		$discard['base_text'] = 'Tweede opslag.';
 		list( $code )         = $this->radio_text_request( $editor_a, 'PUT', $post_id, $discard );
@@ -2132,7 +2131,8 @@ final class Knabbel_E2E_Suite {
 
 		// Generating is limited per editor and post.
 		// Four recent attempts and one outside the window leave room for one generation.
-		$now = time();
+		$calls = (int) get_option( 'knabbel_e2e_ai_call_count' );
+		$now   = time();
 		set_transient( 'knabbel_gen_times_' . $admin . '_' . $post_id, array( $now - 70, $now - 20, $now - 15, $now - 10, $now - 5 ), MINUTE_IN_SECONDS );
 		list( $allowed ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
 		list( $limited ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
@@ -2140,14 +2140,13 @@ final class Knabbel_E2E_Suite {
 
 		// Publication must reuse the generation even though its record omits the long article.
 		$pending = KnabbelWP\get_radio_pending( $post_id );
-		$calls   = (int) get_option( 'knabbel_e2e_ai_call_count' );
 		$this->assert_same(
 			array( self::GENERATED_TEXT, 1, false ),
 			array( $pending['text'] ?? null, $pending['generation']['version'] ?? null, isset( $pending['generation']['article'] ) ),
 			'The long article must keep its generated text and record without the article.'
 		);
 		$this->publish_and_process( $post_id );
-		$this->assert_same( $calls, (int) get_option( 'knabbel_e2e_ai_call_count' ), 'Reuse the generated text when publishing the long article.' );
+		$this->assert_same( $calls + 1, (int) get_option( 'knabbel_e2e_ai_call_count' ), 'Only the allowed generation may call the AI.' );
 		$this->assert_story_status( $post_id, StoryStatus::Sent, 'The long article must have been sent.' );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
 		$this->record_in_babbel( $story_id );
@@ -2180,6 +2179,7 @@ final class Knabbel_E2E_Suite {
 		try {
 			list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => false ) );
 			$this->assert_same( array( 200, false ), array( $code, $data['pending']['is_breaking'] ?? null ), 'Keep breaking while Babbel is down.' );
+			$this->assert_same( true, ! empty( $data['story_error'] ), 'The panel needs the outage warning to disable text editing.' );
 			$this->assert_same( 503, $this->save_radio_text( $admin, $post_id, 'Nieuwe tekst.', self::GENERATED_TEXT )[0], 'Text needs a Babbel read.' );
 			$this->run_story( $post_id );
 		} finally {

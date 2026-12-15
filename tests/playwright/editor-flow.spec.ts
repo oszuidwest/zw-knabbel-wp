@@ -471,27 +471,22 @@ test.describe
             });
             await expect(useCurrent).toBeVisible();
             const latest = 'De laatste versie van mijn collega.';
-            await colleagueSaves(latest, colleague);
-            await panel
-                .getByRole('button', { name: 'Overwrite with my text' })
-                .click();
-            await expect(panel.locator('blockquote')).toHaveText(latest);
+            const latestInfo = await colleagueSaves(latest, colleague);
             const radioPath = /radio-text(?:[?&]|$)/;
-            let reads = 0;
+            const [retry] = await Promise.all([
+                page.waitForRequest(radioPath),
+                panel
+                    .getByRole('button', { name: 'Overwrite with my text' })
+                    .click(),
+            ]);
+            expect(retry.postDataJSON().base_text).toBe(colleague);
+            await expect(panel.locator('blockquote')).toHaveText(latest);
+            // E2E-026 covers parking. Give the successful read a parked notice.
+            latestInfo.pending.conflict_text = 'Herzien in Knabbel.';
+            const replies = [{ story_error: 'Babbel unavailable' }, latestInfo];
             await page.route(
                 radioPath,
-                async (route) => {
-                    if (++reads === 1) {
-                        return route.fulfill({
-                            json: { story_error: 'Babbel unavailable' },
-                        });
-                    }
-                    // E2E-026 covers parking. Give the successful read a parked notice.
-                    const response = await route.fetch();
-                    const json = await response.json();
-                    json.pending.conflict_text = 'Herzien in Knabbel.';
-                    await route.fulfill({ response, json });
-                },
+                (route) => route.fulfill({ json: replies.shift() }),
                 { times: 2 },
             );
             await useCurrent.click();
