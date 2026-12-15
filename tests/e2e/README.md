@@ -13,7 +13,7 @@ Prerequisites:
 - Docker with Docker Compose
 - Composer dependencies installed in this plugin repository
 - Node.js dependencies and the Playwright Chromium browser installed
-- A local `zwfm-babbel` checkout, v1.1.0 or later (restores check `delete_event_id`)
+- A local `zwfm-babbel` checkout, v1.3.0 or later (Babbel creates its own schema)
 
 From the plugin root:
 
@@ -24,9 +24,9 @@ npx playwright install --with-deps chromium
 BABBEL_PATH=../zwfm-babbel tests/e2e/run.sh
 ```
 
-`BABBEL_PATH` must contain Babbel's `Dockerfile`,
-`migrations/001_complete_schema.sql` and `tests/fixtures/dev-admin.sql`, which
-adds the `admin`/`admin` login the suite uses. The runner creates a unique Compose
+`BABBEL_PATH` must contain Babbel's `Dockerfile` and
+`tests/fixtures/dev-admin.sql`, which adds the `admin`/`admin` login the suite
+uses once Babbel has created its schema. The runner creates a unique Compose
 project, removes it after the run, and writes combined container logs to
 `tests/e2e/artifacts/docker.log` on failure.
 

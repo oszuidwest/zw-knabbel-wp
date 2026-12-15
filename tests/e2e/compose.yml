@@ -69,13 +69,10 @@ services:
       TZ: Europe/Amsterdam
     tmpfs:
       - /var/lib/mysql
-    volumes:
-      - ${BABBEL_PATH:?Set BABBEL_PATH to a zwfm-babbel checkout}/migrations/001_complete_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ${BABBEL_PATH:?Set BABBEL_PATH to a zwfm-babbel checkout}/tests/fixtures/dev-admin.sql:/docker-entrypoint-initdb.d/02-dev-admin.sql:ro
     healthcheck:
       test:
         - CMD-SHELL
-        - "mysql --host=127.0.0.1 --user=babbel --password=babbel --database=babbel --execute='SELECT 1 FROM users LIMIT 1'"
+        - "mysql --host=127.0.0.1 --user=babbel --password=babbel --database=babbel --execute='SELECT 1'"
       interval: 2s
       timeout: 5s
       retries: 30

@@ -12,7 +12,7 @@ if [[ -z "$babbel_path" ]]; then
 fi
 
 babbel_path=$(cd "$babbel_path" && pwd)
-if [[ ! -f "$babbel_path/Dockerfile" || ! -f "$babbel_path/migrations/001_complete_schema.sql" || ! -f "$babbel_path/tests/fixtures/dev-admin.sql" ]]; then
+if [[ ! -f "$babbel_path/Dockerfile" || ! -f "$babbel_path/tests/fixtures/dev-admin.sql" ]]; then
 	echo "BABBEL_PATH is not a usable zwfm-babbel checkout: $babbel_path" >&2
 	exit 2
 fi
@@ -107,6 +107,8 @@ rm -rf "$artifact_dir"
 
 echo "Starting isolated WordPress and Babbel services..."
 "${compose[@]}" up --detach --build --wait --wait-timeout 240 babbel wordpress
+# Babbel creates its schema at startup; the admin login goes in after that.
+"${compose[@]}" exec -T babbel-db mysql --user=babbel --password=babbel babbel <"$babbel_path/tests/fixtures/dev-admin.sql"
 
 wordpress_address=$("${compose[@]}" port wordpress 80)
 babbel_address=$("${compose[@]}" port babbel 8080)
