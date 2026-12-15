@@ -60,16 +60,19 @@ function get_radio_pending( int $post_id ): array {
  * @since 2.4.0
  * @param int                  $post_id Post ID.
  * @param array<string, mixed> $pending The pending choices; an empty array removes them.
+ * @return bool Whether the requested choices are stored.
  *
  * @phpstan-param RadioPending $pending
  */
-function save_radio_pending( int $post_id, array $pending ): void {
+function save_radio_pending( int $post_id, array $pending ): bool {
+	if ( get_radio_pending( $post_id ) === $pending ) {
+		return true;
+	}
 	if ( array() === $pending ) {
-		delete_post_meta( $post_id, RADIO_PENDING_META );
-		return;
+		return delete_post_meta( $post_id, RADIO_PENDING_META );
 	}
 	// update_post_meta() unslashes the value, which would drop backslashes from the text.
-	update_post_meta( $post_id, RADIO_PENDING_META, wp_slash( $pending ) );
+	return false !== update_post_meta( $post_id, RADIO_PENDING_META, wp_slash( $pending ) );
 }
 
 /**
@@ -466,16 +469,19 @@ function radio_text_refusal( \WP_REST_Request $request, array $pending, ?string 
  * @param \WP_Post                            $post  The post.
  * @param array<string, mixed>|null|\WP_Error $story The story as read at the start of the request.
  * @param array<string, mixed>                $next  The choices to store.
- * @return array<string, mixed> The panel data.
+ * @return array<string, mixed>|\WP_Error The panel data or a storage error.
  *
  * @phpstan-param RadioPending $next
  */
-function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, array $next ): array {
+function radio_text_store( \WP_Post $post, array|null|\WP_Error $story, array $next ): array|\WP_Error {
 	unset( $next['saved_at'] );
 	if ( array() !== $next ) {
 		$next['saved_at'] = current_time( 'mysql' );
 	}
-	save_radio_pending( $post->ID, $next );
+	if ( ! save_radio_pending( $post->ID, $next ) ) {
+		$message = __( 'WordPress could not store your radio choices. Try again.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'knabbel_radio_text_not_saved', $message, array( 'status' => 500 ) );
+	}
 
 	// A post that cannot have a story yet keeps its choices until publication.
 	if ( array() !== $next && post_wants_story( $post ) ) {

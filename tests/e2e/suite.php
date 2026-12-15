@@ -1771,15 +1771,7 @@ final class Knabbel_E2E_Suite {
 		);
 
 		$edited              = 'De redactie heeft deze radiotekst in WordPress herschreven.';
-		list( $code, $data ) = $this->radio_text_request(
-			$admin,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => $edited,
-				'base_text' => self::GENERATED_TEXT,
-			)
-		);
+		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
 		$this->assert_same(
 			array( 200, $edited, self::GENERATED_TEXT ),
 			array( $code, $data['pending']['text'] ?? null, $this->get_babbel_story( $story_id )['text'] ?? null ),
@@ -1938,15 +1930,7 @@ final class Knabbel_E2E_Suite {
 		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $post_id, $colleague ): false|array|WP_Error {
 			if ( 'https://api.openai.com/v1/responses' === $url ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
-				$this->radio_text_request(
-					$editor_b,
-					'PUT',
-					$post_id,
-					array(
-						'text'      => $colleague,
-						'base_text' => self::GENERATED_TEXT,
-					)
-				);
+				$this->save_radio_text( $editor_b, $post_id, $colleague, self::GENERATED_TEXT );
 			}
 			return $pre;
 		};
@@ -1987,24 +1971,8 @@ final class Knabbel_E2E_Suite {
 		get_userdata( $editor_b )->set_role( 'editor' );
 
 		// Both opened the panel on the AI text. A saves first; the run has not happened yet.
-		$this->radio_text_request(
-			$editor_a,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Versie van redacteur A.',
-				'base_text' => self::GENERATED_TEXT,
-			)
-		);
-		list( $code, $data ) = $this->radio_text_request(
-			$editor_b,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Versie van redacteur B.',
-				'base_text' => self::GENERATED_TEXT,
-			)
-		);
+		$this->save_radio_text( $editor_a, $post_id, 'Versie van redacteur A.', self::GENERATED_TEXT );
+		list( $code, $data ) = $this->save_radio_text( $editor_b, $post_id, 'Versie van redacteur B.', self::GENERATED_TEXT );
 		$this->assert_same(
 			array( 409, 'Versie van redacteur A.', 'Versie van redacteur A.' ),
 			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
@@ -2050,26 +2018,10 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
-		$this->radio_text_request(
-			$editor_a,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Eerste opslag.',
-				'base_text' => 'Versie van redacteur A.',
-			)
-		);
+		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', 'Versie van redacteur A.' );
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
 		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
-		list( $code )   = $this->radio_text_request(
-			$editor_a,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Tweede opslag.',
-				'base_text' => 'Eerste opslag.',
-			)
-		);
+		list( $code )   = $this->save_radio_text( $editor_a, $post_id, 'Tweede opslag.', 'Eerste opslag.' );
 		$writes         = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
 		list( , $data ) = $this->radio_text_request( $editor_a, 'GET', $post_id );
 		$this->assert_same(
@@ -2118,15 +2070,7 @@ final class Knabbel_E2E_Suite {
 		sleep( 1 );
 		list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
 		$this->assert_same( 200, $code, 'Generating for a deleted story must work.' );
-		$this->radio_text_request(
-			$admin,
-			'PUT',
-			$post_id,
-			array(
-				'text'      => 'Hersteld met een nieuwe tekst.',
-				'base_text' => self::GENERATED_TEXT,
-			)
-		);
+		$this->save_radio_text( $admin, $post_id, 'Hersteld met een nieuwe tekst.', self::GENERATED_TEXT );
 
 		add_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
 		$this->run_story( $post_id );
@@ -2237,6 +2181,27 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must take the recording: ' . wp_remote_retrieve_body( $response ) );
+	}
+
+	/**
+	 * Saves a text from the version the editor saw.
+	 *
+	 * @param int         $user_id   Editor ID.
+	 * @param int         $post_id   Post ID.
+	 * @param string      $text      New text.
+	 * @param string|null $base_text Text the editor started from, or null for none.
+	 * @return array{0: int, 1: array<string, mixed>} REST status and response data.
+	 */
+	private function save_radio_text( int $user_id, int $post_id, string $text, ?string $base_text ): array {
+		return $this->radio_text_request(
+			$user_id,
+			'PUT',
+			$post_id,
+			array(
+				'text'      => $text,
+				'base_text' => $base_text,
+			)
+		);
 	}
 
 	/**
