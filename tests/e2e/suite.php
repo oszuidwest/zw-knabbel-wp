@@ -1938,7 +1938,6 @@ final class Knabbel_E2E_Suite {
 		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $post_id, $colleague ): false|array|WP_Error {
 			if ( 'https://api.openai.com/v1/responses' === $url ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
-				$generating_as = get_current_user_id();
 				$this->radio_text_request(
 					$editor_b,
 					'PUT',
@@ -1948,7 +1947,6 @@ final class Knabbel_E2E_Suite {
 						'base_text' => self::GENERATED_TEXT,
 					)
 				);
-				wp_set_current_user( $generating_as );
 			}
 			return $pre;
 		};
@@ -2039,8 +2037,9 @@ final class Knabbel_E2E_Suite {
 			'PUT',
 			$post_id,
 			array(
-				'text'      => 'Versie van redacteur A.',
-				'base_text' => 'Versie van redacteur A.',
+				'text'          => 'Versie van redacteur A.',
+				'base_text'     => 'Versie van redacteur A.',
+				'seen_conflict' => $knabbel,
 			)
 		);
 		$this->run_story( $post_id );
@@ -2153,9 +2152,7 @@ final class Knabbel_E2E_Suite {
 		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst randgevallen', 'Een artikel voor de randgevallen van het paneel.' );
 		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
 
-		// A recorded story; Knabbel sets a voice before a newsreader records.
-		$this->update_in_babbel( $story_id, array( 'voice_id' => $this->create_babbel_voice( 'E2E Inspreker' ) ) );
-		$this->upload_audio_in_babbel( $story_id );
+		$this->record_in_babbel( $story_id );
 		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
 		$this->assert_same( true, $data['story']['has_audio'] ?? null, 'The panel must know the story was recorded.' );
 
@@ -2205,11 +2202,16 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Uploads a second of tone as the story's audio, as a newsreader recording in Knabbel would.
+	 * Assigns a newsreader and uploads a second of tone as their recording in Knabbel.
 	 *
 	 * @param string $story_id Story ID.
 	 */
-	private function upload_audio_in_babbel( string $story_id ): void {
+	private function record_in_babbel( string $story_id ): void {
+		$response = $this->babbel_request( 'POST', '/voices', array( 'name' => 'E2E Inspreker' ) );
+		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must create the voice: ' . wp_remote_retrieve_body( $response ) );
+		$voice_id = (int) ( json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? 0 );
+		$this->update_in_babbel( $story_id, array( 'voice_id' => $voice_id ) );
+
 		$rate    = 48000;
 		$samples = '';
 		for ( $i = 0; $i < $rate; ++$i ) {
@@ -2218,7 +2220,6 @@ final class Knabbel_E2E_Suite {
 		$format = pack( 'VvvVVvv', 16, 1, 1, $rate, $rate * 2, 2, 16 );
 		$wav    = 'RIFF' . pack( 'V', 36 + strlen( $samples ) ) . 'WAVEfmt ' . $format . 'data' . pack( 'V', strlen( $samples ) ) . $samples;
 
-		$this->babbel_request( 'GET', '/sessions/current' );
 		$boundary = 'knabbel' . wp_generate_password( 12, false );
 		$part     = "Content-Disposition: form-data; name=\"audio\"; filename=\"opname.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
 		$body     = "--{$boundary}\r\n{$part}{$wav}\r\n--{$boundary}--\r\n";
@@ -2249,6 +2250,7 @@ final class Knabbel_E2E_Suite {
 	 * @return array{0: int, 1: array<string, mixed>} The status and the response data as JSON would give it.
 	 */
 	private function radio_text_request( int $user_id, string $method, int $post_id, array $body = array(), string $suffix = '' ): array {
+		$previous_user = get_current_user_id();
 		wp_set_current_user( $user_id );
 		try {
 			$rest = new WP_REST_Request( $method, "/knabbel/v1/posts/{$post_id}/radio-text{$suffix}" );
@@ -2259,20 +2261,8 @@ final class Knabbel_E2E_Suite {
 			$data     = json_decode( (string) wp_json_encode( rest_get_server()->response_to_data( $response, false ) ), true );
 			return array( $response->get_status(), is_array( $data ) ? $data : array() );
 		} finally {
-			wp_set_current_user( 0 );
+			wp_set_current_user( $previous_user );
 		}
-	}
-
-	/**
-	 * Creates a voice in Babbel, as Knabbel would.
-	 *
-	 * @param string $name Voice name.
-	 * @return int The voice ID.
-	 */
-	private function create_babbel_voice( string $name ): int {
-		$response = $this->babbel_request( 'POST', '/voices', array( 'name' => $name ) );
-		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must create the voice: ' . wp_remote_retrieve_body( $response ) );
-		return (int) ( json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? 0 );
 	}
 
 	/**

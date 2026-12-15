@@ -168,17 +168,13 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'A text saved before the story existed keeps having no base.'
 	);
 	$ensure( 'B1' === KnabbelWP\radio_base_for_save( array( 'is_breaking' => true ), 'B1' ), 'Without a waiting text the base is Babbel\'s text now.' );
-	$ensure(
-		'K' === KnabbelWP\radio_base_for_save(
-			array(
-				'text'          => 'T1',
-				'base_text'     => 'B0',
-				'conflict_text' => 'K',
-			),
-			'B2'
-		),
-		'Settling a parked conflict counts from the Babbel text the editor was shown.'
+	$parked = array(
+		'text'          => 'T1',
+		'base_text'     => 'B0',
+		'conflict_text' => 'K2',
 	);
+	$ensure( 'B0' === KnabbelWP\radio_base_for_save( $parked, 'K2' ), 'An ordinary save must not accept an unseen conflict.' );
+	$ensure( 'K1' === KnabbelWP\radio_base_for_save( $parked, 'K2', 'K1' ), 'Settling a parked conflict counts from the Babbel text the editor was shown.' );
 
 	echo "Radio text tests passed.\n";
 } )();

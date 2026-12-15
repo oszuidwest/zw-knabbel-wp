@@ -150,6 +150,7 @@
         const saved = current ?? '';
         const value = draft?.value ?? saved;
         const baseText = draft === null ? current : draft.base;
+        const guard = { base_text: baseText, seen_conflict: parked };
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
         const canSendText = !textLocked && value.trim() !== '';
@@ -200,7 +201,7 @@
             send('save', {
                 path,
                 method: 'PUT',
-                data: { text: value, base_text: baseText },
+                data: { text: value, ...guard },
             });
         };
 
@@ -215,7 +216,7 @@
             send('generate', {
                 path: `${path}/generate`,
                 method: 'POST',
-                data: { base_text: baseText },
+                data: guard,
             });
         };
 

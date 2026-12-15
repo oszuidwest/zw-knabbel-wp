@@ -140,15 +140,16 @@ function radio_same_text( ?string $a, ?string $b ): bool {
  * was shown. Otherwise it is Babbel's text now.
  *
  * @since 2.4.0
- * @param array<string, mixed> $pending     The pending choices before the save.
- * @param string|null          $babbel_text The story text in Babbel now, or null without a story.
+ * @param array<string, mixed> $pending       The pending choices before the save.
+ * @param string|null          $babbel_text   The story text in Babbel now, or null without a story.
+ * @param string|null          $seen_conflict The held-back Babbel text shown to the editor, if any.
  * @return string|null The base text.
  *
  * @phpstan-param RadioPending $pending
  */
-function radio_base_for_save( array $pending, ?string $babbel_text ): ?string {
-	if ( isset( $pending['conflict_text'] ) ) {
-		return $pending['conflict_text'];
+function radio_base_for_save( array $pending, ?string $babbel_text, ?string $seen_conflict = null ): ?string {
+	if ( isset( $pending['conflict_text'], $seen_conflict ) ) {
+		return $seen_conflict;
 	}
 	return isset( $pending['text'] ) ? $pending['base_text'] ?? null : $babbel_text;
 }
@@ -283,11 +284,12 @@ function radio_text_register_routes(): void {
 	);
 	$guard_args = array(
 		// The text the editor started from: the pending one, or Babbel's; null when there was none.
-		'base_text' => array(
+		'base_text'     => array(
 			'type'     => array( 'string', 'null' ),
 			'required' => false,
 		),
-		'force'     => array(
+		'seen_conflict' => array( 'type' => 'string' ),
+		'force'         => array(
 			'type'    => 'boolean',
 			'default' => false,
 		),
@@ -516,7 +518,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 		if ( null !== $refused ) {
 			return $refused;
 		}
-		$pending['base_text'] = radio_base_for_save( $pending, $babbel_text );
+		$pending['base_text'] = radio_base_for_save( $pending, $babbel_text, $request['seen_conflict'] );
 		$pending['text']      = (string) $request['text'];
 		unset( $pending['conflict_text'] );
 	}
@@ -578,7 +580,7 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 	if ( null !== $refused ) {
 		return $refused;
 	}
-	$pending['base_text']    = radio_base_for_save( $pending, $babbel_text );
+	$pending['base_text']    = radio_base_for_save( $pending, $babbel_text, $request['seen_conflict'] );
 	$pending['text']         = $generated['text'];
 	$pending['ai_text']      = $generated['text'];
 	$pending['generation']   = $generated['generation'];
