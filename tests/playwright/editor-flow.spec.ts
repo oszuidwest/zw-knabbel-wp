@@ -348,6 +348,7 @@ test.describe
             );
             const story = await getBabbelStory(storyID);
             await expect(waiting).toHaveCount(0);
+            await expect(panel.getByLabel('Breaking news')).toBeChecked();
             expect(story.text).toBe(editedText);
             expect(story.is_breaking).toBe(true);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
