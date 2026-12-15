@@ -1532,6 +1532,19 @@ final class Knabbel_E2E_Suite {
 			),
 			'The radio choices of an old story must be refused before they wait or spend a generation.'
 		);
+		$parked = array(
+			'text'          => 'Een tekst van voor het oude verhaal.',
+			'base_text'     => 'Eerder in Babbel.',
+			'conflict_text' => 'Later in Babbel.',
+		);
+		KnabbelWP\save_radio_pending( $old_id, $parked );
+		$discard      = array(
+			'discard_text'  => true,
+			'base_text'     => $parked['text'],
+			'seen_conflict' => $parked['conflict_text'],
+		);
+		list( $code ) = $this->radio_text_request( $admin, 'PUT', $old_id, $discard );
+		$this->assert_same( array( 200, array() ), array( $code, KnabbelWP\get_radio_pending( $old_id ) ), 'A held-back text must stay discardable.' );
 		$this->assert_babbel_response_code( 200, 'GET', '/stories/' . $old_story );
 		update_post_meta( $old_id, self::SEND_TO_BABBEL_META_KEY, 0 );
 		$this->assert_same(
