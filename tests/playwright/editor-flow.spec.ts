@@ -270,7 +270,9 @@ test.describe
             await expect(panel.locator('.knabbel-story-badge')).toHaveText(
                 'Draft',
             );
-            await expect(panel).toContainText('Words: 2 (guideline: 65)');
+            await expect(textarea).toHaveAccessibleDescription(
+                /Words: 2 \(guideline: 65\)/,
+            );
 
             // The newsreader is Knabbel's choice, so the box offers none.
             await expect(
@@ -301,7 +303,8 @@ test.describe
             // The toggle shows the saved state, so it turns on once the choice is stored.
             await panel.getByLabel('Breaking news').click();
             await expect(panel.getByLabel('Breaking news')).toBeChecked();
-            await expect(panel).toContainText('Waiting to be sent to Babbel.');
+            const waiting = panel.getByText('Waiting to be sent to Babbel.');
+            await expect(waiting).toBeVisible();
             await expect(
                 panel.getByRole('button', { name: 'Reload' }),
             ).toBeVisible();
@@ -334,6 +337,7 @@ test.describe
                 'sent',
             );
             const story = await getBabbelStory(storyID);
+            await expect(waiting).toHaveCount(0);
             expect(story.text).toBe(editedText);
             expect(story.is_breaking).toBe(true);
             expect(story.metadata?.original_speech_text).toBe(generatedText);

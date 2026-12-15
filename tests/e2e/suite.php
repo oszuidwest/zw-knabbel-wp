@@ -1884,7 +1884,8 @@ final class Knabbel_E2E_Suite {
 
 		list( $empty ) = $this->radio_text_request( $admin, 'POST', $post_id, array(), '/generate' );
 		$this->assert_same( array( 400, $before ), array( $empty, $calls() ), 'An empty article must be refused without an AI call.' );
-		$this->update_post( $post_id, array( 'post_content' => 'Een concept waarvan de redactie vooraf de radiotekst laat maken.' ) );
+		$article = 'Een concept waarvan de redactie vooraf de radiotekst laat maken.';
+		$this->update_post( $post_id, array( 'post_content' => $article ) );
 		list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
 		$this->assert_same(
 			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, null, false, $before + 1, 0 ),
@@ -1915,11 +1916,7 @@ final class Knabbel_E2E_Suite {
 		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
 		$keys           = array_keys( $data['pending'] ?? array() );
 		sort( $keys );
-		$this->assert_same(
-			array( array( 'ai_text', 'is_breaking', 'text' ), true ),
-			array( $keys, isset( KnabbelWP\get_radio_pending( $post_id )['generation'] ) ),
-			'The panel must get the text, AI text and breaking flag, while the generation record stays in WordPress.'
-		);
+		$this->assert_same( array( 'ai_text', 'is_breaking', 'text' ), $keys, 'The panel must get only the text, AI text and breaking flag.' );
 		$this->publish_and_process( $post_id );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
 		$story    = $this->get_babbel_story( $story_id );
@@ -1928,6 +1925,7 @@ final class Knabbel_E2E_Suite {
 			array( $story['text'] ?? null, $story['metadata']['original_speech_text'] ?? null, $calls(), KnabbelWP\get_radio_pending( $post_id ) ),
 			'The story must get the rewritten text and the AI text it came from, without generating again.'
 		);
+		$this->assert_same( $article, $story['metadata']['generation']['article'] ?? null, 'The created story must retain the generation source.' );
 		$this->assert_same( true, $story['is_breaking'] ?? null, 'Creating the story must send the breaking flag set on the draft.' );
 
 		$waiting = 'Al opgeslagen en nog niet verstuurd.';

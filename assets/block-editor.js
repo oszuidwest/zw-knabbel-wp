@@ -395,7 +395,7 @@
                 rows: 6,
                 maxLength: info.max_length,
                 disabled: textLocked,
-                'aria-describedby': 'knabbel-radio-help',
+                'aria-describedby': 'knabbel-radio-help knabbel-wordcount',
                 onChange: (event) => {
                     // An overwrite offered for the text before this change would send that text.
                     setConflict(null);
@@ -417,6 +417,7 @@
                 el(
                     'span',
                     {
+                        id: 'knabbel-wordcount',
                         className:
                             count > info.word_limit
                                 ? 'knabbel-wordcount is-over'
