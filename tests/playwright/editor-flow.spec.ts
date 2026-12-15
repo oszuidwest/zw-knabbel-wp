@@ -317,10 +317,14 @@ test.describe
                 'Recorded',
             );
             const save = panel.getByRole('button', { name: 'Save text' });
-            await Promise.all([
-                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+            const [warning] = await Promise.all([
+                page.waitForEvent('dialog').then(async (dialog) => {
+                    await dialog.dismiss();
+                    return dialog.message();
+                }),
                 save.click(),
             ]);
+            expect(warning).toContain('differ from the recording');
             await expect(save).toBeEnabled();
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.accept()),
@@ -479,13 +483,15 @@ test.describe
             const latest = 'De laatste versie van mijn collega.';
             const latestInfo = await colleagueSaves(latest, colleague);
             const radioPath = /radio-text(?:[?&]|$)/;
-            const [retry] = await Promise.all([
-                page.waitForRequest(radioPath),
-                panel
-                    .getByRole('button', { name: 'Overwrite with my text' })
-                    .click(),
-            ]);
-            expect(retry.postDataJSON().base_text).toBe(colleague);
+            const clickAction = async (label: string) => {
+                const [request] = await Promise.all([
+                    page.waitForRequest(radioPath),
+                    panel.getByRole('button', { name: label }).click(),
+                ]);
+                return request.postDataJSON();
+            };
+            const retry = await clickAction('Overwrite with my text');
+            expect(retry.base_text).toBe(colleague);
             await expect(panel.locator('blockquote')).toHaveText(latest);
             // E2E-026 covers parking. Give the successful read a parked notice.
             latestInfo.pending.conflict_text = 'Herzien in Knabbel.';
@@ -500,13 +506,6 @@ test.describe
             await expect(textarea).toHaveValue(mine);
             await useCurrent.click();
             await expect(textarea).toHaveValue(latest);
-            const clickAction = async (label: string) => {
-                const [request] = await Promise.all([
-                    page.waitForRequest(radioPath),
-                    panel.getByRole('button', { name: label }).click(),
-                ]);
-                return request.postDataJSON();
-            };
             const expected = { discard_text: true, base_text: latest };
             expect(await clickAction('Use the Babbel text')).toEqual(expected);
             await expect(panel.locator('blockquote')).toHaveCount(0);
@@ -531,6 +530,9 @@ test.describe
             await expect(panel.locator('blockquote')).toHaveText(
                 latestInfo.pending.text,
             );
+            await textarea.fill(revised);
+            expect(await clickAction('Use the Babbel text')).toEqual(expected);
+            await expect(textarea).toHaveValue(latestInfo.pending.text);
         });
 
         test('de Radionieuws-meta box staat alleen bij berichten', async ({

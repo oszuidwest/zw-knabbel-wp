@@ -76,8 +76,8 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'An unset breaking flag must be sent.'
 	);
 
-	$regenerated = KnabbelWP\radio_send_plan( $generated + array( 'base_text' => 'Oud.' ), 'Oud.', $metadata )['fields'];
-	$ensure( 'Gegenereerd.' === $regenerated['text'], 'A new generation must send its text.' );
+	$regenerated = KnabbelWP\radio_send_plan( $generated_edit, 'Oud.', $metadata )['fields'];
+	$ensure( $generated_edit['text'] === $regenerated['text'], 'A generation edited before the run must send the edited text.' );
 	$expected_metadata                         = $metadata;
 	$expected_metadata['original_speech_text'] = $generated['ai_text'];
 	$expected_metadata['generation']           = $generation;
