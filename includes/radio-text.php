@@ -253,7 +253,7 @@ function radio_text_conflict( ?string $base_text, ?string $current ): ?\WP_Error
  */
 function radio_text_suggestion( int $post_id, string $text ): ?array {
 	$suggestion = get_transient( 'knabbel_suggestion_' . get_current_user_id() . '_' . $post_id );
-	return is_array( $suggestion ) && radio_same_text( $text, $suggestion['original_speech_text'] ) ? $suggestion : null;
+	return is_array( $suggestion ) && $text === $suggestion['original_speech_text'] ? $suggestion : null;
 }
 
 /**
@@ -325,7 +325,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
  * run when the post wants one.
  *
  * A run that creates the story holds the post lock and reads the choices, so a
- * save waits until it is done.
+ * save waits until it is done, and is refused when that run made the story.
  *
  * @since 2.4.0
  * @param \WP_Post         $post    The post.
@@ -337,6 +337,10 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 function radio_text_prepare( \WP_Post $post, \WP_REST_Request $request ): array|\WP_Error {
 	$result = null;
 	$store  = static function () use ( $post, $request, &$result ): void {
+		wp_cache_delete( $post->ID, 'post_meta' );
+		if ( '' !== (string) ( get_story_state( $post->ID )['story_id'] ?? '' ) ) {
+			return;
+		}
 		$pending = get_radio_pending( $post->ID );
 		$next    = $pending;
 		if ( $request->has_param( 'text' ) ) {
@@ -365,7 +369,7 @@ function radio_text_prepare( \WP_Post $post, \WP_REST_Request $request ): array|
 		$result = radio_text_response( $post, null );
 	};
 
-	if ( ! with_post_lock( $post->ID, $store ) ) {
+	if ( ! with_post_lock( $post->ID, $store ) || null === $result ) {
 		$message = __( 'The story is being made in Babbel. Try again in a moment.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_busy', $message, array( 'status' => 409 ) );
 	}

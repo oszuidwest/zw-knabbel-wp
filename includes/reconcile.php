@@ -281,28 +281,22 @@ function create_story( \WP_Post $post, array $state ): void {
 		return;
 	}
 	if ( null !== $generated ) {
-		$radio = array(
-			'text'     => $generated['text'],
-			'metadata' => array(
-				'original_speech_text' => $generated['text'],
-				'generation'           => $generated['generation'],
-			),
-		) + $radio;
+		$radio['text']     = $generated['text'];
+		$radio['metadata'] = array(
+			'original_speech_text' => $generated['text'],
+			'generation'           => $generated['generation'],
+		);
 	}
 
-	$window     = story_window( $post );
 	$story_data = array(
 		'title'        => $post->post_title,
 		'text'         => $radio['text'],
-		'start_date'   => $window['start_date'],
-		'end_date'     => $window['end_date'],
 		'status'       => get_plugin_settings()['default_status'],
-		'weekdays'     => $window['weekdays'],
 		// A text written by hand has no AI text to compare with.
 		'metadata'     => array( 'wordpress_id' => $post_id ) + ( $radio['metadata'] ?? array() ),
 		'external_id'  => (string) $post_id,
 		'external_url' => story_external_url( $post_id ),
-	);
+	) + story_window( $post );
 	if ( isset( $radio['is_breaking'] ) ) {
 		$story_data['is_breaking'] = $radio['is_breaking'];
 	}

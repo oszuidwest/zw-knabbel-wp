@@ -1942,6 +1942,26 @@ final class Knabbel_E2E_Suite {
 		}
 		$this->assert_same( array( 409, 'knabbel_radio_text_busy' ), array( $code, $data['code'] ?? null ), 'A save must wait while a run holds the post.' );
 
+		// A run that made the story just before the save took the post; this request still has the old state cached.
+		KnabbelWP\get_story_state( $post_id );
+		$other = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$other->insert(
+			$wpdb->postmeta,
+			array(
+				'post_id'    => $post_id,
+				'meta_key'   => '_zw_knabbel_story_state', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => maybe_serialize( array( 'story_id' => '999999' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+		$other->close();
+		list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, $draft );
+		$this->assert_same(
+			array( 409, 'knabbel_radio_text_busy', array() ),
+			array( $code, $data['code'] ?? null, KnabbelWP\get_radio_pending( $post_id ) ),
+			'A save must not store choices for a story the run made meanwhile.'
+		);
+		delete_post_meta( $post_id, '_zw_knabbel_story_state' );
+
 		list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, $draft );
 		$this->assert_same(
 			array( 200, $manual, true, 2, false, 0 ),
@@ -2007,6 +2027,11 @@ final class Knabbel_E2E_Suite {
 				$this->get_babbel_story( $story_id )['metadata']['original_speech_text'] ?? null,
 			),
 			'A later edit must send only the text and keep the AI text.'
+		);
+		$this->assert_same(
+			array( array( 'PUT /stories/' . $story_id, array( 'text' => self::GENERATED_TEXT . ' ' ) ) ),
+			$this->babbel_writes( fn() => $this->save_radio_text( $admin, $post_id, self::GENERATED_TEXT . ' ', $edited ) ),
+			'A text that differs from the generated one in any way must not take its AI record.'
 		);
 	}
 

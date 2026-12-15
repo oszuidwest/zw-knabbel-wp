@@ -18,6 +18,12 @@
     const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
     const BOX_ID = 'knabbel-radionieuws';
+    // Save errors after which the box's view of the story no longer holds.
+    const STALE_VIEW = [
+        'knabbel_radio_text_deleted',
+        'knabbel_radio_text_unlinked',
+        'other_link',
+    ];
     // The wait doubles after each check, up to half a minute.
     const POLL_FIRST = 5000;
     const POLL_MAX = 30000;
@@ -140,9 +146,20 @@
             return null;
         }
 
+        // A reload holds the box, so an answer it gets cannot replace a later save.
+        const reloadNow = async () => {
+            setBusy('load');
+            const ok = await load();
+            setBusy(null);
+            return ok;
+        };
         const reload =
             busy === null &&
-            el(components.Button, { variant: 'link', onClick: load }, t.reload);
+            el(
+                components.Button,
+                { variant: 'link', onClick: reloadNow },
+                t.reload,
+            );
         if (!info) {
             return el(
                 'p',
@@ -154,14 +171,14 @@
         }
 
         const story = info.story;
-        const awaitingRun = Boolean(info.awaiting_run);
         // Babbel's text, or the one waiting for the story to be made.
-        const current = story ? story.text : (info.pending.text ?? null);
+        const choices = story ?? info.pending;
+        const current = choices.text ?? null;
         const saved = current ?? '';
         const value = draft?.value ?? saved;
         const baseText = hasDraft ? draft.base : current;
-        const textLocked =
-            Boolean(info.story_error || story?.deleted) || busy !== null;
+        const gone = Boolean(info.story_error || story?.deleted);
+        const textLocked = gone || busy !== null;
         const count = words(value);
 
         const save = async (kind, fields) => {
@@ -187,12 +204,12 @@
                         await save(kind, { ...fields, confirm_recorded: true });
                     }
                 } else if (err.code === 'knabbel_radio_text_conflict') {
-                    const currentText = err.data.text;
-                    setConflict({
-                        text: currentText,
-                        retry: () =>
-                            save(kind, { ...fields, base_text: currentText }),
-                    });
+                    setConflict(err.data.text);
+                } else if (STALE_VIEW.includes(err.code)) {
+                    // The view is stale: show the loading state until the box knows the story is deleted; the typing stays.
+                    setConflict(null);
+                    setInfo(null);
+                    load();
                 } else {
                     setFailure(`${t.failed}: ${err.message}`);
                 }
@@ -201,8 +218,8 @@
             }
         };
 
-        const saveText = () =>
-            save('save', { text: value, base_text: baseText });
+        const saveText = (base) =>
+            save('save', { text: value, base_text: base });
 
         // The AI text is a suggestion in the text field; Save sends it.
         const generate = async () => {
@@ -238,16 +255,15 @@
             state = t.unpublished;
         } else if (!switchSaved) {
             state = t.saveSwitch;
-        } else if (
-            awaitingRun ||
-            (!info.story_error && (!story || !info.wants_story))
-        ) {
+        } else if (!info.story_error && (!story || !info.wants_story)) {
             state = el(
                 Fragment,
                 null,
-                awaitingRun ? t.pending : info.wants_story && t.notInBabbel,
+                info.awaiting_run
+                    ? t.pending
+                    : info.wants_story && t.notInBabbel,
                 ' ',
-                !info.story_error && reload,
+                reload,
             );
         }
 
@@ -278,7 +294,7 @@
                     notice(
                         'warning',
                         [info.story_error],
-                        [{ label: t.reload, onClick: load }],
+                        [{ label: t.reload, onClick: reloadNow }],
                     ),
                 failure &&
                     el(
@@ -286,29 +302,36 @@
                         { status: 'error', onRemove: () => setFailure(null) },
                         failure,
                     ),
-                conflict &&
+                conflict !== null &&
+                    !gone &&
                     notice(
                         'warning',
                         [
                             el('p', { key: 'p' }, t.conflict),
-                            el('blockquote', { key: 'q' }, conflict.text),
+                            el('blockquote', { key: 'q' }, conflict),
                         ],
                         [
                             {
                                 label: t.useCurrent,
                                 onClick: async () => {
-                                    setBusy('load');
-                                    if (await load()) {
+                                    if (await reloadNow()) {
                                         setDraft(null);
                                         setConflict(null);
                                     }
-                                    setBusy(null);
                                 },
                             },
-                            { label: t.overwrite, onClick: conflict.retry },
+                            {
+                                label: t.overwrite,
+                                onClick: () => saveText(conflict),
+                            },
                         ],
                     ),
-                story?.deleted && notice('info', [t.deleted]),
+                story?.deleted &&
+                    notice(
+                        'info',
+                        [t.deleted],
+                        [{ label: t.reload, onClick: reloadNow }],
+                    ),
                 story?.has_audio && notice('info', [t.recorded]),
                 el(components.TextareaControl, {
                     label: t.textLabel,
@@ -318,7 +341,6 @@
                     disabled: textLocked,
                     help: hasDraft ? `${countLabel} ${t.unsaved}` : countLabel,
                     onChange: (next) => {
-                        // An overwrite offered for the text before this change would send that text.
                         setConflict(null);
                         setDraft(
                             next === saved
@@ -337,7 +359,7 @@
                             variant: 'primary',
                             disabled: textLocked || count === 0 || !hasDraft,
                             isBusy: busy === 'save',
-                            onClick: saveText,
+                            onClick: () => saveText(baseText),
                         },
                         busy === 'save' ? t.saving : t.save,
                     ),
@@ -361,9 +383,7 @@
                 isDirty && el('p', null, t.saveFirst),
                 el(components.ToggleControl, {
                     label: t.breaking,
-                    checked: Boolean(
-                        story ? story.is_breaking : info.pending.is_breaking,
-                    ),
+                    checked: Boolean(choices.is_breaking),
                     disabled: textLocked,
                     onChange: (next) => save('breaking', { is_breaking: next }),
                 }),
