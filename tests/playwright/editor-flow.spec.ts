@@ -347,11 +347,18 @@ test.describe
             await expect(panel).not.toContainText(
                 'The text has changes that are not saved.',
             );
-            page.once('dialog', (dialog) => dialog.dismiss());
-            await panel.getByRole('button', { name: 'Generate again' }).click();
+            const regenerate = panel.getByRole('button', {
+                name: 'Generate again',
+            });
+            await Promise.all([
+                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+                regenerate.click(),
+            ]);
             await expect(textarea).toHaveValue('Eigen versie van de redactie.');
-            page.once('dialog', (dialog) => dialog.accept());
-            await panel.getByRole('button', { name: 'Generate again' }).click();
+            await Promise.all([
+                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
+                regenerate.click(),
+            ]);
             await expect(textarea).toHaveValue(generatedText);
 
             const draftID = await currentPostID(page);
@@ -391,6 +398,9 @@ test.describe
             const colleague =
                 'Opgeslagen door een collega in een ander venster.';
             await textarea.fill(mine);
+            await setBabbelEnabled(page, false);
+            await setBabbelEnabled(page, true);
+            await expect(textarea).toHaveValue(mine);
             // The colleague's panel opened on the same text and saves first.
             await page.evaluate(
                 ({ id, text }) =>

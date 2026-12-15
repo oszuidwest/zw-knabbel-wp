@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T00:19:05+00:00\n"
+"POT-Creation-Date: 2026-12-15T00:31:27+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -122,68 +122,76 @@ msgid "Sent to Babbel once the article is published."
 msgstr ""
 
 #: includes/admin/block-editor.php:115
-msgid "Not in Babbel yet."
+msgid "Save the post to enable Radio News."
 msgstr ""
 
 #: includes/admin/block-editor.php:116
-msgid "Draft"
+msgid "Not in Babbel yet."
 msgstr ""
 
 #: includes/admin/block-editor.php:117
-msgid "Recorded"
+msgid "Draft"
 msgstr ""
 
 #: includes/admin/block-editor.php:118
+msgid "Recorded"
+msgstr ""
+
+#: includes/admin/block-editor.php:119
 #: includes/admin/settings.php:522
 msgid "Active"
 msgstr ""
 
-#: includes/admin/block-editor.php:119
+#: includes/admin/block-editor.php:120
 msgid "Expired"
 msgstr ""
 
-#: includes/admin/block-editor.php:120
+#: includes/admin/block-editor.php:121
 #: includes/story-status.php:45
 msgid "Deleted"
 msgstr ""
 
-#: includes/admin/block-editor.php:121
+#: includes/admin/block-editor.php:122
 msgid "The text changed since you opened it. This is the current text:"
 msgstr ""
 
-#: includes/admin/block-editor.php:122
+#: includes/admin/block-editor.php:123
 msgid "Use the current text"
 msgstr ""
 
-#: includes/admin/block-editor.php:123
+#: includes/admin/block-editor.php:124
 msgid "Overwrite with my text"
 msgstr ""
 
-#: includes/admin/block-editor.php:124
-msgid "The text in Babbel changed before yours was sent, so yours was held back. Babbel has:"
-msgstr ""
-
 #: includes/admin/block-editor.php:125
-msgid "Use the Babbel text"
+msgid "Generate again and overwrite the current text"
 msgstr ""
 
 #: includes/admin/block-editor.php:126
-msgid "Send my text anyway"
+msgid "The text in Babbel changed before yours was sent, so yours was held back. Babbel has:"
 msgstr ""
 
 #: includes/admin/block-editor.php:127
-msgid "This story has already been recorded."
+msgid "Use the Babbel text"
 msgstr ""
 
 #: includes/admin/block-editor.php:128
-msgid "The text will then differ from the recording; have the story recorded again. Continue?"
+msgid "Send my text anyway"
 msgstr ""
 
 #: includes/admin/block-editor.php:129
-msgid "Reload"
+msgid "This story has already been recorded."
 msgstr ""
 
 #: includes/admin/block-editor.php:130
+msgid "The text will then differ from the recording; have the story recorded again. Continue?"
+msgstr ""
+
+#: includes/admin/block-editor.php:131
+msgid "Reload"
+msgstr ""
+
+#: includes/admin/block-editor.php:132
 msgid "The radio text was not saved"
 msgstr ""
 
@@ -567,27 +575,27 @@ msgstr ""
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/radio-text.php:345
+#: includes/radio-text.php:342
 msgid "This is not a post."
 msgstr ""
 
-#: includes/radio-text.php:397
+#: includes/radio-text.php:400
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:443
+#: includes/radio-text.php:433
 msgid "The text changed since you opened it."
 msgstr ""
 
-#: includes/radio-text.php:468
+#: includes/radio-text.php:458
 msgid "WordPress could not store your radio choices. Try again."
 msgstr ""
 
-#: includes/radio-text.php:542
+#: includes/radio-text.php:532
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:559
+#: includes/radio-text.php:550
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 

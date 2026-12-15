@@ -101,7 +101,7 @@
      * story; the box reads it from Babbel and its changes go out with the next
      * run, like any other change of the post.
      */
-    function RadioText({ postId, refreshSync }) {
+    function RadioText({ postId, enabled, refreshSync }) {
         const t = text.radioText;
         const path = `/knabbel/v1/posts/${postId}/radio-text`;
         const [info, setInfo] = useState(null);
@@ -112,15 +112,16 @@
         const [busy, setBusy] = useState(null);
         const [conflict, setConflict] = useState(null);
         const [failure, setFailure] = useState(null);
-        const { isDirty, wantsStory } = data.useSelect((select) => {
+        const { isDirty, published, switchSaved } = data.useSelect((select) => {
             const editor = select('core/editor');
             return {
                 isDirty: editor.isEditedPostDirty(),
-                wantsStory:
-                    ['publish', 'future'].includes(
-                        editor.getCurrentPostAttribute('status'),
-                    ) &&
-                    Boolean(editor.getCurrentPostAttribute('meta')?.[META_KEY]),
+                published: ['publish', 'future'].includes(
+                    editor.getCurrentPostAttribute('status'),
+                ),
+                switchSaved: Boolean(
+                    editor.getCurrentPostAttribute('meta')?.[META_KEY],
+                ),
             };
         }, []);
 
@@ -133,13 +134,21 @@
         }, [fetchInfo]);
 
         useEffect(() => {
-            load();
-        }, [load]);
+            if (enabled) {
+                load();
+            } else {
+                setInfo(null);
+                setConflict(null);
+            }
+        }, [enabled, load]);
 
         const pendingChoices = info?.pending ?? {};
         const awaitingRun = Boolean(info?.awaiting_run);
         // Look again until the run took the choices, unless the editor is typing.
-        usePoll(awaitingRun && draft === null, fetchInfo, setInfo);
+        usePoll(enabled && awaitingRun && draft === null, fetchInfo, setInfo);
+        if (!enabled) {
+            return null;
+        }
 
         const reload =
             busy === null &&
@@ -168,9 +177,9 @@
         const count = words(value);
 
         // A run picks up the choices; the switch above then shows its outcome.
-        const afterChange = (response, keepDraft) => {
+        const afterChange = (response, kind) => {
             setInfo(response);
-            if (!keepDraft) {
+            if (kind !== 'breaking') {
                 setDraft(null);
             }
             setConflict(null);
@@ -180,23 +189,24 @@
             }
         };
 
-        const send = (kind, request, keepDraft = false) => {
+        const send = (kind, fields) => {
             setBusy(kind);
-            return apiFetch(request)
-                .then((response) => afterChange(response, keepDraft))
+            const generating = kind === 'generate';
+            return apiFetch({
+                path: generating ? `${path}/generate` : path,
+                method: generating ? 'POST' : 'PUT',
+                data: fields,
+            })
+                .then((response) => afterChange(response, kind))
                 .catch((err) => {
                     if (err.code === 'knabbel_radio_text_conflict') {
                         setConflict({
                             kind,
                             text: err.data?.text ?? '',
-                            retry: () =>
-                                send(kind, {
-                                    ...request,
-                                    data: { ...request.data, force: true },
-                                }),
+                            retry: () => send(kind, { ...fields, force: true }),
                         });
                     } else {
-                        setFailure(err.message);
+                        setFailure(`${t.failed}: ${err.message}`);
                     }
                 })
                 .finally(() => setBusy(null));
@@ -210,11 +220,7 @@
             if (!confirmRecorded()) {
                 return;
             }
-            send('save', {
-                path,
-                method: 'PUT',
-                data: { text: value, ...guard },
-            });
+            send('save', { text: value, ...guard });
         };
 
         const generate = () => {
@@ -225,33 +231,32 @@
             if (!confirmRecorded()) {
                 return;
             }
-            send('generate', {
-                path: `${path}/generate`,
-                method: 'POST',
-                data: guard,
-            });
+            send('generate', guard);
         };
 
-        // Keeps a text being typed: the breaking flag is a separate choice.
-        const setChoice = (choice) =>
-            send('choice', { path, method: 'PUT', data: choice }, true);
-
         let state = null;
-        if (!wantsStory) {
+        if (!published) {
             state = t.unpublished;
-        } else if (awaitingRun) {
-            state = t.pending;
-        } else if (!info.story_error && (!story || !info.wants_story)) {
+        } else if (!switchSaved) {
+            state = t.saveSwitch;
+        } else if (
+            awaitingRun ||
+            (!info.story_error && (!story || !info.wants_story))
+        ) {
             state = el(
                 element.Fragment,
                 null,
-                info.wants_story && t.notInBabbel,
+                awaitingRun ? t.pending : info.wants_story && t.notInBabbel,
                 ' ',
-                reload,
+                !info.story_error && reload,
             );
         }
 
-        const retry = { label: t.overwrite, onClick: conflict?.retry };
+        const retry = {
+            label:
+                conflict?.kind === 'generate' ? t.forceGenerate : t.overwrite,
+            onClick: conflict?.retry,
+        };
         const notice = (status, body, actions = []) =>
             el(
                 components.Notice,
@@ -300,7 +305,7 @@
                 notice(
                     'warning',
                     [info.story_error],
-                    [{ label: t.reload, onClick: () => load() }],
+                    [{ label: t.reload, onClick: load }],
                 ),
             failure &&
                 el(
@@ -309,7 +314,7 @@
                         status: 'error',
                         onRemove: () => setFailure(null),
                     },
-                    `${t.failed}: ${failure}`,
+                    failure,
                 ),
             conflict &&
                 notice(
@@ -343,12 +348,7 @@
                     [
                         {
                             label: t.useBabbel,
-                            onClick: () =>
-                                send('save', {
-                                    path,
-                                    method: 'PUT',
-                                    data: { discard_text: true },
-                                }),
+                            onClick: () => send('save', { discard_text: true }),
                         },
                         ...(canSendText
                             ? [{ label: t.sendMine, onClick: saveText }]
@@ -424,7 +424,7 @@
                         pendingChoices.is_breaking ?? story?.is_breaking,
                     ),
                     disabled: busy !== null,
-                    onChange: (next) => setChoice({ is_breaking: next }),
+                    onChange: (next) => send('breaking', { is_breaking: next }),
                 }),
             ),
             state && el('p', { className: 'knabbel-radio-state' }, state),
@@ -550,12 +550,16 @@
                     el('strong', null, text.syncWarningTitle),
                     el('div', null, message),
                 ),
-            enabled &&
-                text.canEditText &&
+            text.canEditText &&
                 el(
                     'div',
-                    { className: 'knabbel-fields' },
-                    el(RadioText, { postId, refreshSync }),
+                    { className: 'knabbel-fields', hidden: !enabled },
+                    el(RadioText, {
+                        key: postId,
+                        postId,
+                        enabled,
+                        refreshSync,
+                    }),
                 ),
         );
     }

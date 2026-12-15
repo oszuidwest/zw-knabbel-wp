@@ -1197,22 +1197,33 @@ final class Knabbel_E2E_Suite {
 		$post_id = $this->create_enabled_draft( $title, 'Een redacteur past dit artikel aan terwijl de spreektekst wordt gemaakt.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 
-		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $edit, $post_id ): false|array|WP_Error {
+		$this->during_ai_call( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
+		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
+
+		return $post_id;
+	}
+
+	/**
+	 * Runs an action during the first AI provider request.
+	 *
+	 * @param callable $request The operation that calls the AI provider.
+	 * @param callable $during  The action to take while it is generating.
+	 * @return mixed The result of the operation.
+	 */
+	private function during_ai_call( callable $request, callable $during ): mixed {
+		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during ): false|array|WP_Error {
 			if ( 'https://api.openai.com/v1/responses' === $url ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
-				$edit( $post_id );
+				$during();
 			}
 			return $pre;
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			$this->run_story( $post_id );
+			return $request();
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
-		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
-
-		return $post_id;
 	}
 
 	/**
@@ -1827,14 +1838,23 @@ final class Knabbel_E2E_Suite {
 	 * Verifies that a text changed in Babbel is not overwritten without asking.
 	 */
 	private function test_radio_text_conflict(): void {
-		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst conflict', 'Een artikel waarvan de tekst ook in Knabbel wordt aangepast.' );
-		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
-		$knabbel                    = 'In Knabbel aangepast door de nieuwslezer.';
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst conflict', 'Een artikel waarvan de tekst ook in Knabbel wordt aangepast.' );
+		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
+		$manual  = 'Zelf geschreven voor publicatie.';
+		$this->save_radio_text( $admin, $post_id, $manual, null );
+		$writes   = $this->babbel_writes( fn() => $this->publish_and_process( $post_id ) );
+		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+		$this->assert_same(
+			array( $manual, array( 'wordpress_id' => $post_id ) ),
+			array( $writes[0][1]['text'] ?? null, $writes[0][1]['metadata'] ?? null ),
+			'A handwritten story must be created with the handwritten text and without AI metadata.'
+		);
+		$knabbel = 'In Knabbel aangepast door de nieuwslezer.';
 		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
 
 		$mine                = array(
 			'text'      => 'Mijn versie uit WordPress.',
-			'base_text' => self::GENERATED_TEXT,
+			'base_text' => $manual,
 		);
 		list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, $mine );
 		$this->assert_same(
@@ -1851,9 +1871,9 @@ final class Knabbel_E2E_Suite {
 			'Overwriting must store the text, and the run must send it.'
 		);
 
-		// A panel still on the AI text is behind, even though WordPress sent the current text itself.
+		// A panel still on the original text is behind, even though WordPress sent the current text itself.
 		$next = 'Nog een versie uit WordPress.';
-		$this->assert_same( 409, $this->save_radio_text( $admin, $post_id, $next, self::GENERATED_TEXT )[0], 'Reject a stale base after the run.' );
+		$this->assert_same( 409, $this->save_radio_text( $admin, $post_id, $next, $manual )[0], 'Reject a stale base after the run.' );
 		// The panel that saved takes its text as the new base.
 		list( $code ) = $this->save_radio_text( $admin, $post_id, $next, 'Mijn versie uit WordPress.' );
 		$this->run_story( $post_id );
@@ -1918,9 +1938,15 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->assert_same( true, $story['is_breaking'] ?? null, 'Creating the story must send the breaking flag set on the draft.' );
 
-		list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $rewritten ), '/generate' );
-		$writes       = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
-		$story        = $this->get_babbel_story( $story_id );
+		$waiting = 'Al opgeslagen en nog niet verstuurd.';
+		$this->save_radio_text( $admin, $post_id, $waiting, $rewritten );
+		list( $code ) = $this->during_ai_call(
+			fn() => $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $waiting ), '/generate' ),
+			fn() => $this->run_story( $post_id )
+		);
+		$this->assert_same( $waiting, KnabbelWP\get_radio_pending( $post_id )['base_text'] ?? null, 'Use the text sent during generation as the next base.' );
+		$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		$story  = $this->get_babbel_story( $story_id );
 		$this->assert_same(
 			array( 200, 1, self::GENERATED_TEXT, true, self::GENERATED_TEXT, self::GENERATED_TEXT, $post_id ),
 			array(
@@ -1938,20 +1964,11 @@ final class Knabbel_E2E_Suite {
 		// Another editor saves while the AI writes: the generated text must not overwrite theirs.
 		$editor_b = wp_create_user( 'e2e-radio-generator', wp_generate_password() );
 		get_userdata( $editor_b )->set_role( 'editor' );
-		$colleague = 'Opgeslagen door een collega tijdens het genereren.';
-		$filter    = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $editor_b, $post_id, $colleague ): false|array|WP_Error {
-			if ( 'https://api.openai.com/v1/responses' === $url ) {
-				remove_filter( 'pre_http_request', $filter, 5 );
-				$this->save_radio_text( $editor_b, $post_id, $colleague, self::GENERATED_TEXT );
-			}
-			return $pre;
-		};
-		add_filter( 'pre_http_request', $filter, 5, 3 );
-		try {
-			list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
-		} finally {
-			remove_filter( 'pre_http_request', $filter, 5 );
-		}
+		$colleague           = 'Opgeslagen door een collega tijdens het genereren.';
+		list( $code, $data ) = $this->during_ai_call(
+			fn() => $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' ),
+			fn() => $this->save_radio_text( $editor_b, $post_id, $colleague, self::GENERATED_TEXT )
+		);
 		$this->assert_same(
 			array( 409, $colleague, $colleague ),
 			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
@@ -2066,9 +2083,15 @@ final class Knabbel_E2E_Suite {
 	private function test_radio_text_restore(): void {
 		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst herstellen', 'Een artikel dat even uit het radionieuws gaat.' );
 		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
-		$before                     = $this->get_babbel_story( $story_id )['metadata']['generation']['generated_at'] ?? null;
+		$article                    = 'Een gewijzigde bron voor de nieuwe generatie.';
 
-		delete_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY );
+		$this->update_post(
+			$post_id,
+			array(
+				'post_content' => $article,
+				'meta_input'   => array( self::SEND_TO_BABBEL_META_KEY => 0 ),
+			)
+		);
 		$this->run_story( $post_id );
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
 		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
@@ -2079,22 +2102,22 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// Generated and edited while the story is deleted.
-		sleep( 1 );
 		list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
 		$this->assert_same( 200, $code, 'Generating for a deleted story must work.' );
 		$this->save_radio_text( $admin, $post_id, 'Hersteld met een nieuwe tekst.', self::GENERATED_TEXT );
 
-		add_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1, true );
+		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
 		$this->run_story( $post_id );
 		$story = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( StoryStatus::Sent->value, 'Hersteld met een nieuwe tekst.', self::GENERATED_TEXT, $post_id, true, array() ),
+			array( StoryStatus::Sent->value, 'Hersteld met een nieuwe tekst.', self::GENERATED_TEXT, $post_id, $article, true, array() ),
 			array(
 				KnabbelWP\get_story_state( $post_id )['status'] ?? null,
 				$story['text'] ?? null,
 				$story['metadata']['original_speech_text'] ?? null,
 				$story['metadata']['wordpress_id'] ?? null,
-				( $story['metadata']['generation']['generated_at'] ?? $before ) !== $before,
+				$story['metadata']['generation']['article'] ?? null,
+				isset( $story['metadata']['generation']['generated_at'] ),
 				KnabbelWP\get_radio_pending( $post_id ),
 			),
 			'The restore must bring the story back with the edited text, the new generation and the other metadata, and leave nothing pending.'
@@ -2105,23 +2128,24 @@ final class Knabbel_E2E_Suite {
 	 * Verifies a recorded story, the generate limit, pages and the sweep.
 	 */
 	private function test_radio_text_edge_cases(): void {
-		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst randgevallen', 'Een artikel voor de randgevallen van het paneel.' );
-		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
-
-		$this->record_in_babbel( $story_id );
-		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
-		$this->assert_same( true, $data['story']['has_audio'] ?? null, 'The panel must know the story was recorded.' );
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst randgevallen', 'Een artikel voor de randgevallen van het paneel.' );
+		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
 
 		// Generating is limited per editor and post.
-		$draft = $this->create_enabled_draft( 'E2E radiotekst limiet', 'Een concept waarvan de tekst vaak opnieuw wordt gemaakt.' );
 		$codes = array();
 		$base  = null;
 		for ( $i = 0; $i < 6; ++$i ) {
-			list( $code ) = $this->radio_text_request( $admin, 'POST', $draft, array( 'base_text' => $base ), '/generate' );
+			list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $base ), '/generate' );
 			$codes[]      = $code;
 			$base         = self::GENERATED_TEXT;
 		}
 		$this->assert_same( array( 200, 200, 200, 200, 200, 429 ), $codes, 'The sixth generation within a minute must be refused.' );
+
+		$this->publish_and_process( $post_id );
+		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+		$this->record_in_babbel( $story_id );
+		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
+		$this->assert_same( true, $data['story']['has_audio'] ?? null, 'The panel must know the story was recorded.' );
 
 		// Only posts have a radio text.
 		$page = wp_insert_post(

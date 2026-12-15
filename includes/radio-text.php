@@ -127,11 +127,8 @@ function settle_radio_pending( int $post_id, array $sent, array $remaining ): vo
  * @return bool True when they are the same text.
  */
 function radio_same_text( ?string $a, ?string $b ): bool {
-	if ( null === $a || null === $b ) {
-		return $a === $b;
-	}
 	$normalize = static fn( string $text ): string => trim( str_replace( "\r\n", "\n", html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
-	return $normalize( $a ) === $normalize( $b );
+	return $a === $b || ( null !== $a && null !== $b && $normalize( $a ) === $normalize( $b ) );
 }
 
 /**
@@ -378,24 +375,13 @@ function radio_text_response( \WP_Post $post, array|null|\WP_Error $story ): arr
 		'story'        => is_wp_error( $story ) ? null : $story,
 		'pending'      => (object) array_intersect_key( $pending, array_flip( RADIO_PENDING_SHOWN ) ),
 		// Without the story the panel cannot tell whether saving would overwrite a newer text, so it offers no saving.
-		'story_error'  => is_wp_error( $story ) ? radio_text_unreachable()->get_error_message() : null,
+		'story_error'  => is_wp_error( $story ) ? $story->get_error_message() : null,
 		'wants_story'  => $wants,
 		// A draft keeps its choices until publication, so only a post that can have a story waits for a run.
 		'awaiting_run' => $wants && radio_pending_waits( $pending ),
 		'word_limit'   => RADIO_WORD_GUIDELINE,
 		'max_length'   => RADIO_TEXT_MAX_LENGTH,
 	);
-}
-
-/**
- * Returns the error editors get when Babbel cannot be read.
- *
- * @since 2.4.0
- * @return \WP_Error A 503 with a plain message.
- */
-function radio_text_unreachable(): \WP_Error {
-	$message = __( 'Babbel could not be reached. Try again in a moment.', 'zw-knabbel-wp' );
-	return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
 }
 
 /**
@@ -410,8 +396,12 @@ function radio_text_unreachable(): \WP_Error {
  */
 function radio_text_story( int $post_id ): array|null|\WP_Error {
 	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
-	if ( ! is_array( $story ) ) {
-		return $story;
+	if ( is_wp_error( $story ) ) {
+		$message = __( 'Babbel could not be reached. Try again in a moment.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
+	}
+	if ( null === $story ) {
+		return null;
 	}
 	$ai_text = $story['metadata']['original_speech_text'] ?? null;
 	// The metadata holds the whole article and prompt; the panel needs only the AI text.
@@ -498,7 +488,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	$story = radio_text_story( $post->ID );
 	// The breaking flag needs no comparison, so it can be saved while Babbel is away.
 	if ( is_wp_error( $story ) && $request->has_param( 'text' ) ) {
-		return radio_text_unreachable();
+		return $story;
 	}
 	$babbel_text = is_array( $story ) ? $story['text'] : null;
 
@@ -545,10 +535,11 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 
 	$story = radio_text_story( $post->ID );
 	if ( is_wp_error( $story ) ) {
-		return radio_text_unreachable();
+		return $story;
 	}
 	$babbel_text = $story['text'] ?? null;
-	$refused     = radio_text_refusal( $request, get_radio_pending( $post->ID ), $babbel_text );
+	$before      = get_radio_pending( $post->ID );
+	$refused     = radio_text_refusal( $request, $before, $babbel_text );
 	if ( null !== $refused ) {
 		return $refused;
 	}
@@ -568,6 +559,10 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 
 	// Another editor may have saved while the AI was writing.
 	$pending = fresh_radio_pending( $post->ID );
+	// A run may have sent the waiting text during generation. The next run checks that base in Babbel.
+	if ( ! isset( $pending['text'] ) && isset( $before['text'] ) && ! isset( $before['conflict_text'] ) ) {
+		$babbel_text = $before['text'];
+	}
 	$refused = radio_text_refusal( $request, $pending, $babbel_text );
 	if ( null !== $refused ) {
 		return $refused;

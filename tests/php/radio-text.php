@@ -148,23 +148,11 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 
 	// A text that waits keeps the Babbel text it was first saved against.
 	$ensure(
-		'B0' === KnabbelWP\radio_base_for_save(
-			array(
-				'text'      => 'T1',
-				'base_text' => 'B0',
-			),
-			'B1'
-		),
+		'Oud.' === KnabbelWP\radio_base_for_save( $edit, 'B1' ),
 		'A second save must keep the first base, so a change in Babbel still shows.'
 	);
 	$ensure(
-		null === KnabbelWP\radio_base_for_save(
-			array(
-				'text'      => 'T1',
-				'base_text' => null,
-			),
-			'B1'
-		),
+		null === KnabbelWP\radio_base_for_save( array( 'base_text' => null ) + $edit, 'B1' ),
 		'A text saved before the story existed keeps having no base.'
 	);
 	$ensure( 'B1' === KnabbelWP\radio_base_for_save( array( 'is_breaking' => true ), 'B1' ), 'Without a waiting text the base is Babbel\'s text now.' );

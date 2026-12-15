@@ -123,42 +123,50 @@ msgid "Sent to Babbel once the article is published."
 msgstr "Gaat naar Babbel zodra het artikel gepubliceerd is."
 
 #: includes/admin/block-editor.php:115
+msgid "Save the post to enable Radio News."
+msgstr "Sla het bericht op om Radionieuws in te schakelen."
+
+#: includes/admin/block-editor.php:116
 msgid "Not in Babbel yet."
 msgstr "Nog niet in Babbel."
 
-#: includes/admin/block-editor.php:116
+#: includes/admin/block-editor.php:117
 msgid "Draft"
 msgstr "Concept"
 
-#: includes/admin/block-editor.php:117
+#: includes/admin/block-editor.php:118
 msgid "Recorded"
 msgstr "Ingesproken"
 
-#: includes/admin/block-editor.php:118 includes/admin/settings.php:522
+#: includes/admin/block-editor.php:119 includes/admin/settings.php:522
 msgid "Active"
 msgstr "Actief"
 
-#: includes/admin/block-editor.php:119
+#: includes/admin/block-editor.php:120
 msgid "Expired"
 msgstr "Verlopen"
 
-#: includes/admin/block-editor.php:120 includes/story-status.php:45
+#: includes/admin/block-editor.php:121 includes/story-status.php:45
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: includes/admin/block-editor.php:121
+#: includes/admin/block-editor.php:122
 msgid "The text changed since you opened it. This is the current text:"
 msgstr "De tekst is gewijzigd sinds je hem opende. Dit is de huidige tekst:"
 
-#: includes/admin/block-editor.php:122
+#: includes/admin/block-editor.php:123
 msgid "Use the current text"
 msgstr "Huidige tekst gebruiken"
 
-#: includes/admin/block-editor.php:123
+#: includes/admin/block-editor.php:124
 msgid "Overwrite with my text"
 msgstr "Overschrijven met mijn tekst"
 
-#: includes/admin/block-editor.php:124
+#: includes/admin/block-editor.php:125
+msgid "Generate again and overwrite the current text"
+msgstr "Opnieuw genereren en de huidige tekst overschrijven"
+
+#: includes/admin/block-editor.php:126
 msgid ""
 "The text in Babbel changed before yours was sent, so yours was held back. "
 "Babbel has:"
@@ -166,19 +174,19 @@ msgstr ""
 "De tekst in Babbel is gewijzigd voordat de jouwe werd verstuurd, dus de "
 "jouwe is tegengehouden. In Babbel staat:"
 
-#: includes/admin/block-editor.php:125
+#: includes/admin/block-editor.php:127
 msgid "Use the Babbel text"
 msgstr "Babbel-tekst gebruiken"
 
-#: includes/admin/block-editor.php:126
+#: includes/admin/block-editor.php:128
 msgid "Send my text anyway"
 msgstr "Mijn tekst toch versturen"
 
-#: includes/admin/block-editor.php:127
+#: includes/admin/block-editor.php:129
 msgid "This story has already been recorded."
 msgstr "Dit bericht is al ingesproken."
 
-#: includes/admin/block-editor.php:128
+#: includes/admin/block-editor.php:130
 msgid ""
 "The text will then differ from the recording; have the story recorded again. "
 "Continue?"
@@ -186,11 +194,11 @@ msgstr ""
 "De tekst wijkt dan af van de opname; laat het bericht opnieuw inspreken. "
 "Doorgaan?"
 
-#: includes/admin/block-editor.php:129
+#: includes/admin/block-editor.php:131
 msgid "Reload"
 msgstr "Opnieuw laden"
 
-#: includes/admin/block-editor.php:130
+#: includes/admin/block-editor.php:132
 msgid "The radio text was not saved"
 msgstr "De radiotekst is niet opgeslagen"
 
@@ -594,28 +602,28 @@ msgstr ""
 "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet "
 "bekend is."
 
-#: includes/radio-text.php:345
+#: includes/radio-text.php:342
 msgid "This is not a post."
 msgstr "Dit is geen bericht."
 
-#: includes/radio-text.php:397
+#: includes/radio-text.php:400
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:443
+#: includes/radio-text.php:433
 msgid "The text changed since you opened it."
 msgstr "De tekst is gewijzigd sinds je hem opende."
 
-#: includes/radio-text.php:468
+#: includes/radio-text.php:458
 msgid "WordPress could not store your radio choices. Try again."
 msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
 
-#: includes/radio-text.php:542
+#: includes/radio-text.php:532
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 "Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
-#: includes/radio-text.php:559
+#: includes/radio-text.php:550
 msgid ""
 "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
