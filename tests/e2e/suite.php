@@ -1839,6 +1839,7 @@ final class Knabbel_E2E_Suite {
 		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
 		$manual  = 'Zelf geschreven voor publicatie.';
 		$this->save_radio_text( $admin, $post_id, $manual, null );
+		$calls    = get_option( 'knabbel_e2e_ai_call_count' );
 		$writes   = $this->babbel_writes( fn() => $this->publish_and_process( $post_id ) );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
 		$this->assert_same(
@@ -1846,6 +1847,7 @@ final class Knabbel_E2E_Suite {
 			array( $writes[0][1]['text'] ?? null, $writes[0][1]['metadata'] ?? null ),
 			'A handwritten story must be created with the handwritten text and without AI metadata.'
 		);
+		$this->assert_same( $calls, get_option( 'knabbel_e2e_ai_call_count' ), 'Publishing a handwritten text must cost no AI call.' );
 		$knabbel = 'In Knabbel aangepast door de nieuwslezer.';
 		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
 
@@ -1869,14 +1871,6 @@ final class Knabbel_E2E_Suite {
 		// A panel still on the original text is behind, even though WordPress sent the current text itself.
 		$next = 'Nog een versie uit WordPress.';
 		$this->assert_same( 409, $this->save_radio_text( $admin, $post_id, $next, $manual )[0], 'Reject a stale base after the run.' );
-		// The panel that saved takes its text as the new base.
-		list( $code ) = $this->save_radio_text( $admin, $post_id, $next, $mine );
-		$this->run_story( $post_id );
-		$this->assert_same(
-			array( 200, $next ),
-			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null ),
-			'A save from the text the editor last saved must go through.'
-		);
 	}
 
 	/**

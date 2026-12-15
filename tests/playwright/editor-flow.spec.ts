@@ -494,16 +494,31 @@ test.describe
             await expect(textarea).toHaveValue(mine);
             await useCurrent.click();
             await expect(textarea).toHaveValue(latest);
-            const [discard] = await Promise.all([
-                page.waitForRequest(radioPath),
-                panel
-                    .getByRole('button', { name: 'Use the Babbel text' })
-                    .click(),
-            ]);
-            expect(discard.postDataJSON()).toEqual({
-                discard_text: true,
-                base_text: latest,
-            });
+            const discard = async () => {
+                const [request] = await Promise.all([
+                    page.waitForRequest(radioPath),
+                    panel
+                        .getByRole('button', { name: 'Use the Babbel text' })
+                        .click(),
+                ]);
+                return request.postDataJSON();
+            };
+            const expected = { discard_text: true, base_text: latest };
+            expect(await discard()).toEqual(expected);
+            await expect(panel.locator('blockquote')).toHaveCount(0);
+
+            await textarea.fill(mine);
+            latestInfo.pending.text = 'Een nog niet getoonde versie.';
+            latestInfo.pending.is_breaking = false;
+            await page.route(
+                radioPath,
+                (route) => route.fulfill({ json: latestInfo }),
+                { times: 1 },
+            );
+            await breaking.click();
+            await expect(breaking).not.toBeChecked();
+            await expect(textarea).toHaveValue(mine);
+            expect(await discard()).toEqual(expected);
         });
 
         test('de Radionieuws-meta box staat alleen bij berichten', async ({
