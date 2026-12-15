@@ -490,7 +490,7 @@ function render_defaults_card( array $settings ): void {
 							<input type="number"
 								name="knabbel_settings[start_days_offset]"
 								class="knabbel-field-input"
-								value="<?php echo esc_attr( (string) $settings['start_days_offset'] ); ?>"
+								value="<?php echo esc_attr( $settings['start_days_offset'] ); ?>"
 								min="0" />
 							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
@@ -503,7 +503,7 @@ function render_defaults_card( array $settings ): void {
 							<input type="number"
 								name="knabbel_settings[end_days_offset]"
 								class="knabbel-field-input"
-								value="<?php echo esc_attr( (string) $settings['end_days_offset'] ); ?>"
+								value="<?php echo esc_attr( $settings['end_days_offset'] ); ?>"
 								min="0" />
 							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
