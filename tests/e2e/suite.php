@@ -206,6 +206,7 @@ final class Knabbel_E2E_Suite {
 				'api_password'      => $password,
 				'ai_model'          => 'openai/gpt-4.1',
 				'word_limit'        => 40,
+				'speech_text_box'   => true,
 				'start_days_offset' => 1,
 				'end_days_offset'   => 2,
 				'default_status'    => 'draft',
@@ -1785,14 +1786,16 @@ final class Knabbel_E2E_Suite {
 
 		$settings = get_option( 'knabbel_settings' );
 		$current  = get_current_user_id();
-		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => true ) ) );
+		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
+		$off = $this->radio_text_request( $admin, 'GET', $post_id )[0];
+		update_option( 'knabbel_settings', $settings );
+		$this->assert_same( 403, $off, 'With the speech text setting off, nobody gets the radio text routes.' );
 		$box = array();
 		foreach ( array( $author, $admin ) as $user ) {
 			wp_set_current_user( $user );
 			$box[] = KnabbelWP\speech_text_box_enabled();
 		}
 		wp_set_current_user( $current );
-		update_option( 'knabbel_settings', $settings );
 		$this->assert_same(
 			array( false, true ),
 			$box,

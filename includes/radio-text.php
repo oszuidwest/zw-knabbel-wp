@@ -81,7 +81,8 @@ function radio_same_text( ?string $a, ?string $b ): bool {
  * @since 2.4.0
  */
 function radio_text_register_routes(): void {
-	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( RADIO_TEXT_CAP ) && current_user_can( 'edit_post', (int) $request['id'] );
+	// The routes belong to the meta box, so they follow its setting too.
+	$permission = static fn( \WP_REST_Request $request ): bool => speech_text_box_enabled() && current_user_can( 'edit_post', (int) $request['id'] );
 	$post_arg   = array(
 		'type'     => 'integer',
 		'required' => true,

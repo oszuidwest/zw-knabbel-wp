@@ -549,4 +549,42 @@ test.describe
             expect(story.text).toBe(generatedText);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
         });
+
+        test('een tekst op een concept gaat mee bij publicatie en de box toont daarna het verhaal', async ({
+            page,
+        }) => {
+            const box = await openRadioNewsBox(page);
+            await page.evaluate(
+                ({ content }) => {
+                    const { blocks, data } = window.wp;
+                    data.dispatch('core/editor').editPost({
+                        title: 'Concept met eigen leestekst',
+                    });
+                    data.dispatch('core/block-editor').insertBlocks(
+                        blocks.createBlock('core/paragraph', { content }),
+                    );
+                },
+                { content: originalContent },
+            );
+            await radioNewsSwitch(box).check();
+            await savePost(page);
+            const draftID = await currentPostID(page);
+            const own = 'Zelf geschreven voor de uitzending.';
+            await radioTextField(box).fill(own);
+            await box.getByRole('button', { name: 'Save text' }).click();
+            await expect(box).not.toContainText(unsaved);
+
+            await page.evaluate(() =>
+                window.wp.data
+                    .dispatch('core/editor')
+                    .editPost({ status: 'publish' }),
+            );
+            await savePost(page);
+            expect(
+                (await controlStory(page, draftID, 'run')).state.status,
+            ).toBe('sent');
+            // The box reads the new story once the run is done, without a reload.
+            await expect(box).toContainText('Babbel: Draft');
+            await expect(radioTextField(box)).toHaveValue(own);
+        });
     });

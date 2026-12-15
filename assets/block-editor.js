@@ -87,7 +87,7 @@
      * Babbel at once; before the story exists, the choices wait for the run
      * that creates it.
      */
-    function RadioText({ postId, enabled, refreshSync }) {
+    function RadioText({ postId, enabled, refreshSync, syncPending }) {
         const t = text.radioText;
         const path = `/knabbel/v1/posts/${postId}/radio-text`;
         const [info, setInfo] = useState(null);
@@ -132,6 +132,14 @@
                 return false;
             }
         }, [path]);
+
+        // A run ends the sync poll; when the box knows no story yet, read the one the run may have made.
+        const waiting = Boolean(info && !info.story && !info.story_error);
+        useEffect(() => {
+            if (!syncPending && waiting) {
+                load();
+            }
+        }, [syncPending]);
 
         useEffect(() => {
             if (enabled) {
@@ -508,6 +516,7 @@
                             postId,
                             enabled,
                             refreshSync,
+                            syncPending: pending,
                         }),
                     ),
                     box,
