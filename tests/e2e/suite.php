@@ -162,7 +162,7 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case(
 			'E2E-028',
-			'a recording is flagged, generating is limited, pages are refused and the sweep finds a missed choice',
+			'generation is limited, publishing a long article reuses its text, recordings are flagged, pages are refused and the sweep recovers a choice',
 			$this->test_radio_text_edge_cases( ... )
 		);
 		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
@@ -1816,6 +1816,10 @@ final class Knabbel_E2E_Suite {
 				'voice_id'    => 999,
 			)
 		);
+		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The breaking change must queue a run.' );
+		// An older run that read no choices must preserve the newer save and replace a missed queue action.
+		as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $post_id ), self::ACTION_GROUP );
+		KnabbelWP\settle_radio_pending( $post_id, array(), array() );
 		$this->assert_same(
 			array( array( 'PUT /stories/' . $story_id, array( 'is_breaking' => true ) ) ),
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
@@ -1953,20 +1957,6 @@ final class Knabbel_E2E_Suite {
 			),
 			'Generating again must replace the text and the AI text in one write, and keep the other metadata.'
 		);
-
-		// A very long article is left out of the generation record, so the hash must tell it was generated from this one.
-		$long   = str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES + 1 );
-		$big_id = $this->create_enabled_draft( 'E2E radiotekst lang artikel', $long );
-		$this->radio_text_request( $admin, 'POST', $big_id, array( 'base_text' => null ), '/generate' );
-		$pending   = KnabbelWP\get_radio_pending( $big_id );
-		$generated = $calls();
-		$this->assert_same( 1, $pending['generation']['version'] ?? null, 'A long article must keep its generation record.' );
-		$this->publish_and_process( $big_id );
-		$this->assert_same(
-			array( self::GENERATED_TEXT, false, $generated, StoryStatus::Sent->value ),
-			array( $pending['text'] ?? null, isset( $pending['generation']['article'] ), $calls(), KnabbelWP\get_story_state( $big_id )['status'] ?? null ),
-			'Publishing an article over 200 KB must use the text generated beforehand instead of generating again.'
-		);
 	}
 
 	/**
@@ -2042,7 +2032,11 @@ final class Knabbel_E2E_Suite {
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
 		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', $first );
 		// A tab still showing the resolved conflict cannot discard this later, ordinary save.
-		$this->radio_text_request( $editor_b, 'PUT', $post_id, array( 'discard_text' => true ) );
+		$discard = array(
+			'discard_text' => true,
+			'base_text'    => $first,
+		);
+		$this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
 		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
 		list( $code )   = $this->save_radio_text( $editor_a, $post_id, 'Tweede opslag.', 'Eerste opslag.' );
@@ -2060,8 +2054,12 @@ final class Knabbel_E2E_Suite {
 			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
 		);
 
+		// The old notice still names the first edit, even though a different edit is now parked.
+		list( $code, $data ) = $this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
+		$this->assert_same( array( 200, 'Tweede opslag.' ), array( $code, $data['pending']['text'] ?? null ), 'Keep a newer parked edit.' );
 		// The other way out: keep Babbel's text.
-		list( $code ) = $this->radio_text_request( $editor_a, 'PUT', $post_id, array( 'discard_text' => true ) );
+		$discard['base_text'] = 'Tweede opslag.';
+		list( $code )         = $this->radio_text_request( $editor_a, 'PUT', $post_id, $discard );
 		$this->assert_same(
 			array( 200, array(), $between ),
 			array( $code, KnabbelWP\get_radio_pending( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
@@ -2124,10 +2122,11 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Verifies a recorded story, the generate limit, pages and the sweep.
+	 * Verifies the generation limit, publication of a long article, a recorded story, pages and the sweep.
 	 */
 	private function test_radio_text_edge_cases(): void {
-		$post_id = $this->create_enabled_draft( 'E2E radiotekst randgevallen', 'Een artikel voor de randgevallen van het paneel.' );
+		$long    = str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES + 1 );
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst randgevallen', $long );
 		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
 
 		// Generating is limited per editor and post.
@@ -2140,7 +2139,17 @@ final class Knabbel_E2E_Suite {
 		}
 		$this->assert_same( array( 200, 200, 200, 200, 200, 429 ), $codes, 'The sixth generation within a minute must be refused.' );
 
+		// Publication must reuse the generation even though its record omits the long article.
+		$pending = KnabbelWP\get_radio_pending( $post_id );
+		$calls   = (int) get_option( 'knabbel_e2e_ai_call_count' );
+		$this->assert_same(
+			array( self::GENERATED_TEXT, 1, false ),
+			array( $pending['text'] ?? null, $pending['generation']['version'] ?? null, isset( $pending['generation']['article'] ) ),
+			'The long article must keep its generated text and record without the article.'
+		);
 		$this->publish_and_process( $post_id );
+		$this->assert_same( $calls, (int) get_option( 'knabbel_e2e_ai_call_count' ), 'Reuse the generated text when publishing the long article.' );
+		$this->assert_story_status( $post_id, StoryStatus::Sent, 'The long article must have been sent.' );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
 		$this->record_in_babbel( $story_id );
 		list( , $data ) = $this->radio_text_request( $admin, 'GET', $post_id );

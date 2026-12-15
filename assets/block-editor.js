@@ -365,7 +365,11 @@
                     [
                         {
                             label: t.useBabbel,
-                            onClick: () => send('save', { discard_text: true }),
+                            onClick: () =>
+                                send('save', {
+                                    discard_text: true,
+                                    base_text: current,
+                                }),
                         },
                         ...(canSendText
                             ? [{ label: t.sendMine, onClick: saveText }]
