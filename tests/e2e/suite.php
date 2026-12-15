@@ -1996,6 +1996,9 @@ final class Knabbel_E2E_Suite {
 			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
 			'A text saved during generation must win, and generating must answer with it as a conflict.'
 		);
+		$calls        = get_option( 'knabbel_e2e_ai_call_count' );
+		list( $code ) = $this->radio_text_request( $editor_b, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
+		$this->assert_same( array( 409, $calls ), array( $code, get_option( 'knabbel_e2e_ai_call_count' ) ), 'A stale base must cost no AI call.' );
 		list( $code, $data ) = $this->save_radio_text( $editor_b, $post_id, 'Versie van redacteur B.', self::GENERATED_TEXT );
 		$this->assert_same(
 			array( 409, $first, $first ),
@@ -2069,6 +2072,7 @@ final class Knabbel_E2E_Suite {
 			array( $code, KnabbelWP\get_radio_pending( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
 		);
+		$this->assert_same( 0, $this->story_action_count( $post_id ), 'Discarding the only choice must queue no run.' );
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $editor_b );
@@ -2164,8 +2168,15 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->assert_same( array(), KnabbelWP\get_radio_pending( $page ), 'Nothing must be stored for a page.' );
 
-		// A choice whose run was missed is found by the sweep, although the post did not change.
+		// The radio-only update fails once and its scheduled retry is lost.
 		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => false ) );
+		$down = fn() => $this->http_response( 503, 'Unavailable' );
+		add_filter( 'pre_http_request', $down );
+		try {
+			$this->run_story( $post_id );
+		} finally {
+			remove_filter( 'pre_http_request', $down );
+		}
 		as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $post_id ), self::ACTION_GROUP );
 		update_option( 'knabbel_last_sweep', time(), false );
 		KnabbelWP\sweep_missed_runs();

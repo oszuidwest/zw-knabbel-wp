@@ -232,7 +232,7 @@ function radio_text_for_create( array $pending, string $article ): ?array {
 	}
 
 	$text   = $pending['text'] ?? $pending['ai_text'];
-	$edited = $text !== $pending['ai_text'];
+	$edited = ! radio_same_text( $text, $pending['ai_text'] );
 	// The generation record leaves out a very long article, so the hash tells whether it is the same one.
 	if ( ! $edited && ( $pending['article_hash'] ?? '' ) !== radio_article_hash( $article ) ) {
 		return null;
@@ -393,15 +393,12 @@ function radio_text_response( \WP_Post $post, array|null|\WP_Error $story, array
  */
 function radio_text_story( int $post_id ): array|null|\WP_Error {
 	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
-	if ( is_wp_error( $story ) ) {
-		if ( 'other_link' === $story->get_error_code() ) {
-			return $story;
-		}
+	if ( is_wp_error( $story ) && 'other_link' !== $story->get_error_code() ) {
 		$message = __( 'Babbel could not be reached. Try again in a moment.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
 	}
-	if ( null === $story ) {
-		return null;
+	if ( ! is_array( $story ) ) {
+		return $story;
 	}
 	$ai_text = $story['metadata']['original_speech_text'] ?? null;
 	// The metadata holds the whole article and prompt; the panel needs only the AI text.

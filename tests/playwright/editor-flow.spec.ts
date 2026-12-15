@@ -8,7 +8,6 @@ import {
     disposeBabbelContext,
     getBabbelStory,
     openEditor,
-    openSidebar,
     radioNewsBox,
     radioNewsSwitch,
     savePost,
@@ -284,7 +283,23 @@ test.describe
             ).toHaveCount(0);
 
             // Setting the breaking flag while typing keeps the text being typed.
+            await textarea.click();
             await textarea.fill(editedText);
+            await Promise.all([
+                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+                page.evaluate(() => window.location.reload()),
+            ]);
+            // The real API's recorded flag is covered by E2E-028.
+            await page.route(
+                /radio-text(?:[?&]|$)/,
+                async (route) => {
+                    const response = await route.fetch();
+                    const json = await response.json();
+                    json.story.has_audio = true;
+                    await route.fulfill({ response, json });
+                },
+                { times: 1 },
+            );
             // The toggle shows the saved state, so it turns on once the choice is stored.
             await panel.getByLabel('Breaking news').click();
             await expect(panel.getByLabel('Breaking news')).toBeChecked();
@@ -297,7 +312,13 @@ test.describe
                 'The text has changes that are not saved.',
             );
 
-            await panel.getByRole('button', { name: 'Save text' }).click();
+            await expect(panel.locator('.knabbel-story-badge')).toHaveText(
+                'Recorded',
+            );
+            await Promise.all([
+                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
+                panel.getByRole('button', { name: 'Save text' }).click(),
+            ]);
             await expect(panel).toContainText(
                 'The newsreader reads this text.',
             );
@@ -347,15 +368,19 @@ test.describe
                 'Sent to Babbel once the article is published.',
             );
 
+            const regenerate = panel.getByRole('button', {
+                name: 'Generate again',
+            });
+            await textarea.fill(generatedText.replace('.', '&#46; '));
+            await regenerate.click();
+            await expect(textarea).toHaveValue(generatedText);
+
             // Generating again over an edit asks first; declining keeps the edit.
             await textarea.fill('Eigen versie van de redactie.');
             await panel.getByRole('button', { name: 'Save text' }).click();
             await expect(panel).not.toContainText(
                 'The text has changes that are not saved.',
             );
-            const regenerate = panel.getByRole('button', {
-                name: 'Generate again',
-            });
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 regenerate.click(),
@@ -460,14 +485,12 @@ test.describe
             page,
         }) => {
             await page.goto('/wp-admin/post-new.php?post_type=page');
-            await page.waitForFunction(() =>
-                window.wp?.data?.select('core/editor')?.getCurrentPostId(),
+            await page.waitForFunction(
+                () =>
+                    window.wp?.data
+                        ?.select('core/editor')
+                        ?.getCurrentPostType() === 'page',
             );
-            // Core's meta box area is drawn by then.
-            await openSidebar(page);
-            await expect(
-                page.locator('.editor-post-panel__row').first(),
-            ).toBeVisible();
             await expect(radioNewsBox(page)).toHaveCount(0);
         });
     });

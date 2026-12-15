@@ -163,18 +163,6 @@ export async function setBabbelEnabled(
     await expect(toggle).toBeChecked({ checked: enabled });
 }
 
-/**
- * Open the editor's settings sidebar. The choice is stored per user, so it
- * carries over to the next editor that opens.
- */
-export async function openSidebar(page: Page): Promise<void> {
-    await page.evaluate(() => {
-        window.wp.data
-            .dispatch('core/interface')
-            .enableComplementaryArea('core', 'edit-post/document');
-    });
-}
-
 /** The Radionieuws meta box under the editor. */
 export function radioNewsBox(page: Page): Locator {
     return page.locator('#knabbel-radionieuws-box');

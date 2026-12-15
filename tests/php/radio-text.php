@@ -121,10 +121,12 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'Gegenereerd.' === ( KnabbelWP\radio_text_for_create( $generated, 'Het artikel.' )['text'] ?? null ),
 		'A generated text of the current article must be used.'
 	);
-	$ensure(
-		null === KnabbelWP\radio_text_for_create( $generated, 'Het artikel is aangepast.' ),
-		'An unedited text of an older article must be generated again.'
-	);
+	foreach ( array( 'Gegenereerd.', 'Gegenereerd. ' ) as $text ) {
+		$ensure(
+			null === KnabbelWP\radio_text_for_create( array( 'text' => $text ) + $generated, 'Het artikel is aangepast.' ),
+			'An unedited text of an older article must be generated again.'
+		);
+	}
 	$ensure(
 		array(
 			'text'       => 'Door de redactie herschreven.',

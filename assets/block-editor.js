@@ -125,6 +125,16 @@
             };
         }, []);
 
+        const hasDraft = draft !== null;
+        useEffect(() => {
+            if (!hasDraft) {
+                return undefined;
+            }
+            const warn = (event) => event.preventDefault();
+            window.addEventListener('beforeunload', warn);
+            return () => window.removeEventListener('beforeunload', warn);
+        }, [hasDraft]);
+
         const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
         const load = useCallback(async () => {
             setFailure(null);
@@ -150,7 +160,7 @@
         const pendingChoices = info?.pending ?? {};
         const awaitingRun = Boolean(info?.awaiting_run);
         // Look again until the run took the choices, unless the editor is typing.
-        usePoll(enabled && awaitingRun && draft === null, fetchInfo, setInfo);
+        usePoll(enabled && awaitingRun && !hasDraft, fetchInfo, setInfo);
         if (!enabled) {
             return null;
         }
@@ -174,7 +184,7 @@
         const current = pendingChoices.text ?? story?.text ?? null;
         const saved = current ?? '';
         const value = draft?.value ?? saved;
-        const baseText = draft === null ? current : draft.base;
+        const baseText = hasDraft ? draft.base : current;
         const guard = { base_text: baseText, seen_conflict: parked };
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
@@ -403,7 +413,7 @@
                 el(
                     'span',
                     { id: 'knabbel-radio-help', className: 'description' },
-                    draft !== null ? t.unsaved : t.help,
+                    hasDraft ? t.unsaved : t.help,
                 ),
                 el(
                     'span',
@@ -426,7 +436,7 @@
                     {
                         type: 'button',
                         className: 'button button-primary',
-                        disabled: !canSendText || draft === null,
+                        disabled: !canSendText || !hasDraft,
                         onClick: saveText,
                     },
                     busy === 'save' ? t.saving : t.save,

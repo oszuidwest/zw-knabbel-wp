@@ -297,18 +297,14 @@ function create_story( \WP_Post $post, array $state ): void {
 		$metadata['original_speech_text'] = $texts['ai_text'];
 		$metadata['generation']           = $texts['generation'];
 	}
-	$window     = story_window( $post );
 	$story_data = array(
 		'title'        => $post->post_title,
 		'text'         => $texts['text'],
-		'start_date'   => $window['start_date'],
-		'end_date'     => $window['end_date'],
 		'status'       => get_plugin_settings()['default_status'],
-		'weekdays'     => $window['weekdays'],
 		'metadata'     => $metadata,
 		'external_id'  => (string) $post_id,
 		'external_url' => story_external_url( $post_id ),
-	);
+	) + story_window( $post );
 	if ( isset( $pending['is_breaking'] ) ) {
 		$story_data['is_breaking'] = $pending['is_breaking'];
 	}
@@ -747,18 +743,15 @@ function state_behind_post( \WP_Post $post, bool $airing ): bool {
 	$attempts = $state['attempts'] ?? 0;
 	$wants    = post_wants_story( $post );
 	$pending  = $wants ? get_radio_pending( $post->ID ) : array();
-	// Radio text choices saved after the last error are new work, which a save of the post would not show.
-	if ( radio_pending_waits( $pending ) && ( null === $error || ( $pending['saved_at'] ?? '' ) > $error['occurred_at'] ) ) {
-		return true;
-	}
-	// A run that gave up waits for the next save, unless the post was saved after it and the run of that save was missed.
+	$waiting  = radio_pending_waits( $pending );
+	// A run that gave up waits for a newer post save or sendable radio choice.
 	if ( null !== $error && ( 0 === $attempts || $attempts >= MAX_ATTEMPTS ) && $post->post_modified <= $error['occurred_at'] ) {
-		return false;
+		return $waiting && ( $pending['saved_at'] ?? '' ) > $error['occurred_at'];
 	}
 	$status = $state['status'] ?? '';
 	if ( ! $wants ) {
 		// A live story without a state was made by a run whose state write failed, so it is not an editor's choice.
 		return ( array() !== $state || $airing ) && StoryStatus::Deleted->value !== $status;
 	}
-	return StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
+	return $waiting || StoryStatus::Sent->value !== $status || ( $state['synced'] ?? null ) !== synced_values( $post );
 }
