@@ -278,18 +278,22 @@ function create_story( \WP_Post $post, array $state ): void {
 			return;
 		}
 
-		if ( is_wp_error( $generated ) ) {
+		// A radio edit saved during generation takes precedence over the publication fallback.
+		$pending = get_radio_pending( $post_id );
+		$texts   = radio_text_for_create( $pending, $article );
+		if ( ! is_wp_error( $generated ) ) {
+			$texts ??= $generated + array( 'ai_text' => $generated['text'] );
+		} elseif ( null === $texts ) {
 			// Without a working AI setup, trying again fails the same way.
 			$available = 'ai_unavailable' !== $generated->get_error_code();
 			record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
 			return;
 		}
-		$texts = $generated + array( 'ai_text' => $generated['text'] );
 	}
 
 	// A text written by hand before anything was generated has no AI text to compare with.
 	$metadata = array( 'wordpress_id' => $post_id );
-	if ( '' !== $texts['ai_text'] ) {
+	if ( isset( $texts['ai_text'], $texts['generation'] ) ) {
 		$metadata['original_speech_text'] = $texts['ai_text'];
 		$metadata['generation']           = $texts['generation'];
 	}
@@ -318,7 +322,7 @@ function create_story( \WP_Post $post, array $state ): void {
 				'story_id'              => $result['story_id'],
 				'status'                => StoryStatus::Sent->value,
 				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-				'generated_speech_text' => $texts['ai_text'],
+				'generated_speech_text' => $texts['ai_text'] ?? '',
 				'synced'                => synced_values( $post ),
 			)
 		);

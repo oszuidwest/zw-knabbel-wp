@@ -126,11 +126,16 @@
         }, []);
 
         const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
-        const load = useCallback(() => {
+        const load = useCallback(async () => {
             setFailure(null);
-            return fetchInfo()
-                .then(setInfo)
-                .catch((err) => setFailure(err.message));
+            try {
+                const response = await fetchInfo();
+                setInfo(response);
+                return !response.story_error;
+            } catch (err) {
+                setFailure(err.message);
+                return false;
+            }
         }, [fetchInfo]);
 
         useEffect(() => {
@@ -326,10 +331,13 @@
                     [
                         {
                             label: t.useCurrent,
-                            onClick: () => {
-                                setDraft(null);
-                                setConflict(null);
-                                load();
+                            onClick: async () => {
+                                setBusy('load');
+                                if (await load()) {
+                                    setDraft(null);
+                                    setConflict(null);
+                                }
+                                setBusy(null);
                             },
                         },
                         ...(conflict.kind === 'generate' && isDirty

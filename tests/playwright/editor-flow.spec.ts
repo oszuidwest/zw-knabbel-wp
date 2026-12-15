@@ -195,6 +195,9 @@ test.describe
             await openEditor(page, postID);
             await expect(radioNewsSwitch(page)).not.toBeChecked();
             await setBabbelEnabled(page, true);
+            await expect(radioNewsBox(page)).toContainText(
+                'Save the post to enable Radio News.',
+            );
             await savePost(page);
             expect((await controlStory(page, postID, 'run')).state.status).toBe(
                 'sent',
@@ -286,6 +289,9 @@ test.describe
             await panel.getByLabel('Breaking news').click();
             await expect(panel.getByLabel('Breaking news')).toBeChecked();
             await expect(panel).toContainText('Waiting to be sent to Babbel.');
+            await expect(
+                panel.getByRole('button', { name: 'Reload' }),
+            ).toBeVisible();
             await expect(textarea).toHaveValue(editedText);
             await expect(panel).toContainText(
                 'The text has changes that are not saved.',

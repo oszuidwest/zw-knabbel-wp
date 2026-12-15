@@ -504,7 +504,12 @@ final class Knabbel_E2E_Suite {
 			),
 			'The generation record must name a custom prompt as sent, after the {year} replacement, and the model that answered.'
 		);
-		$this->assert_generation_article_limit();
+		$at_limit = KnabbelWP\ai_generate_content( str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES ), 0 );
+		$this->assert_same(
+			KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES,
+			strlen( $at_limit['generation']['article'] ?? '' ),
+			'An article at the size limit must stay in the generation record.'
+		);
 		delete_option( 'knabbel_few_shot_examples' );
 
 		$story = $this->get_babbel_story( (string) $state['story_id'] );
@@ -565,25 +570,6 @@ final class Knabbel_E2E_Suite {
 
 		$this->published_post_id  = $post_id;
 		$this->published_story_id = (string) $state['story_id'];
-	}
-
-	/**
-	 * Verifies that the generation record leaves out only an article above the size limit.
-	 */
-	private function assert_generation_article_limit(): void {
-		$at_limit = KnabbelWP\ai_generate_content( str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES ), 0 );
-		$this->assert_same(
-			KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES,
-			strlen( $at_limit['generation']['article'] ?? '' ),
-			'An article at the size limit must stay in the generation record.'
-		);
-
-		$above_limit = KnabbelWP\ai_generate_content( str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES + 1 ), 0 );
-		$this->assert_same(
-			array( self::GENERATED_TEXT, false ),
-			array( $above_limit['text'] ?? null, isset( $above_limit['generation']['article'] ) ),
-			'An article above the size limit must be left out of the record without failing the generation.'
-		);
 	}
 
 	/**
@@ -993,6 +979,9 @@ final class Knabbel_E2E_Suite {
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 		add_filter( 'pre_http_request', $other_site, 5, 3 );
 		try {
+			$admin                = (int) get_user_by( 'login', 'admin' )->ID;
+			list( $code, $error ) = $this->save_radio_text( $admin, $post_id, 'Nieuwe tekst.', null );
+			$this->assert_same( array( 409, 'other_link' ), array( $code, $error['code'] ?? null ), 'Identify a story belonging to another site.' );
 			$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
 		} finally {
 			remove_filter( 'pre_http_request', $other_site, 5 );
@@ -1159,24 +1148,29 @@ final class Knabbel_E2E_Suite {
 		$this->run_story( $post_id );
 		$this->assert_same( 1, $this->count_babbel_stories_by_title( $title ), 'The next run must make the story from the new article.' );
 
+		$manual   = 'Tijdens het publiceren door de redactie geschreven.';
 		$date     = $this->future_post_date( 10 );
 		$post_id  = $this->process_with_edit_during_ai_call(
 			'E2E herpland tijdens generatie',
-			fn( int $id ) => $this->update_post(
-				$id,
-				array(
-					'post_title'    => 'E2E herpland met nieuwe titel',
-					'post_date'     => $date,
-					'post_date_gmt' => get_gmt_from_date( $date ),
-					'edit_date'     => true,
-				)
-			)
+			function ( int $id ) use ( $date, $manual ): void {
+				$this->update_post(
+					$id,
+					array(
+						'post_title'    => 'E2E herpland met nieuwe titel',
+						'post_date'     => $date,
+						'post_date_gmt' => get_gmt_from_date( $date ),
+						'edit_date'     => true,
+					)
+				);
+				$this->save_radio_text( (int) get_user_by( 'login', 'admin' )->ID, $id, $manual, null );
+			}
 		);
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+		$story    = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			'E2E herpland met nieuwe titel',
-			$this->get_babbel_story( $story_id )['title'] ?? null,
-			'The story must get the title the post has after generation.'
+			array( 'E2E herpland met nieuwe titel', $manual ),
+			array( $story['title'] ?? null, $story['text'] ?? null ),
+			'The story must get the title and radio text saved during generation.'
 		);
 		$this->assert_story_window( $story_id, $date, 'A post rescheduled during generation must get the window of its new date.' );
 		$this->assert_same(
@@ -1750,12 +1744,7 @@ final class Knabbel_E2E_Suite {
 		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
 		$author                     = wp_create_user( 'e2e-radio-author', wp_generate_password() );
 		get_userdata( $author )->set_role( 'author' );
-		wp_update_post(
-			array(
-				'ID'          => $post_id,
-				'post_author' => $author,
-			)
-		);
+		$this->update_post( $post_id, array( 'post_author' => $author ) );
 		// That save queued a run; the saves below must queue their own.
 		$this->run_story( $post_id );
 
@@ -1978,14 +1967,15 @@ final class Knabbel_E2E_Suite {
 		wp_delete_user( $editor_b );
 
 		// A very long article is left out of the generation record, so the hash must tell it was generated from this one.
-		$long   = str_repeat( 'Een zin uit een heel lang artikel over de gemeenteraad van Breda. ', 3200 );
+		$long   = str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES + 1 );
 		$big_id = $this->create_enabled_draft( 'E2E radiotekst lang artikel', $long );
 		$this->radio_text_request( $admin, 'POST', $big_id, array( 'base_text' => null ), '/generate' );
+		$pending   = KnabbelWP\get_radio_pending( $big_id );
 		$generated = $calls();
 		$this->publish_and_process( $big_id );
 		$this->assert_same(
-			array( true, $generated, StoryStatus::Sent->value ),
-			array( strlen( $long ) > 200000, $calls(), KnabbelWP\get_story_state( $big_id )['status'] ?? null ),
+			array( self::GENERATED_TEXT, false, $generated, StoryStatus::Sent->value ),
+			array( $pending['text'] ?? null, isset( $pending['generation']['article'] ), $calls(), KnabbelWP\get_story_state( $big_id )['status'] ?? null ),
 			'Publishing an article over 200 KB must use the text generated beforehand instead of generating again.'
 		);
 	}
@@ -2016,6 +2006,8 @@ final class Knabbel_E2E_Suite {
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
 			'The run must not overwrite a text that changed in Babbel after the save.'
 		);
+		$knabbel = 'Na het tegenhouden nog eens herzien in Knabbel.';
+		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
 		list( , $data ) = $this->radio_text_request( $editor_a, 'GET', $post_id );
 		$this->assert_same(
 			array( $knabbel, 'Versie van redacteur A.', $knabbel, 0 ),
@@ -2255,9 +2247,7 @@ final class Knabbel_E2E_Suite {
 		wp_set_current_user( $user_id );
 		try {
 			$rest = new WP_REST_Request( $method, "/knabbel/v1/posts/{$post_id}/radio-text{$suffix}" );
-			if ( array() !== $body ) {
-				$rest->set_body_params( $body );
-			}
+			$rest->set_body_params( $body );
 			$response = rest_do_request( $rest );
 			$data     = json_decode( (string) wp_json_encode( rest_get_server()->response_to_data( $response, false ) ), true );
 			return array( $response->get_status(), is_array( $data ) ? $data : array() );

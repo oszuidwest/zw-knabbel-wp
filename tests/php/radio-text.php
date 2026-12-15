@@ -134,11 +134,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'An edited text must be used even after the article changed, and keep the AI text it came from.'
 	);
 	$ensure(
-		array(
-			'text'       => 'Zelf geschreven.',
-			'ai_text'    => '',
-			'generation' => array(),
-		) === KnabbelWP\radio_text_for_create( array( 'text' => 'Zelf geschreven.' ), 'Het artikel.' ),
+		array( 'text' => 'Zelf geschreven.' ) === KnabbelWP\radio_text_for_create( array( 'text' => 'Zelf geschreven.' ), 'Het artikel.' ),
 		'A text written without generating must be used, without an AI text.'
 	);
 	$ensure(
