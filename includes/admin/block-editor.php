@@ -1,6 +1,6 @@
 <?php
 /**
- * Radio News control in the block editor.
+ * Babbel sync warning in the block editor.
  *
  * Shows the last Babbel sync error under the Radio News row of the Summary
  * panel of posts, and as an editor notice. Core draws the row from the field
