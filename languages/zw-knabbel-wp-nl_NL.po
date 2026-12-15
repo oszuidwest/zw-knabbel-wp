@@ -50,44 +50,44 @@ msgstr "Babbel is niet bijgewerkt"
 msgid "Try again"
 msgstr "Opnieuw proberen"
 
-#: includes/admin/metabox.php:64
+#: includes/admin/metabox.php:63
 msgid "Knabbel Status"
 msgstr "Knabbel Status"
 
-#: includes/admin/metabox.php:91 includes/admin/settings.php:513
+#: includes/admin/metabox.php:90 includes/admin/settings.php:513
 #: includes/admin/settings.php:712
 msgid "Status"
 msgstr "Status"
 
-#: includes/admin/metabox.php:94
+#: includes/admin/metabox.php:93
 msgid "—"
 msgstr "—"
 
-#: includes/admin/metabox.php:100
+#: includes/admin/metabox.php:99
 msgid "Last status change:"
 msgstr "Laatste statuswijziging:"
 
-#: includes/admin/metabox.php:106
+#: includes/admin/metabox.php:105
 msgid "Story ID"
 msgstr "Verhaal-ID"
 
-#: includes/admin/metabox.php:112
+#: includes/admin/metabox.php:111
 msgid "Story action is running"
 msgstr "Verwerking loopt"
 
-#: includes/admin/metabox.php:116
+#: includes/admin/metabox.php:115
 msgid "Scheduled:"
 msgstr "Ingepland:"
 
-#: includes/admin/metabox.php:125 includes/admin/settings.php:750
+#: includes/admin/metabox.php:124 includes/admin/settings.php:750
 msgid "Last sync error"
 msgstr "Laatste synchronisatiefout"
 
-#: includes/admin/metabox.php:130 includes/admin/settings.php:755
+#: includes/admin/metabox.php:129 includes/admin/settings.php:755
 msgid "Operation"
 msgstr "Bewerking"
 
-#: includes/admin/metabox.php:142 includes/admin/settings.php:273
+#: includes/admin/metabox.php:141 includes/admin/settings.php:273
 #: includes/admin/settings.php:734 includes/admin/settings.php:739
 msgid "Message"
 msgstr "Bericht"

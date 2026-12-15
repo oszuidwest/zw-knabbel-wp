@@ -271,14 +271,12 @@ test.describe
             // Wait for core's own Summary rows, where Radio News would be drawn.
             // Not by role: a welcome guide can hide the sidebar from the
             // accessibility tree, which would make this pass without checking.
-            const labels = page.locator(
-                '.editor-post-summary .dataforms-layouts-panel__field-label',
-            );
+            const summary = page.locator('.editor-post-summary');
             await expect(
-                labels.getByText('Status', { exact: true }),
+                summary.getByText('Status', { exact: true }),
             ).toBeVisible();
             await expect(
-                labels.getByText('Radio News', { exact: true }),
+                summary.getByText('Radio News', { exact: true }),
             ).toHaveCount(0);
         });
     });

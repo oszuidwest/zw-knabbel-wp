@@ -22,7 +22,7 @@
             'post',
             'knabbel_sync_error',
         );
-        const [postId] = coreData.useEntityProp('postType', 'post', 'id');
+        const postId = coreData.useEntityId('postType', 'post');
         const isSaving = data.useSelect((select) => {
             const { isAutosavingPost, isSavingPost } = select('core/editor');
             return isSavingPost() && !isAutosavingPost();
