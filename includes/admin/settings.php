@@ -94,6 +94,7 @@ function settings_register_settings(): void {
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
+ * @since 2.4.0 Added the `speech_text_box` toggle.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -142,7 +143,7 @@ function sanitize_settings( array $input ): array {
 	}
 
 	// Boolean/checkbox fields, stored as real booleans to match default_settings().
-	foreach ( array( 'debug_mode', 'update_title', 'update_dates' ) as $field ) {
+	foreach ( array( 'debug_mode', 'update_title', 'update_dates', 'speech_text_box' ) as $field ) {
 		$sanitized[ $field ] = ! empty( $input[ $field ] );
 	}
 
@@ -547,18 +548,26 @@ function render_defaults_card( array $settings ): void {
 					</td>
 				</tr>
 				<?php
-				$update_rows = array(
-					'update_title' => array(
+				$update_label = __( 'Update from WordPress', 'zw-knabbel-wp' );
+				$toggle_rows  = array(
+					'update_title'    => array(
 						__( 'Title', 'zw-knabbel-wp' ),
+						$update_label,
 						__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
 					),
-					'update_dates' => array(
+					'update_dates'    => array(
 						__( 'Dates', 'zw-knabbel-wp' ),
+						$update_label,
 						__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
 							. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
 					),
+					'speech_text_box' => array(
+						__( 'Speech text', 'zw-knabbel-wp' ),
+						__( 'Edit in the post editor', 'zw-knabbel-wp' ),
+						__( 'Adds a meta box under the editor for editors who may edit others\' posts.', 'zw-knabbel-wp' ),
+					),
 				);
-				foreach ( $update_rows as $key => list( $label, $description ) ) :
+				foreach ( $toggle_rows as $key => list( $label, $toggle_label, $description ) ) :
 					?>
 				<tr>
 					<td class="label-cell"><?php echo esc_html( $label ); ?></td>
@@ -569,7 +578,7 @@ function render_defaults_card( array $settings ): void {
 								value="1"
 								<?php checked( $settings[ $key ] ); ?> />
 							<span class="knabbel-toggle-track"></span>
-							<span class="knabbel-toggle-label"><?php esc_html_e( 'Update from WordPress', 'zw-knabbel-wp' ); ?></span>
+							<span class="knabbel-toggle-label"><?php echo esc_html( $toggle_label ); ?></span>
 						</label>
 						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
 					</td>

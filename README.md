@@ -4,7 +4,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 ## What it does
 
-- adds a **Radionieuws** meta box under the block editor: a switch, the last Babbel sync warning, and the speech text the newsroom writes, with breaking news and the story's state in Babbel
+- adds a **Radionieuws** row (Ja/Nee) to the Summary panel of the block editor, with the last Babbel sync warning under it; with the **Leestekst** setting on, a meta box under the editor holds the switch, the speech text, breaking news and the story's state in Babbel instead
 - generates provider-independent speech text through the WordPress AI Client
 - creates, updates, and deletes the matching Babbel story, and restores a story only when the Babbel account Knabbel uses deleted it
 - refreshes a nightly pool of Babbel examples from the last three months, then selects eight per AI request: three directly accepted and five editor-adjusted texts when available
@@ -30,6 +30,8 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 The newsroom writes and manages the radio text in WordPress; the newsreader is assigned and records in Knabbel. WordPress never sets or clears a story's voice.
 
+With the **Leestekst** setting on (Instellingen, off by default):
+
 1. Write the article and turn on **Radionieuws** in the meta box under the editor. The speech text appears below the switch.
 2. Use **Genereer met AI** to make the speech text from the saved article, or let the story run generate it when you publish or schedule the article. The box counts the words against the 65-word guideline of the default prompt.
 3. After editing the speech text, click **Tekst opslaan**. Changing the breaking news switch saves that choice immediately. The next story run sends the saved choices to Babbel. For a draft, the run is queued when you publish or schedule the article.
@@ -41,7 +43,7 @@ A story that was already recorded says so, and changing its text asks for confir
 
 `metadata.original_speech_text` keeps the unedited AI output, so an edit in the box counts as an editor change for the few-shot pool and the edits analysis. **Opnieuw genereren** replaces the text and the AI text together, and asks first when the text was edited.
 
-The Radio News switch is saved with the post. Speech text and breaking news use the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box, and the editor canvas stays in an iframe with it. Everyone who may edit the post gets the switch; the speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
+The Radio News switch is saved with the post. Speech text and breaking news use the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box, and the editor canvas stays in an iframe with it. The speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes; other users keep the Summary row. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
 
 ## Development
 

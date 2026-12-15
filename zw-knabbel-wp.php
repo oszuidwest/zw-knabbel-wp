@@ -555,6 +555,7 @@ function admin_init(): void {
  * @since 0.6.0
  * @since 0.7.0 Removed the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` settings.
+ * @since 2.4.0 Added the `speech_text_box` setting.
  * @return array<string, mixed> The default settings.
  */
 function default_settings(): array {
@@ -578,6 +579,7 @@ function default_settings(): array {
 		'weekday_saturday'  => true,
 		'update_title'      => true,
 		'update_dates'      => true,
+		'speech_text_box'   => false,
 	);
 }
 

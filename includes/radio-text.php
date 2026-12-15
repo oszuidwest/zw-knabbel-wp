@@ -41,6 +41,17 @@ const RADIO_TEXT_KEYS = array( 'text', 'ai_text', 'generation', 'article_hash', 
 const RADIO_PENDING_SHOWN = array( 'text', 'ai_text', 'conflict_text', 'is_breaking' );
 
 /**
+ * Whether this user gets the speech text meta box, which then also holds the
+ * Radio News switch instead of the Summary row.
+ *
+ * @since 2.4.0
+ * @return bool True when the setting is on and the user may edit the text.
+ */
+function speech_text_box_enabled(): bool {
+	return get_plugin_settings()['speech_text_box'] && current_user_can( RADIO_TEXT_CAP );
+}
+
+/**
  * Returns the radio text choices of a post that Babbel does not have yet.
  *
  * @since 2.4.0

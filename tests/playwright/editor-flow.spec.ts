@@ -6,9 +6,13 @@ import {
     controlStory,
     currentPostID,
     disposeBabbelContext,
+    expectBabbelEnabled,
     getBabbelStory,
     openEditor,
+    openRadioNewsBox,
+    openSidebar,
     radioNewsBox,
+    radioNewsButton,
     radioNewsSwitch,
     savePost,
     setBabbelEnabled,
@@ -44,7 +48,7 @@ async function setBabbelPassword(page: Page, password: string): Promise<void> {
 function syncNotices(page: Page): { inline: Locator; top: Locator } {
     return {
         inline: page.locator('.knabbel-sync-notice'),
-        // Core's notice at the top of the editor, outside the meta box.
+        // Core's notice at the top of the editor, outside the sidebar.
         top: page
             .locator('.editor-notices__pinned')
             .filter({ hasText: 'Babbel was not updated' }),
@@ -147,6 +151,10 @@ test.describe
                     });
                     data.dispatch('core/block-editor').insertBlocks(
                         blocks.createBlock('core/paragraph', { content }),
+                        undefined,
+                        undefined,
+                        // Keep the Post tab open in the sidebar.
+                        false,
                     );
                 },
                 { title: originalTitle, content: originalContent },
@@ -168,7 +176,7 @@ test.describe
             await expect(
                 page.locator('.knabbel-status-badge.sent'),
             ).toBeAttached();
-            await expect(radioNewsSwitch(page)).toBeChecked();
+            await expectBabbelEnabled(page, true);
 
             const story = await getBabbelStory(storyID);
             expect(story.title).toBe(originalTitle);
@@ -188,11 +196,10 @@ test.describe
             expect(await babbelStoryStatus(storyID)).toBe(404);
 
             await openEditor(page, postID);
-            await expect(radioNewsSwitch(page)).not.toBeChecked();
+            // With the setting off there is no box; the Summary row is the switch.
+            await expect(radioNewsBox(page)).toHaveCount(0);
+            await expectBabbelEnabled(page, false);
             await setBabbelEnabled(page, true);
-            await expect(radioNewsBox(page)).toContainText(
-                'Save the post to enable Radio News.',
-            );
             await savePost(page);
             expect((await controlStory(page, postID, 'run')).state.status).toBe(
                 'sent',
@@ -210,6 +217,7 @@ test.describe
             await setBabbelPassword(page, 'definitely-wrong-password');
             try {
                 await openEditor(page, postID);
+                await openSidebar(page);
                 await expect(inline).toHaveCount(0);
                 await page.evaluate(() =>
                     window.wp.data
@@ -234,6 +242,7 @@ test.describe
             }
 
             await openEditor(page, postID);
+            await openSidebar(page);
             await expect(inline).toContainText('Babbel was not updated');
             await expect(inline).toContainText(message);
             await expect(top).toContainText(message);
@@ -257,21 +266,85 @@ test.describe
             );
         });
 
+        test('de Radionieuws-regel staat alleen bij berichten', async ({
+            page,
+        }) => {
+            await page.goto('/wp-admin/post-new.php?post_type=page');
+            await page.waitForFunction(() =>
+                window.wp?.data?.select('core/editor')?.getCurrentPostId(),
+            );
+            await openSidebar(page);
+            // Wait for core's Summary rows first.
+            // Not by role: a welcome guide can hide the sidebar from the
+            // accessibility tree, which would make this pass without checking.
+            const summary = page.locator('.editor-post-summary');
+            await expect(
+                summary.getByText('Status', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                summary.getByText('Radio News', { exact: true }),
+            ).toHaveCount(0);
+        });
+
+        test('beheerder zet de spreektekst aan en Radio News verhuist naar de meta box', async ({
+            page,
+        }) => {
+            await page.goto(settingsURL);
+            const setting = page.locator(
+                '[name="knabbel_settings[speech_text_box]"]',
+            );
+            await expect(setting).not.toBeChecked();
+            await page
+                .locator('label.knabbel-toggle', { has: setting })
+                .click();
+            await submitSettings(page);
+            await expect(setting).toBeChecked();
+
+            const box = await openRadioNewsBox(page, postID);
+            await openSidebar(page);
+            await expect(
+                page
+                    .locator('.editor-post-summary')
+                    .getByText('Status', { exact: true }),
+            ).toBeVisible();
+            await expect(radioNewsButton(page)).toHaveCount(0);
+            await expect(radioNewsSwitch(box)).toBeChecked();
+            const textarea = box.getByLabel('Text for the newsreader');
+            await expect(textarea).toHaveValue(generatedText);
+            await radioNewsSwitch(box).uncheck();
+            await expect(textarea).toHaveCount(0);
+            await savePost(page);
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'deleted',
+            );
+            await radioNewsSwitch(box).check();
+            await expect(box).toContainText(
+                'Save the post to enable Radio News.',
+            );
+            await savePost(page);
+            expect((await controlStory(page, postID, 'run')).state.status).toBe(
+                'sent',
+            );
+
+            // Only posts get the box.
+            await page.goto('/wp-admin/post-new.php?post_type=page');
+            await page.waitForFunction(() =>
+                window.wp?.data?.select('core/editor')?.getCurrentPostId(),
+            );
+            await expect(radioNewsBox(page)).toHaveCount(0);
+        });
+
         test('redacteur past de radiotekst aan in de meta box en de run stuurt hem naar Babbel', async ({
             page,
         }) => {
             const editedText = 'Een nieuw bericht. '.repeat(22).trim();
-            await openEditor(page, postID);
-            const box = radioNewsBox(page);
-            const panel = box.locator('.knabbel-radio-text');
-            const textarea = panel.getByLabel('Text for the newsreader');
+            const box = await openRadioNewsBox(page, postID);
+            const textarea = box.getByLabel('Text for the newsreader');
             // The box reads the story from Babbel.
             await expect(textarea).toHaveValue(generatedText);
-            await expect(panel.locator('.knabbel-story-badge')).toHaveText(
-                'Draft',
-            );
+            await expect(box).toContainText('Babbel: Draft');
             await expect(textarea).toHaveAccessibleDescription(
-                'The newsreader reads this text. Recording happens in Knabbel. Words: 2 (guideline: 65)',
+                'Words: 2 (guideline: 65)',
             );
 
             // The newsreader is Knabbel's choice, so the box offers none.
@@ -282,9 +355,9 @@ test.describe
             // Setting the breaking flag while typing keeps the text being typed.
             await textarea.click();
             await textarea.fill(editedText);
-            await expect(
-                panel.locator('.knabbel-wordcount.is-over'),
-            ).toHaveText('Words: 66 (guideline: 65)');
+            await expect(textarea).toHaveAccessibleDescription(
+                /^Words: 66 \(guideline: 65\)/,
+            );
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 page.evaluate(() => window.location.reload()),
@@ -301,22 +374,20 @@ test.describe
                 { times: 1 },
             );
             // The toggle shows the saved state, so it turns on once the choice is stored.
-            await panel.getByLabel('Breaking news').click();
-            await expect(panel.getByLabel('Breaking news')).toBeChecked();
-            const waiting = panel.getByText('Waiting to be sent to Babbel.');
+            await box.getByLabel('Breaking news').click();
+            await expect(box.getByLabel('Breaking news')).toBeChecked();
+            const waiting = box.getByText('Waiting to be sent to Babbel.');
             await expect(waiting).toBeVisible();
             await expect(
-                panel.getByRole('button', { name: 'Reload' }),
+                box.getByRole('button', { name: 'Reload' }),
             ).toBeVisible();
             await expect(textarea).toHaveValue(editedText);
-            await expect(panel).toContainText(
+            await expect(box).toContainText(
                 'The text has changes that are not saved.',
             );
 
-            await expect(panel.locator('.knabbel-story-badge')).toHaveText(
-                'Recorded',
-            );
-            const save = panel.getByRole('button', { name: 'Save text' });
+            await expect(box).toContainText('Babbel: Recorded');
+            const save = box.getByRole('button', { name: 'Save text' });
             const [warning] = await Promise.all([
                 page.waitForEvent('dialog').then(async (dialog) => {
                     await dialog.dismiss();
@@ -330,8 +401,8 @@ test.describe
                 page.waitForEvent('dialog').then((dialog) => dialog.accept()),
                 save.click(),
             ]);
-            await expect(panel).toContainText(
-                'The newsreader reads this text.',
+            await expect(box).not.toContainText(
+                'The text has changes that are not saved.',
             );
             // Saving the text does not make the post itself dirty.
             expect(
@@ -348,7 +419,7 @@ test.describe
             );
             const story = await getBabbelStory(storyID);
             await expect(waiting).toHaveCount(0);
-            await expect(panel.getByLabel('Breaking news')).toBeChecked();
+            await expect(box.getByLabel('Breaking news')).toBeChecked();
             expect(story.text).toBe(editedText);
             expect(story.is_breaking).toBe(true);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
@@ -357,7 +428,7 @@ test.describe
         test('redacteur genereert de tekst in de meta box voordat het bericht live staat', async ({
             page,
         }) => {
-            await openEditor(page);
+            const panel = await openRadioNewsBox(page);
             await page.evaluate(() =>
                 window.wp.data.dispatch('core/editor').editPost({
                     title: 'Browser E2E concept met radiotekst',
@@ -365,8 +436,7 @@ test.describe
                         '<!-- wp:paragraph --><p>Een concept waarvan de radiotekst vooraf klaarstaat.</p><!-- /wp:paragraph -->',
                 }),
             );
-            await setBabbelEnabled(page, true);
-            const panel = radioNewsBox(page).locator('.knabbel-radio-text');
+            await radioNewsSwitch(panel).check();
             const generate = panel.getByRole('button', {
                 name: 'Generate with AI',
             });
@@ -416,9 +486,7 @@ test.describe
                 (await controlStory(page, draftID, 'run')).state.status,
             ).toBe('sent');
             await panel.getByRole('button', { name: 'Reload' }).click();
-            await expect(panel.locator('.knabbel-story-badge')).toHaveText(
-                'Draft',
-            );
+            await expect(panel).toContainText('Babbel: Draft');
             await expect(textarea).toHaveValue(generatedText);
         });
 
@@ -430,10 +498,9 @@ test.describe
             expectedBrowserErrors.push(
                 /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/,
             );
-            await openEditor(page);
-            await setBabbelEnabled(page, true);
+            const panel = await openRadioNewsBox(page);
+            await radioNewsSwitch(panel).check();
             const draftID = await currentPostID(page);
-            const panel = radioNewsBox(page).locator('.knabbel-radio-text');
             const textarea = panel.getByLabel('Text for the newsreader');
             await expect(textarea).toHaveValue('');
             const breaking = panel.getByLabel('Breaking news');
@@ -442,8 +509,8 @@ test.describe
             const colleague =
                 'Opgeslagen door een collega in een ander venster.';
             await textarea.fill(mine);
-            await setBabbelEnabled(page, false);
-            await setBabbelEnabled(page, true);
+            await radioNewsSwitch(panel).uncheck();
+            await radioNewsSwitch(panel).check();
             await expect(textarea).toHaveValue(mine);
             // The colleague's panel opened on the same text and saves first.
             const colleagueSaves = (text: string, base: string | null) =>
@@ -538,18 +605,5 @@ test.describe
             await textarea.fill(revised);
             expect(await clickAction('Use the Babbel text')).toEqual(expected);
             await expect(textarea).toHaveValue(latestInfo.pending.text);
-        });
-
-        test('de Radionieuws-meta box staat alleen bij berichten', async ({
-            page,
-        }) => {
-            await page.goto('/wp-admin/post-new.php?post_type=page');
-            await page.waitForFunction(
-                () =>
-                    window.wp?.data
-                        ?.select('core/editor')
-                        ?.getCurrentPostType() === 'page',
-            );
-            await expect(radioNewsBox(page)).toHaveCount(0);
         });
     });

@@ -32,14 +32,13 @@ project, removes it after the run, and writes combined container logs to
 
 ## Covered scenarios
 
-The scenario catalog (E2E-001 through E2E-028) lives in the `run()` method of
+The scenario catalog (E2E-001 through E2E-021) lives in the `run()` method of
 `suite.php`; the runner prints each scenario ID and title during execution.
 
 Before the PHP scenarios, Playwright drives the real WordPress admin UI in
 Chromium. The browser coverage saves and tests plugin settings, publishes a
 post, disables and restores Babbel synchronization, and shows a Babbel failure
-once the run that the save queued has failed, and refuses a radio text saved over
-a colleague's newer one. A save only queues a run, so
+once the run that the save queued has failed. A save only queues a run, so
 both suites run the queue themselves through the test controls. Lifecycle edge
 cases remain in the faster PHP scenarios instead of repeating WordPress-owned
 editor flows in the browser. The browser suite uses the block editor: it sets the

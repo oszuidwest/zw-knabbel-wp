@@ -106,18 +106,25 @@ export async function openEditor(page: Page, postID?: number): Promise<void> {
             .dispatch('core/preferences')
             .set('core/edit-post', 'welcomeGuide', false),
     );
-    // Core keeps the meta boxes under the editor folded until a user opens them;
-    // the choice is stored per user.
+}
+
+/** Open the speech text box, including the pane core folds by default. */
+export async function openRadioNewsBox(
+    page: Page,
+    postID?: number,
+): Promise<Locator> {
+    await openEditor(page, postID);
     const metaBoxes = page.getByRole('button', {
         name: 'Meta Boxes',
         exact: true,
     });
-    await expect(metaBoxes).toBeVisible();
     if ((await metaBoxes.getAttribute('aria-expanded')) === 'false') {
         // The resize handle lies over the middle of the button.
         await metaBoxes.press('Enter');
     }
-    await expect(radioNewsBox(page)).toBeVisible();
+    const box = radioNewsBox(page);
+    await expect(box).toBeVisible();
+    return box;
 }
 
 /**
@@ -153,23 +160,48 @@ export async function setBabbelEnabled(
     page: Page,
     enabled: boolean,
 ): Promise<void> {
-    const toggle = radioNewsSwitch(page);
-
-    await expect(toggle).toBeAttached();
-    if ((await toggle.isChecked()) !== enabled) {
-        // The input itself is hidden behind the drawn switch.
-        await page.locator('.knabbel-toggle-control').click();
-    }
-    await expect(toggle).toBeChecked({ checked: enabled });
+    await radioNewsButton(page).click();
+    await page
+        .getByRole('radiogroup', { name: 'Radio News' })
+        .getByRole('radio', { name: enabled ? 'Yes' : 'No' })
+        .click();
+    await page.keyboard.press('Escape');
+    await expectBabbelEnabled(page, enabled);
 }
 
-/** The Radionieuws meta box under the editor. */
+/** Core describes the edit button with the value. */
+export async function expectBabbelEnabled(
+    page: Page,
+    enabled: boolean,
+): Promise<void> {
+    await expect(radioNewsButton(page)).toHaveAccessibleDescription(
+        enabled ? 'Yes' : 'No',
+    );
+}
+
+/**
+ * Open the editor's settings sidebar. The choice is stored per user, so it
+ * carries over to the next editor that opens.
+ */
+export async function openSidebar(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        window.wp.data
+            .dispatch('core/interface')
+            .enableComplementaryArea('core', 'edit-post/document');
+    });
+}
+
+export function radioNewsButton(page: Page): Locator {
+    return page.getByRole('button', { name: 'Edit Radio News', exact: true });
+}
+
+/** The meta box the speech text setting adds under the editor. */
 export function radioNewsBox(page: Page): Locator {
     return page.locator('#knabbel-radionieuws-box');
 }
 
-export function radioNewsSwitch(page: Page): Locator {
-    return radioNewsBox(page).getByRole('switch', {
+export function radioNewsSwitch(box: Locator): Locator {
+    return box.getByRole('checkbox', {
         name: 'Radio News',
         exact: true,
     });

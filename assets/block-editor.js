@@ -1,16 +1,14 @@
 /**
- * The Radionieuws meta box under the block editor: the Radio News switch, the
- * last Babbel sync error, and with the switch on the speech text the newsroom
- * writes, the breaking flag and the state of the story in Babbel. Newsreaders
- * record in Knabbel. The box is a React root inside the meta box that
- * includes/admin/block-editor.php registers, and it changes the text through
- * the routes in includes/radio-text.php, not through the post form. Strings
- * come from includes/admin/block-editor.php.
+ * Radio News in the block editor. Core draws the Radio News row in the Summary
+ * panel (includes/post-hooks.php). This script adds the last Babbel sync error
+ * and fills the Radio News meta box, when there is one. Strings come from
+ * includes/admin/block-editor.php.
  */
-(({ apiFetch, components, data, domReady, element, htmlEntities }) => {
+(({ apiFetch, components, data, editor, element, htmlEntities, plugins }) => {
     const {
         createElement: el,
-        createRoot,
+        createPortal,
+        Fragment,
         useCallback,
         useEffect,
         useMemo,
@@ -19,7 +17,7 @@
     const text = window.knabbelBlockEditor;
     const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
-    const ROOT_ID = 'knabbel-radionieuws';
+    const BOX_ID = 'knabbel-radionieuws';
     // The wait doubles after each check, up to half a minute.
     const POLL_FIRST = 5000;
     const POLL_MAX = 30000;
@@ -65,31 +63,17 @@
         }, [active, fetch, deliver]);
     }
 
-    /**
-     * The state of the story in Babbel as a badge. A draft with audio is
-     * recorded and waits to go on air.
-     */
-    function StoryBadge({ story }) {
-        const t = text.radioText;
-        let kind = story.status;
+    // The state of the story in Babbel. A draft with audio is recorded and
+    // waits to go on air.
+    function storyLabel(story) {
+        const labels = text.radioText.statusLabels;
         if (story.deleted) {
-            kind = 'deleted';
-        } else if (story.status === 'draft' && story.has_audio) {
-            kind = 'recorded';
+            return labels.deleted;
         }
-        const label =
-            {
-                draft: t.statusDraft,
-                recorded: t.statusRecorded,
-                active: t.statusActive,
-                expired: t.statusExpired,
-                deleted: t.statusDeleted,
-            }[kind] ?? story.status;
-        return el(
-            'span',
-            { className: `knabbel-story-badge is-${kind}` },
-            label,
-        );
+        if (story.status === 'draft' && story.has_audio) {
+            return labels.recorded;
+        }
+        return labels[story.status] ?? story.status;
     }
 
     /**
@@ -167,7 +151,7 @@
         if (!info) {
             return el(
                 'p',
-                { className: 'knabbel-radio-state' },
+                null,
                 failure || t.loading,
                 failure && ' ',
                 failure && reload,
@@ -260,7 +244,7 @@
             (!info.story_error && (!story || !info.wants_story))
         ) {
             state = el(
-                element.Fragment,
+                Fragment,
                 null,
                 awaitingRun ? t.pending : info.wants_story && t.notInBabbel,
                 ' ',
@@ -284,165 +268,127 @@
                 ...body,
             );
 
+        const countLabel = t.words
+            .replace('%1$d', String(count))
+            .replace('%2$d', String(info.word_limit));
+
         return el(
-            'section',
-            {
-                className: 'knabbel-radio-text',
-                'aria-labelledby': 'knabbel-radio-text-title',
-            },
+            Fragment,
+            null,
+            story &&
+                el('p', null, t.babbelStatus.replace('%s', storyLabel(story))),
             el(
-                'div',
-                { className: 'knabbel-panel-header' },
-                el(
-                    'h3',
-                    { id: 'knabbel-radio-text-title' },
-                    t.title,
-                    story && ' ',
-                    story && el(StoryBadge, { story }),
-                ),
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        className: 'button',
-                        disabled: textLocked || isDirty,
-                        onClick: generate,
-                    },
-                    busy === 'generate'
-                        ? t.generating
-                        : value === ''
-                          ? t.generate
-                          : t.regenerate,
-                ),
-            ),
-            isDirty &&
-                el('p', { className: 'knabbel-radio-hint' }, t.saveFirst),
-            info.story_error &&
-                notice(
-                    'warning',
-                    [info.story_error],
-                    [{ label: t.reload, onClick: load }],
-                ),
-            failure &&
-                el(
-                    components.Notice,
-                    {
-                        status: 'error',
-                        onRemove: () => setFailure(null),
-                    },
-                    failure,
-                ),
-            conflict &&
-                notice(
-                    'warning',
-                    [
-                        el('p', { key: 'p' }, t.conflict),
-                        el('blockquote', { key: 'q' }, conflict.text),
-                    ],
-                    [
-                        {
-                            label: t.useCurrent,
-                            onClick: async () => {
-                                setBusy('load');
-                                if (await load()) {
-                                    setDraft(null);
-                                    setConflict(null);
-                                }
-                                setBusy(null);
+                components.Flex,
+                { direction: 'column', gap: 4 },
+                info.story_error &&
+                    notice(
+                        'warning',
+                        [info.story_error],
+                        [{ label: t.reload, onClick: load }],
+                    ),
+                failure &&
+                    el(
+                        components.Notice,
+                        { status: 'error', onRemove: () => setFailure(null) },
+                        failure,
+                    ),
+                conflict &&
+                    notice(
+                        'warning',
+                        [
+                            el('p', { key: 'p' }, t.conflict),
+                            el('blockquote', { key: 'q' }, conflict.text),
+                        ],
+                        [
+                            {
+                                label: t.useCurrent,
+                                onClick: async () => {
+                                    setBusy('load');
+                                    if (await load()) {
+                                        setDraft(null);
+                                        setConflict(null);
+                                    }
+                                    setBusy(null);
+                                },
                             },
-                        },
-                        ...(conflict.kind === 'generate' && isDirty
-                            ? []
-                            : [retry]),
-                    ],
-                ),
-            parked !== undefined &&
-                !conflict &&
-                notice(
-                    'warning',
-                    [
-                        el('p', { key: 'p' }, t.parked),
-                        el('blockquote', { key: 'q' }, parked),
-                    ],
-                    [
+                            ...(conflict.kind === 'generate' && isDirty
+                                ? []
+                                : [retry]),
+                        ],
+                    ),
+                parked !== undefined &&
+                    !conflict &&
+                    notice(
+                        'warning',
+                        [
+                            el('p', { key: 'p' }, t.parked),
+                            el('blockquote', { key: 'q' }, parked),
+                        ],
+                        [
+                            {
+                                label: t.useBabbel,
+                                onClick: () =>
+                                    send('save', {
+                                        discard_text: true,
+                                        ...guard,
+                                    }),
+                            },
+                            ...(canSendText
+                                ? [{ label: t.sendMine, onClick: saveText }]
+                                : []),
+                        ],
+                    ),
+                story?.has_audio && notice('info', [t.recorded]),
+                el(components.TextareaControl, {
+                    label: t.textLabel,
+                    value,
+                    rows: 6,
+                    maxLength: info.max_length,
+                    disabled: textLocked,
+                    help: hasDraft ? `${countLabel} ${t.unsaved}` : countLabel,
+                    onChange: (next) => {
+                        // An overwrite offered for the text before this change would send that text.
+                        setConflict(null);
+                        setDraft(
+                            next === saved
+                                ? null
+                                : { value: next, base: baseText },
+                        );
+                    },
+                }),
+                el(
+                    components.Flex,
+                    { justify: 'flex-start', wrap: true },
+                    el(
+                        components.Button,
                         {
-                            label: t.useBabbel,
-                            onClick: () =>
-                                send('save', {
-                                    discard_text: true,
-                                    ...guard,
-                                }),
+                            __next40pxDefaultSize: true,
+                            variant: 'primary',
+                            disabled: !canSendText || !hasDraft,
+                            isBusy: busy === 'save',
+                            onClick: saveText,
                         },
-                        ...(canSendText
-                            ? [{ label: t.sendMine, onClick: saveText }]
-                            : []),
-                    ],
+                        busy === 'save' ? t.saving : t.save,
+                    ),
+                    el(
+                        components.Button,
+                        {
+                            __next40pxDefaultSize: true,
+                            variant: 'secondary',
+                            disabled: textLocked || isDirty,
+                            isBusy: busy === 'generate',
+                            onClick: generate,
+                        },
+                        // isBusy is only a style, so the label says it too.
+                        busy === 'generate'
+                            ? t.generating
+                            : value === ''
+                              ? t.generate
+                              : t.regenerate,
+                    ),
                 ),
-            story?.has_audio && notice('info', [t.recorded]),
-            el(
-                'label',
-                {
-                    htmlFor: 'knabbel-radio-text',
-                    className: 'knabbel-section-label',
-                },
-                t.textLabel,
-            ),
-            // No name: the meta box form that the editor posts on save must not carry it.
-            el('textarea', {
-                id: 'knabbel-radio-text',
-                className: 'large-text',
-                value,
-                rows: 6,
-                maxLength: info.max_length,
-                disabled: textLocked,
-                'aria-describedby': 'knabbel-radio-help knabbel-wordcount',
-                onChange: (event) => {
-                    // An overwrite offered for the text before this change would send that text.
-                    setConflict(null);
-                    setDraft(
-                        event.target.value === saved
-                            ? null
-                            : { value: event.target.value, base: baseText },
-                    );
-                },
-            }),
-            el(
-                'div',
-                { className: 'knabbel-editor-footer' },
-                el(
-                    'span',
-                    { id: 'knabbel-radio-help', className: 'description' },
-                    hasDraft ? t.unsaved : t.help,
-                ),
-                el(
-                    'span',
-                    {
-                        id: 'knabbel-wordcount',
-                        className:
-                            count > info.word_limit
-                                ? 'knabbel-wordcount is-over'
-                                : 'knabbel-wordcount',
-                    },
-                    t.words
-                        .replace('%1$d', String(count))
-                        .replace('%2$d', String(info.word_limit)),
-                ),
-            ),
-            el(
-                'div',
-                { className: 'knabbel-radio-actions' },
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        className: 'button button-primary',
-                        disabled: !canSendText || !hasDraft,
-                        onClick: saveText,
-                    },
-                    busy === 'save' ? t.saving : t.save,
-                ),
+                isDirty && el('p', null, t.saveFirst),
                 el(components.ToggleControl, {
-                    __nextHasNoMarginBottom: true,
                     label: t.breaking,
                     checked: Boolean(
                         pendingChoices.is_breaking ?? story?.is_breaking,
@@ -450,26 +396,29 @@
                     disabled: busy !== null,
                     onChange: (next) => send('breaking', { is_breaking: next }),
                 }),
+                state && el('p', null, state),
             ),
-            state && el('p', { className: 'knabbel-radio-state' }, state),
         );
     }
 
     function RadioNews() {
         const { postId, enabled, syncWarning, isSaving } = data.useSelect(
             (select) => {
-                const editor = select('core/editor');
+                const editorStore = select('core/editor');
                 return {
-                    postId: editor.getCurrentPostId(),
+                    postId: editorStore.getCurrentPostId(),
                     enabled: Boolean(
-                        editor.getEditedPostAttribute('meta')?.[META_KEY],
+                        editorStore.getEditedPostAttribute('meta')?.[META_KEY],
                     ),
                     // Every save response carries this field. While a run is
-                    // running or due it only says so, and the box checks back below.
+                    // running or due it only says so, and the editor checks back below.
                     syncWarning:
-                        editor.getEditedPostAttribute('knabbel_sync_error'),
+                        editorStore.getEditedPostAttribute(
+                            'knabbel_sync_error',
+                        ),
                     isSaving:
-                        editor.isSavingPost() && !editor.isAutosavingPost(),
+                        editorStore.isSavingPost() &&
+                        !editorStore.isAutosavingPost(),
                 };
             },
             [],
@@ -514,8 +463,6 @@
             receiveSync,
         );
 
-        // The meta box can be collapsed or out of view, so the error also
-        // shows at the top of the editor.
         useEffect(() => {
             if (message) {
                 // Not dismissible: a repeat of the same error would not bring it back.
@@ -529,70 +476,53 @@
             }
         }, [message, actions, createWarningNotice, removeNotice]);
 
-        // The editor fills its store after this root mounts.
         if (!postId) {
             return null;
         }
+        // The meta box of the speech text setting, with the Radio News switch.
+        const box = document.getElementById(BOX_ID);
 
         return el(
-            'div',
-            { className: 'knabbel-meta-box' },
-            el(
-                'div',
-                { className: 'knabbel-toggle-bar' },
-                el(
-                    'label',
-                    { className: 'knabbel-toggle-control' },
-                    // A post edit like the title, so it is stored with the next save.
-                    el('input', {
-                        type: 'checkbox',
-                        role: 'switch',
-                        className: 'screen-reader-text',
-                        checked: enabled,
-                        onChange: () =>
-                            editPost({ meta: { [META_KEY]: !enabled } }),
-                    }),
-                    el('span', {
-                        className: 'knabbel-toggle-switch',
-                        'aria-hidden': true,
-                    }),
-                    el(
-                        'span',
-                        { className: 'knabbel-toggle-title' },
-                        text.label,
-                    ),
-                ),
-            ),
+            Fragment,
+            null,
             message &&
                 el(
-                    components.Notice,
-                    {
-                        className: 'knabbel-sync-notice',
-                        status: 'warning',
-                        isDismissible: false,
-                        actions,
-                    },
-                    el('strong', null, text.syncWarningTitle),
-                    el('div', null, message),
+                    editor.PluginPostStatusInfo,
+                    { className: 'knabbel-post-status' },
+                    el(
+                        components.Notice,
+                        {
+                            className: 'knabbel-sync-notice',
+                            status: 'warning',
+                            isDismissible: false,
+                            actions,
+                        },
+                        el('strong', null, text.syncWarningTitle),
+                        el('div', null, message),
+                    ),
                 ),
-            text.canEditText &&
-                el(
-                    'div',
-                    { className: 'knabbel-fields', hidden: !enabled },
-                    el(RadioText, {
-                        key: postId,
-                        postId,
-                        enabled,
-                        refreshSync,
-                    }),
+            box &&
+                createPortal(
+                    el(
+                        Fragment,
+                        null,
+                        el(components.ToggleControl, {
+                            label: text.label,
+                            checked: enabled,
+                            onChange: (next) =>
+                                editPost({ meta: { [META_KEY]: next } }),
+                        }),
+                        el(RadioText, {
+                            key: postId,
+                            postId,
+                            enabled,
+                            refreshSync,
+                        }),
+                    ),
+                    box,
                 ),
         );
     }
 
-    domReady(() => {
-        const node = document.getElementById(ROOT_ID);
-        if (node) {
-            createRoot(node).render(el(RadioNews));
-        }
-    });
+    plugins.registerPlugin('zw-knabbel-wp-radio-news', { render: RadioNews });
 })(window.wp);

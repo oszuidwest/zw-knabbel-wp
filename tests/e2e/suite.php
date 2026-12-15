@@ -1815,6 +1815,22 @@ final class Knabbel_E2E_Suite {
 			'An author, even on their own post, must not read or change its radio text.'
 		);
 
+		$settings = get_option( 'knabbel_settings' );
+		$current  = get_current_user_id();
+		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => true ) ) );
+		$box = array();
+		foreach ( array( $author, $admin ) as $user ) {
+			wp_set_current_user( $user );
+			$box[] = KnabbelWP\speech_text_box_enabled();
+		}
+		wp_set_current_user( $current );
+		update_option( 'knabbel_settings', $settings );
+		$this->assert_same(
+			array( false, true ),
+			$box,
+			'With the speech text setting on, only users who may edit the text get the meta box; the others keep the Summary row.'
+		);
+
 		list( $code, $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
 		$this->assert_same(
 			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, false, true ),
