@@ -210,6 +210,7 @@ final class Knabbel_E2E_Suite {
 				'api_username'      => 'admin',
 				'api_password'      => $password,
 				'ai_model'          => 'openai/gpt-4.1',
+				'word_limit'        => 40,
 				'start_days_offset' => 1,
 				'end_days_offset'   => 2,
 				'default_status'    => 'draft',
@@ -444,10 +445,16 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( self::GENERATED_TEXT, $state['generated_speech_text'] ?? null, 'The generated speech text must be persisted.' );
 		$ai_request = get_option( 'knabbel_e2e_ai_last_request', array() );
 		$this->assert_same( 2000, $ai_request['max_output_tokens'] ?? null, 'The native AI request must retain the output token limit.' );
+		$instructions = (string) ( $ai_request['instructions'] ?? '' );
 		$this->assert_same(
 			true,
-			str_contains( (string) ( $ai_request['instructions'] ?? '' ), 'Het is ' . wp_date( 'Y' ) . '.' ),
+			str_contains( $instructions, 'Het is ' . wp_date( 'Y' ) . '.' ),
 			'The default prompt must state the current year.'
+		);
+		$this->assert_same(
+			true,
+			str_contains( $instructions, 'maximaal 40 woorden' ),
+			'The default prompt must use the configured word limit.'
 		);
 		$this->assert_same( 'gpt-4.1', $ai_request['model'] ?? null, 'The native AI request must use the configured model preference.' );
 		$request_messages = $ai_request['input'] ?? array();
@@ -482,7 +489,7 @@ final class Knabbel_E2E_Suite {
 			array_merge(
 				$settings,
 				array(
-					'speech_prompt' => 'Eigen prompt, het is {year}.',
+					'speech_prompt' => 'Eigen prompt, het is {year}, maximaal {words} woorden.',
 					'ai_model'      => '',
 				)
 			)
@@ -491,9 +498,9 @@ final class Knabbel_E2E_Suite {
 		update_option( 'knabbel_settings', $settings );
 		$custom_request = get_option( 'knabbel_e2e_ai_last_request', array() );
 		$this->assert_same(
-			'Eigen prompt, het is ' . wp_date( 'Y' ) . '.',
+			'Eigen prompt, het is ' . wp_date( 'Y' ) . ', maximaal 40 woorden.',
 			$custom_request['instructions'] ?? null,
-			'A custom prompt must get the current year for {year}.'
+			'A custom prompt must get the current year for {year} and the word setting for {words}.'
 		);
 		$this->assert_same(
 			array( 'custom', $custom_request['instructions'] ?? null, 'openai/' . ( $custom_request['model'] ?? '' ) ),
@@ -502,7 +509,7 @@ final class Knabbel_E2E_Suite {
 				$custom_generation['generation']['prompt'] ?? null,
 				$custom_generation['generation']['model'] ?? null,
 			),
-			'The generation record must name a custom prompt as sent, after the {year} replacement, and the model that answered.'
+			'The generation record must name a custom prompt as sent, after the replacements, and the model that answered.'
 		);
 		$this->assert_same(
 			KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES,

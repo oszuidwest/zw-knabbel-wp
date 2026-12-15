@@ -49,11 +49,11 @@ Spreekstijl:
 - voorkom opvallende herhaling en vage verwijzingen; zet tijd, plaats en andere details bij het nieuwsfeit waarop ze betrekking hebben.
 
 Vorm:
-- lever één alinea van maximaal 65 woorden; er is geen minimum;
+- lever één alinea van maximaal {words} woorden; er is geen minimum;
 - gebruik bij voorkeur 4 of 5 zinnen; 3 of 6 zinnen mogen wanneer dat natuurlijker is;
 - schrijf getallen boven twaalf als cijfer, bijvoorbeeld 24, 3000 en 3,8 miljoen.
 
-Controleer vóór het antwoord of ieder feit klopt, de tekst prettig voor te lezen is en de grens van 65 woorden niet wordt overschreden.
+Controleer vóór het antwoord of ieder feit klopt, de tekst prettig voor te lezen is en de grens van {words} woorden niet wordt overschreden.
 PROMPT;
 // phpcs:enable Generic.Files.LineLength.TooLong
 const AI_ARTICLE_PROMPT = "Artikel:\n\"\"\"\n%s\n\"\"\"";
@@ -136,8 +136,13 @@ function ai_generate_content( string $content, int $current_post_id ): array|\WP
 	$options       = get_plugin_settings();
 	$speech_prompt = (string) $options['speech_prompt'];
 	$custom_prompt = '' !== trim( $speech_prompt );
-	$instruction   = $custom_prompt ? $speech_prompt : AI_DEFAULT_INSTRUCTION;
-	$instruction   = str_replace( '{year}', wp_date( 'Y' ), $instruction );
+	$instruction   = strtr(
+		$custom_prompt ? $speech_prompt : AI_DEFAULT_INSTRUCTION,
+		array(
+			'{year}'  => wp_date( 'Y' ),
+			'{words}' => (string) $options['word_limit'],
+		)
+	);
 
 	$messages     = array();
 	$example_refs = array();

@@ -94,7 +94,7 @@ function settings_register_settings(): void {
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
- * @since 2.4.0 Added the `speech_text_box` toggle.
+ * @since 2.4.0 Added the `speech_text_box` toggle and the `word_limit` field.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -120,12 +120,8 @@ function sanitize_settings( array $input ): array {
 		$sanitized['ai_model'] = null !== ai_parse_model_setting( $ai_model ) ? $ai_model : '';
 	}
 
-	// Textarea fields (prompts) - preserve newlines.
-	$textarea_fields = array( 'speech_prompt' );
-	foreach ( $textarea_fields as $field ) {
-		if ( isset( $input[ $field ] ) ) {
-			$sanitized[ $field ] = sanitize_textarea_field( $input[ $field ] );
-		}
+	if ( isset( $input['speech_prompt'] ) ) {
+		$sanitized['speech_prompt'] = sanitize_textarea_field( $input['speech_prompt'] );
 	}
 
 	// Integer fields.
@@ -134,6 +130,9 @@ function sanitize_settings( array $input ): array {
 	}
 	if ( isset( $input['end_days_offset'] ) ) {
 		$sanitized['end_days_offset'] = absint( $input['end_days_offset'] );
+	}
+	if ( isset( $input['word_limit'] ) ) {
+		$sanitized['word_limit'] = min( 500, max( 10, (int) $input['word_limit'] ) );
 	}
 	// Select field with allowed values.
 	if ( isset( $input['default_status'] ) ) {
@@ -452,6 +451,20 @@ function render_ai_card( array $settings ): void {
 					placeholder="<?php echo esc_attr( AI_DEFAULT_INSTRUCTION ); ?>"><?php echo esc_textarea( $settings['speech_prompt'] ); ?></textarea>
 				<p class="knabbel-field-description">
 					<?php esc_html_e( 'Prompt for converting to radio-friendly speech text. Leave empty for default prompt.', 'zw-knabbel-wp' ); ?>
+					<?php esc_html_e( '{year} becomes the current year, {words} the number of words below.', 'zw-knabbel-wp' ); ?>
+				</p>
+			</div>
+
+			<div class="knabbel-field">
+				<label class="knabbel-field-label" for="knabbel-word-limit">
+					<?php esc_html_e( 'Words', 'zw-knabbel-wp' ); ?>
+				</label>
+				<input type="number" id="knabbel-word-limit"
+					name="knabbel_settings[word_limit]"
+					value="<?php echo esc_attr( (string) $settings['word_limit'] ); ?>"
+					min="10" max="500" class="small-text" required />
+				<p class="knabbel-field-description">
+					<?php esc_html_e( 'Maximum word count for the speech text. The editor shows it next to the count.', 'zw-knabbel-wp' ); ?>
 				</p>
 			</div>
 		</div>

@@ -29,8 +29,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 const RADIO_PENDING_META = '_zw_knabbel_radio_pending';
 // Who may write the radio text of a post they can edit: editors and administrators.
 const RADIO_TEXT_CAP = 'edit_others_posts';
-// The length the default speech prompt asks for; the panel shows it as a guide, not a limit.
-const RADIO_WORD_GUIDELINE = 65;
 // Generous for a radio item; it keeps a pasted article out of Babbel.
 const RADIO_TEXT_MAX_LENGTH = 5000;
 // Generating costs an AI call, so each editor gets a few per post per minute.
@@ -381,7 +379,7 @@ function radio_text_response( \WP_Post $post, array|null|\WP_Error $story, array
 		'wants_story'  => $wants,
 		// A draft keeps its choices until publication, so only a post that can have a story waits for a run.
 		'awaiting_run' => $wants && radio_pending_waits( $pending ),
-		'word_limit'   => RADIO_WORD_GUIDELINE,
+		'word_limit'   => get_plugin_settings()['word_limit'],
 		'max_length'   => RADIO_TEXT_MAX_LENGTH,
 	);
 }

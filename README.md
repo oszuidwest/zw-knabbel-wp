@@ -33,7 +33,7 @@ The newsroom writes and manages the radio text in WordPress; the newsreader is a
 With the **Leestekst** setting on (Instellingen, off by default):
 
 1. Write the article and turn on **Radionieuws** in the meta box under the editor. The speech text appears below the switch.
-2. Use **Genereer met AI** to make the speech text from the saved article, or let the story run generate it when you publish or schedule the article. The box counts the words against the 65-word guideline of the default prompt.
+2. Use **Genereer met AI** to make the speech text from the saved article, or let the story run generate it when you publish or schedule the article. The box counts the words against the **Woorden** setting, which also fills `{words}` in the prompt.
 3. After editing the speech text, click **Tekst opslaan**. Changing the breaking news switch saves that choice immediately. The next story run sends the saved choices to Babbel. For a draft, the run is queued when you publish or schedule the article.
 4. In Knabbel the story gets its newsreader, who records it and makes it active.
 

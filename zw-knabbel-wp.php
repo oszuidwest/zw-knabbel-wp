@@ -555,7 +555,7 @@ function admin_init(): void {
  * @since 0.6.0
  * @since 0.7.0 Removed the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` settings.
- * @since 2.4.0 Added the `speech_text_box` setting.
+ * @since 2.4.0 Added the `speech_text_box` and `word_limit` settings.
  * @return array<string, mixed> The default settings.
  */
 function default_settings(): array {
@@ -565,6 +565,7 @@ function default_settings(): array {
 		'api_password'      => '',
 		'ai_model'          => '',
 		'speech_prompt'     => '',
+		'word_limit'        => 65,
 		'debug_mode'        => false,
 		// Story defaults.
 		'start_days_offset' => 1,

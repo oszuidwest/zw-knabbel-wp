@@ -75,6 +75,7 @@ test.describe
                 api_password: BABBEL_ADMIN.password,
                 start_days_offset: '1',
                 end_days_offset: '2',
+                word_limit: '40',
             };
             for (const [key, value] of Object.entries(settings)) {
                 await page
@@ -344,7 +345,7 @@ test.describe
             await expect(textarea).toHaveValue(generatedText);
             await expect(box).toContainText('Babbel: Draft');
             await expect(textarea).toHaveAccessibleDescription(
-                'Words: 2 (guideline: 65)',
+                'Words: 2 (guideline: 40)',
             );
 
             // The newsreader is Knabbel's choice, so the box offers none.
@@ -356,7 +357,7 @@ test.describe
             await textarea.click();
             await textarea.fill(editedText);
             await expect(textarea).toHaveAccessibleDescription(
-                /^Words: 66 \(guideline: 65\)/,
+                /^Words: 66 \(guideline: 40\)/,
             );
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
