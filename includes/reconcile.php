@@ -271,16 +271,17 @@ function create_story( \WP_Post $post, array $state ): void {
 	$article         = wp_strip_all_tags( $post->post_content );
 	$pending         = get_radio_pending( $post_id );
 	$texts           = radio_text_for_create( $pending, $article );
+	$generated       = null === $texts ? ai_generate_content( $article, $post_id ) : null;
 	$state['status'] = StoryStatus::Error->value;
-	if ( null === $texts ) {
-		$generated = ai_generate_content( $article, $post_id );
 
-		// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
-		$post = fresh_post( $post_id );
-		if ( ! $post || ! post_wants_story( $post ) ) {
-			delete_story_state( $post_id );
-			return;
-		}
+	// The lookup and the AI call take a while. A post unpublished during the lookup had no state yet, so it queued no
+	// run; read the post again.
+	$post = fresh_post( $post_id );
+	if ( ! $post || ! post_wants_story( $post ) ) {
+		delete_story_state( $post_id );
+		return;
+	}
+	if ( null !== $generated ) {
 		if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
 			// The text was made from the old article; the next run makes it again.
 			queue_reconcile( $post_id );

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-15T01:45:33+00:00\n"
+"POT-Creation-Date: 2026-12-15T03:21:40+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -546,7 +546,7 @@ msgstr "Kon verhaalgegevens niet coderen"
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:375 includes/reconcile.php:329
+#: includes/babbel-api.php:375 includes/reconcile.php:330
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
@@ -610,32 +610,32 @@ msgstr "Dit is geen bericht."
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:423
-msgid "The text changed since you opened it."
-msgstr "De tekst is gewijzigd sinds je hem opende."
-
-#: includes/radio-text.php:448
-msgid "WordPress could not store your radio choices. Try again."
-msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
-
-#: includes/radio-text.php:526
-msgid "Save the article first; there is no text to make a speech text from."
-msgstr ""
-"Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
-
-#: includes/radio-text.php:546
-msgid ""
-"You generated this text several times in a row. Wait a minute and try again."
-msgstr ""
-"Je hebt deze tekst een paar keer achter elkaar gegenereerd. Wacht een minuut "
-"en probeer het opnieuw."
-
-#: includes/reconcile.php:157
+#: includes/radio-text.php:396 includes/reconcile.php:157
 msgid ""
 "Babbel has no story linked to this post, so its old story cannot be updated."
 msgstr ""
 "Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude "
 "verhaal kan niet worden bijgewerkt."
+
+#: includes/radio-text.php:428
+msgid "The text changed since you opened it."
+msgstr "De tekst is gewijzigd sinds je hem opende."
+
+#: includes/radio-text.php:453
+msgid "WordPress could not store your radio choices. Try again."
+msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
+
+#: includes/radio-text.php:534
+msgid "Save the article first; there is no text to make a speech text from."
+msgstr ""
+"Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
+
+#: includes/radio-text.php:554
+msgid ""
+"You generated this text several times in a row. Wait a minute and try again."
+msgstr ""
+"Je hebt deze tekst een paar keer achter elkaar gegenereerd. Wacht een minuut "
+"en probeer het opnieuw."
 
 #: includes/reconcile.php:235
 msgid "Story deleted from Babbel"
@@ -649,7 +649,7 @@ msgstr "Verhaal verwijderd (bericht in prullenbak)"
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:395
+#: includes/reconcile.php:396
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -657,15 +657,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:417
+#: includes/reconcile.php:418
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:439
+#: includes/reconcile.php:440
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:452
+#: includes/reconcile.php:453
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 

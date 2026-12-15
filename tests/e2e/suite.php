@@ -116,7 +116,7 @@ final class Knabbel_E2E_Suite {
 			$this->test_transient_failure( ... )
 		);
 		$this->run_case( 'E2E-013', 'a run that cannot get the post lock requeues itself', $this->test_lock_conflict( ... ) );
-		$this->run_case( 'E2E-014', 'a run honours an edit or a switch-off made during the AI call', $this->test_edit_during_ai_call( ... ) );
+		$this->run_case( 'E2E-014', 'a run honours an edit or a switch-off made during the AI call or the lookup', $this->test_edit_during_ai_call( ... ) );
 		$this->run_case(
 			'E2E-015',
 			'the sync error REST field is edit-only and says pending while a run is due; the metabox shows the queue',
@@ -1134,6 +1134,19 @@ final class Knabbel_E2E_Suite {
 			'The run queued by the switch-off must have nothing to do.'
 		);
 
+		// A saved text needs no AI call, and a post without state queues no run when it goes back to draft.
+		$title   = 'E2E teruggezet tijdens het opzoeken';
+		$post_id = $this->create_enabled_draft( $title, 'Een redacteur zet het bericht terug naar concept terwijl de run het verhaal zoekt.' );
+		$this->save_radio_text( (int) get_user_by( 'login', 'admin' )->ID, $post_id, 'Een tekst die nooit uitgaat.', null );
+		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
+		$to_draft = fn() => $this->update_post( $post_id, array( 'post_status' => 'draft' ) );
+		$this->during_request( fn() => $this->run_story( $post_id ), $to_draft, 'filter[external_id]' );
+		$this->assert_same(
+			array( array(), 0, 0 ),
+			array( KnabbelWP\get_story_state( $post_id ), $this->count_babbel_stories_by_title( $title ), $this->story_action_count( $post_id ) ),
+			'A post back in draft after the lookup must not get a story.'
+		);
+
 		$title   = 'E2E artikel herschreven tijdens generatie';
 		$post_id = $this->process_with_edit_during_ai_call(
 			$title,
@@ -1202,22 +1215,23 @@ final class Knabbel_E2E_Suite {
 		$post_id = $this->create_enabled_draft( $title, 'Een redacteur past dit artikel aan terwijl de spreektekst wordt gemaakt.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 
-		$this->during_ai_call( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
+		$this->during_request( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
 
 		return $post_id;
 	}
 
 	/**
-	 * Runs an action during the first AI provider request.
+	 * Runs an action during the first request to a URL, by default the AI provider's.
 	 *
-	 * @param callable $request The operation that calls the AI provider.
-	 * @param callable $during  The action to take while it is generating.
+	 * @param callable $request The operation that makes the request.
+	 * @param callable $during  The action to take while the request runs.
+	 * @param string   $url_part A part of the URL to wait for.
 	 * @return mixed The result of the operation.
 	 */
-	private function during_ai_call( callable $request, callable $during ): mixed {
-		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during ): false|array|WP_Error {
-			if ( 'https://api.openai.com/v1/responses' === $url ) {
+	private function during_request( callable $request, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): mixed {
+		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during, $url_part ): false|array|WP_Error {
+			if ( str_contains( $url, $url_part ) ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
 				$during();
 			}
@@ -1489,6 +1503,15 @@ final class Knabbel_E2E_Suite {
 			array( 'Babbel has no story linked to this post, so its old story cannot be updated.', false ),
 			array( $error['message'] ?? null, $error['retry'] ?? null ),
 			'An old story that the post still wants must get an error without a retry.'
+		);
+		$admin = (int) get_user_by( 'login', 'admin' )->ID;
+		$this->assert_same(
+			array( 409, 409 ),
+			array(
+				$this->save_radio_text( $admin, $old_id, 'Een tekst voor het oude verhaal.', null )[0],
+				$this->radio_text_request( $admin, 'POST', $old_id, array(), '/generate' )[0],
+			),
+			'The radio text of an old story must be refused before it waits or spends a generation.'
 		);
 		$this->assert_babbel_response_code( 200, 'GET', '/stories/' . $old_story );
 		update_post_meta( $old_id, self::SEND_TO_BABBEL_META_KEY, 0 );
@@ -1883,7 +1906,9 @@ final class Knabbel_E2E_Suite {
 		$before  = $calls();
 
 		list( $empty ) = $this->radio_text_request( $admin, 'POST', $post_id, array(), '/generate' );
-		$this->assert_same( array( 400, $before ), array( $empty, $calls() ), 'An empty article must be refused without an AI call.' );
+		$this->update_post( $post_id, array( 'post_content' => "<!-- wp:paragraph -->\n<p>&nbsp;</p>\n<!-- /wp:paragraph -->" ) );
+		list( $blank ) = $this->radio_text_request( $admin, 'POST', $post_id, array(), '/generate' );
+		$this->assert_same( array( 400, 400, $before ), array( $empty, $blank, $calls() ), 'An empty article must be refused without an AI call.' );
 		$article = 'Een concept waarvan de redactie vooraf de radiotekst laat maken.';
 		$this->update_post( $post_id, array( 'post_content' => $article ) );
 		list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
@@ -1930,7 +1955,7 @@ final class Knabbel_E2E_Suite {
 
 		$waiting = 'Al opgeslagen en nog niet verstuurd.';
 		$this->save_radio_text( $admin, $post_id, $waiting, $rewritten );
-		list( $code ) = $this->during_ai_call(
+		list( $code ) = $this->during_request(
 			fn() => $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $waiting ), '/generate' ),
 			fn() => $this->run_story( $post_id )
 		);
@@ -1963,7 +1988,7 @@ final class Knabbel_E2E_Suite {
 
 		// A saves while B generates from the AI text both saw.
 		$first               = 'Versie van redacteur A.';
-		list( $code, $data ) = $this->during_ai_call(
+		list( $code, $data ) = $this->during_request(
 			fn() => $this->radio_text_request( $editor_b, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' ),
 			fn() => $this->save_radio_text( $editor_a, $post_id, $first, self::GENERATED_TEXT )
 		);
@@ -2048,17 +2073,24 @@ final class Knabbel_E2E_Suite {
 			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
 		);
 
+		// The box shows Babbel's text as it is now, which can differ from the text the run parked against.
+		$later = 'Na het parkeren nog eens aangepast in Knabbel.';
+		$this->update_in_babbel( $story_id, array( 'text' => $later ) );
 		// A missing base, the base of an older parked text, or an older Babbel text leave this revision in place.
-		foreach ( array( array( 'discard_text' => true ), $discard, array( 'base_text' => 'Tweede opslag.' ) + $discard ) as $stale ) {
+		$older = array(
+			'base_text'     => 'Tweede opslag.',
+			'seen_conflict' => $between,
+		);
+		foreach ( array( array( 'discard_text' => true ), $discard, $older + $discard ) as $stale ) {
 			list( $code, $data ) = $this->radio_text_request( $editor_b, 'PUT', $post_id, $stale );
 			$this->assert_same( array( 200, 'Tweede opslag.' ), array( $code, $data['pending']['text'] ?? null ), 'Keep a newer parked edit.' );
 		}
 		// The other way out: keep Babbel's text.
 		$discard['base_text']     = 'Tweede opslag.';
-		$discard['seen_conflict'] = $between;
+		$discard['seen_conflict'] = $later;
 		list( $code )             = $this->radio_text_request( $editor_a, 'PUT', $post_id, $discard );
 		$this->assert_same(
-			array( 200, array(), $between ),
+			array( 200, array(), $later ),
 			array( $code, KnabbelWP\get_radio_pending( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'Using the Babbel text must drop the held-back text and leave Babbel as it is.'
 		);

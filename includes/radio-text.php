@@ -391,6 +391,11 @@ function radio_text_story( int $post_id ): array|null|\WP_Error {
 		$message = __( 'Babbel could not be reached. Try again in a moment.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
 	}
+	if ( null === $story && '' !== (string) ( get_story_state( $post_id )['story_id'] ?? '' ) ) {
+		// A story from before stories had an external ID, which a run cannot update; see reconcile_post().
+		$message = __( 'Babbel has no story linked to this post, so its old story cannot be updated.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'knabbel_radio_text_unlinked', $message, array( 'status' => 409 ) );
+	}
 	if ( ! is_array( $story ) ) {
 		return $story;
 	}
@@ -484,8 +489,8 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 
 	$pending = fresh_radio_pending( $post->ID );
 	if ( $request['discard_text'] ) {
-		// Only the held-back text and Babbel text the editor was shown.
-		$shown = isset( $pending['conflict_text'], $pending['text'] ) && $pending['conflict_text'] === $request['seen_conflict'];
+		// The box shows the held-back Babbel text as Babbel has it now; see radio_text_response().
+		$shown = isset( $pending['conflict_text'], $pending['text'] ) && ( $babbel_text ?? $pending['conflict_text'] ) === $request['seen_conflict'];
 		if ( $shown && $pending['text'] === $request['base_text'] ) {
 			$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
 		} elseif ( ! $request->has_param( 'is_breaking' ) ) {
@@ -524,7 +529,8 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 		return $post;
 	}
 	$article = wp_strip_all_tags( $post->post_content );
-	if ( '' === $article ) {
+	// An empty paragraph can still hold a non-breaking space.
+	if ( ! preg_match( '/[^\s\x{A0}]/u', html_entity_decode( $article, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
 		$message = __( 'Save the article first; there is no text to make a speech text from.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_empty', $message, array( 'status' => 400 ) );
 	}
