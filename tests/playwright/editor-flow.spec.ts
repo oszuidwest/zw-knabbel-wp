@@ -271,7 +271,7 @@ test.describe
                 'Draft',
             );
             await expect(textarea).toHaveAccessibleDescription(
-                /Words: 2 \(guideline: 65\)/,
+                'The newsreader reads this text. Recording happens in Knabbel. Words: 2 (guideline: 65)',
             );
 
             // The newsreader is Knabbel's choice, so the box offers none.
@@ -316,9 +316,15 @@ test.describe
             await expect(panel.locator('.knabbel-story-badge')).toHaveText(
                 'Recorded',
             );
+            const save = panel.getByRole('button', { name: 'Save text' });
+            await Promise.all([
+                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+                save.click(),
+            ]);
+            await expect(save).toBeEnabled();
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.accept()),
-                panel.getByRole('button', { name: 'Save text' }).click(),
+                save.click(),
             ]);
             await expect(panel).toContainText(
                 'The newsreader reads this text.',
@@ -494,21 +500,20 @@ test.describe
             await expect(textarea).toHaveValue(mine);
             await useCurrent.click();
             await expect(textarea).toHaveValue(latest);
-            const discard = async () => {
+            const clickAction = async (label: string) => {
                 const [request] = await Promise.all([
                     page.waitForRequest(radioPath),
-                    panel
-                        .getByRole('button', { name: 'Use the Babbel text' })
-                        .click(),
+                    panel.getByRole('button', { name: label }).click(),
                 ]);
                 return request.postDataJSON();
             };
             const expected = { discard_text: true, base_text: latest };
-            expect(await discard()).toEqual(expected);
+            expect(await clickAction('Use the Babbel text')).toEqual(expected);
             await expect(panel.locator('blockquote')).toHaveCount(0);
 
             await textarea.fill(mine);
             latestInfo.pending.text = 'Een nog niet getoonde versie.';
+            await colleagueSaves(latestInfo.pending.text, latest);
             latestInfo.pending.is_breaking = false;
             await page.route(
                 radioPath,
@@ -518,7 +523,14 @@ test.describe
             await breaking.click();
             await expect(breaking).not.toBeChecked();
             await expect(textarea).toHaveValue(mine);
-            expect(await discard()).toEqual(expected);
+            expect(await clickAction('Send my text anyway')).toEqual({
+                text: mine,
+                base_text: latest,
+                seen_conflict: latestInfo.pending.conflict_text,
+            });
+            await expect(panel.locator('blockquote')).toHaveText(
+                latestInfo.pending.text,
+            );
         });
 
         test('de Radionieuws-meta box staat alleen bij berichten', async ({
