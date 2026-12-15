@@ -281,13 +281,13 @@ function create_story( \WP_Post $post, array $state ): void {
 		delete_story_state( $post_id );
 		return;
 	}
+	$now = wp_strip_all_tags( $post->post_content );
+	if ( $now !== $article && ( null !== $generated || null === radio_text_for_create( $pending, $now ) ) ) {
+		// The text was made from the old article; the next run makes it again. A text the editor changed still goes.
+		queue_reconcile( $post_id );
+		return;
+	}
 	if ( null !== $generated ) {
-		if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
-			// The text was made from the old article; the next run makes it again.
-			queue_reconcile( $post_id );
-			return;
-		}
-
 		// A radio edit saved during generation takes precedence over the publication fallback.
 		$pending = get_radio_pending( $post_id );
 		$texts   = radio_text_for_create( $pending, $article );

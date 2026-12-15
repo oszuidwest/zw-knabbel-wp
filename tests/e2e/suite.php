@@ -1147,6 +1147,21 @@ final class Knabbel_E2E_Suite {
 			'A post back in draft after the lookup must not get a story.'
 		);
 
+		// A text that was only generated belongs to the article it was made from.
+		$title   = 'E2E herschreven tijdens het opzoeken';
+		$post_id = $this->create_enabled_draft( $title, 'Het artikel waar de spreektekst vooraf van is gemaakt.' );
+		$this->radio_text_request( (int) get_user_by( 'login', 'admin' )->ID, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
+		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
+		$rewrite = fn() => $this->update_post( $post_id, array( 'post_content' => 'Het artikel is herschreven tijdens het opzoeken.' ) );
+		$this->during_request( fn() => $this->run_story( $post_id ), $rewrite, 'filter[external_id]' );
+		$this->assert_same(
+			array( 0, 1 ),
+			array( $this->count_babbel_stories_by_title( $title ), $this->story_action_count( $post_id ) ),
+			'A text generated from the old article must wait for a run that makes it again.'
+		);
+		$this->run_story( $post_id );
+		$this->assert_same( 1, $this->count_babbel_stories_by_title( $title ), 'The next run must make the story from the new article.' );
+
 		$title   = 'E2E artikel herschreven tijdens generatie';
 		$post_id = $this->process_with_edit_during_ai_call(
 			$title,
@@ -1506,12 +1521,16 @@ final class Knabbel_E2E_Suite {
 		);
 		$admin = (int) get_user_by( 'login', 'admin' )->ID;
 		$this->assert_same(
-			array( 409, 409 ),
-			array(
-				$this->save_radio_text( $admin, $old_id, 'Een tekst voor het oude verhaal.', null )[0],
-				$this->radio_text_request( $admin, 'POST', $old_id, array(), '/generate' )[0],
+			array_fill( 0, 3, array( 409, 'knabbel_radio_text_unlinked' ) ),
+			array_map(
+				static fn( array $response ): array => array( $response[0], $response[1]['code'] ?? null ),
+				array(
+					$this->save_radio_text( $admin, $old_id, 'Een tekst voor het oude verhaal.', null ),
+					$this->radio_text_request( $admin, 'PUT', $old_id, array( 'is_breaking' => true ) ),
+					$this->radio_text_request( $admin, 'POST', $old_id, array(), '/generate' ),
+				)
 			),
-			'The radio text of an old story must be refused before it waits or spends a generation.'
+			'The radio choices of an old story must be refused before they wait or spend a generation.'
 		);
 		$this->assert_babbel_response_code( 200, 'GET', '/stories/' . $old_story );
 		update_post_meta( $old_id, self::SEND_TO_BABBEL_META_KEY, 0 );

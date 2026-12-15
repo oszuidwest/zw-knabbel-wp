@@ -481,8 +481,9 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	}
 
 	$story = radio_text_story( $post->ID );
-	// The breaking flag needs no comparison, so it can be saved while Babbel is away.
-	if ( is_wp_error( $story ) && $request->has_param( 'text' ) ) {
+	// The breaking flag needs no comparison, so it can wait while Babbel is away; no run can send it to a story Babbel
+	// does not link to the post.
+	if ( is_wp_error( $story ) && ( $request->has_param( 'text' ) || 'knabbel_radio_text_unreachable' !== $story->get_error_code() ) ) {
 		return $story;
 	}
 	$babbel_text = is_array( $story ) ? $story['text'] : null;
