@@ -1762,11 +1762,12 @@ final class Knabbel_E2E_Suite {
 
 		list( $code, $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
 		$this->assert_same(
-			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, true ),
+			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, false, true ),
 			array(
 				$code,
 				$data['story']['text'] ?? null,
 				$data['story']['original_speech_text'] ?? null,
+				array_key_exists( 'metadata', $data['story'] ),
 				$data['wants_story'] ?? null,
 			),
 			'The panel must show the story as Babbel has it.'
@@ -2040,6 +2041,8 @@ final class Knabbel_E2E_Suite {
 
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
 		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', $first );
+		// A tab still showing the resolved conflict cannot discard this later, ordinary save.
+		$this->radio_text_request( $editor_b, 'PUT', $post_id, array( 'discard_text' => true ) );
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
 		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
 		list( $code )   = $this->save_radio_text( $editor_a, $post_id, 'Tweede opslag.', 'Eerste opslag.' );
@@ -2198,13 +2201,11 @@ final class Knabbel_E2E_Suite {
 		$voice_id = (int) ( json_decode( wp_remote_retrieve_body( $response ), true )['id'] ?? 0 );
 		$this->update_in_babbel( $story_id, array( 'voice_id' => $voice_id ) );
 
-		$rate    = 48000;
-		$samples = '';
-		for ( $i = 0; $i < $rate; ++$i ) {
-			$samples .= pack( 'v', (int) round( 0.4 * 32767 * sin( 2 * M_PI * 440 * $i / $rate ) ) & 0xFFFF );
-		}
-		$format = pack( 'VvvVVvv', 16, 1, 1, $rate, $rate * 2, 2, 16 );
-		$wav    = 'RIFF' . pack( 'V', 36 + strlen( $samples ) ) . 'WAVEfmt ' . $format . 'data' . pack( 'V', strlen( $samples ) ) . $samples;
+		// One second of tone, repeating a four-sample cycle.
+		$rate    = 8000;
+		$samples = str_repeat( pack( 'v4', 0, 12000, 0, -12000 ), intdiv( $rate, 4 ) );
+		$format  = pack( 'VvvVVvv', 16, 1, 1, $rate, $rate * 2, 2, 16 );
+		$wav     = 'RIFF' . pack( 'V', 36 + strlen( $samples ) ) . 'WAVEfmt ' . $format . 'data' . pack( 'V', strlen( $samples ) ) . $samples;
 
 		$boundary = 'knabbel' . wp_generate_password( 12, false );
 		$part     = "Content-Disposition: form-data; name=\"audio\"; filename=\"opname.wav\"\r\nContent-Type: audio/wav\r\n\r\n";

@@ -31,10 +31,6 @@
         return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
     }
 
-    function syncErrorPath(postId) {
-        return `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`;
-    }
-
     // Fetches while active, waiting twice as long each round, until the limit,
     // and hands each answer to deliver unless the poll stopped meanwhile. A
     // failed fetch is tried again in the next round.
@@ -492,9 +488,10 @@
         // Fetches the field again until the run is done, so its error shows
         // without a reload. A save stops it: its response brings a new value.
         // Received, not edited, so the post does not count as changed.
+        const syncPath = `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`;
         const fetchSync = useCallback(
-            () => apiFetch({ path: syncErrorPath(postId) }),
-            [postId],
+            () => apiFetch({ path: syncPath }),
+            [syncPath],
         );
         const receiveSync = useCallback(
             (record) => receiveEntityRecords('postType', 'post', record),

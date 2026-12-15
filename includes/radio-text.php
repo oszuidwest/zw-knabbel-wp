@@ -490,7 +490,11 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 
 	$pending = fresh_radio_pending( $post->ID );
 	if ( $request['discard_text'] ) {
-		$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+		if ( isset( $pending['conflict_text'] ) ) {
+			$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
+		} elseif ( ! $request->has_param( 'is_breaking' ) ) {
+			return radio_text_response( $post, $story, $pending );
+		}
 	} elseif ( $request->has_param( 'text' ) ) {
 		$refused = radio_text_refusal( $request, $pending, $babbel_text );
 		if ( null !== $refused ) {

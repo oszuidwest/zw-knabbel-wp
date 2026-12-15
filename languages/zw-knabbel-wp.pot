@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T01:19:28+00:00\n"
+"POT-Creation-Date: 2026-12-15T01:27:35+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -591,11 +591,11 @@ msgstr ""
 msgid "WordPress could not store your radio choices. Try again."
 msgstr ""
 
-#: includes/radio-text.php:528
+#: includes/radio-text.php:532
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:546
+#: includes/radio-text.php:550
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 

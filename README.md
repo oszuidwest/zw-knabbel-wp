@@ -41,7 +41,7 @@ A story that was already recorded says so, and changing its text asks for confir
 
 `metadata.original_speech_text` keeps the unedited AI output, so an edit in the box counts as an editor change for the few-shot pool and the edits analysis. **Opnieuw genereren** replaces the text and the AI text together, and asks first when the text was edited.
 
-The meta box saves radio choices through the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box; in WordPress 7.1 the editor canvas stays in an iframe with it. Everyone who may edit the post gets the switch; the speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
+The Radio News switch is saved with the post. Speech text and breaking news use the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box; in WordPress 7.1 the editor canvas stays in an iframe with it. Everyone who may edit the post gets the switch; the speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
 
 ## Development
 
