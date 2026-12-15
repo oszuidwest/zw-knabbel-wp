@@ -43,18 +43,25 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		array(
 			'fields'    => array( 'text' => 'Aangepast.' ),
 			'remaining' => array(),
-		) === KnabbelWP\radio_send_plan( $edit, 'Oud.', $metadata ),
-		'An edit of the text Babbel still has must send only the text.'
+		) === KnabbelWP\radio_send_plan( array( 'base_text' => 'Tom &amp; Jerry' ) + $edit, 'Tom & Jerry', $metadata ),
+		'An edit whose base matches Babbel after entity decoding must send only the text.'
 	);
 	$ensure(
 		array( 'text' => 'Aangepast.' ) === KnabbelWP\radio_send_plan( $edit, 'Aangepast.', $metadata )['fields'],
 		'An edit Babbel already has must be sent again without counting as a conflict.'
 	);
+	$generated      = array(
+		'text'         => 'Gegenereerd.',
+		'ai_text'      => 'Gegenereerd.',
+		'generation'   => $generation,
+		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
+	);
+	$generated_edit = $edit + $generated;
 	$ensure(
 		array(
 			'fields'    => array( 'is_breaking' => true ),
-			'remaining' => $edit + array( 'conflict_text' => 'In Knabbel aangepast.' ),
-		) === KnabbelWP\radio_send_plan( $edit + array( 'is_breaking' => true ), 'In Knabbel aangepast.', $metadata ),
+			'remaining' => $generated_edit + array( 'conflict_text' => 'In Knabbel aangepast.' ),
+		) === KnabbelWP\radio_send_plan( $generated_edit + array( 'is_breaking' => true ), 'In Knabbel aangepast.', $metadata ),
 		'A text changed in Babbel after the save must be held back as a conflict, while the breaking flag still goes.'
 	);
 	$ensure(
@@ -65,27 +72,10 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'A parked conflict must wait for the editor.'
 	);
 	$ensure(
-		array( 'text' => 'Nieuw.' ) === KnabbelWP\radio_send_plan(
-			array(
-				'text'      => 'Nieuw.',
-				'base_text' => 'Tom &amp; Jerry',
-			),
-			'Tom & Jerry',
-			$metadata
-		)['fields'],
-		'Entities must not make the same text look changed.'
-	);
-	$ensure(
 		array( 'is_breaking' => false ) === KnabbelWP\radio_send_plan( array( 'is_breaking' => false ), 'Oud.', $metadata )['fields'],
 		'An unset breaking flag must be sent.'
 	);
 
-	$generated   = array(
-		'text'         => 'Gegenereerd.',
-		'ai_text'      => 'Gegenereerd.',
-		'generation'   => $generation,
-		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
-	);
 	$regenerated = KnabbelWP\radio_send_plan( $generated + array( 'base_text' => 'Oud.' ), 'Oud.', $metadata )['fields'];
 	$ensure( 'Gegenereerd.' === $regenerated['text'], 'A new generation must send its text.' );
 	$ensure(

@@ -100,7 +100,7 @@ function block_editor_enqueue_assets(): void {
 				'textLabel'       => __( 'Text for the newsreader', 'zw-knabbel-wp' ),
 				'help'            => __( 'The newsreader reads this text. Recording happens in Knabbel.', 'zw-knabbel-wp' ),
 				/* translators: 1: number of words, 2: the guideline */
-				'words'           => __( '%1$d words (guideline: %2$d)', 'zw-knabbel-wp' ),
+				'words'           => __( 'Words: %1$d (guideline: %2$d)', 'zw-knabbel-wp' ),
 				'generate'        => __( 'Generate with AI', 'zw-knabbel-wp' ),
 				'regenerate'      => __( 'Generate again', 'zw-knabbel-wp' ),
 				'confirmGenerate' => __( 'Generating again replaces the text you changed. Continue?', 'zw-knabbel-wp' ),

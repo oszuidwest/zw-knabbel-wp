@@ -1877,11 +1877,14 @@ final class Knabbel_E2E_Suite {
 	 * Verifies generating in the panel, before and after the story exists.
 	 */
 	private function test_radio_text_generate(): void {
-		$post_id = $this->create_enabled_draft( 'E2E radiotekst vooraf', 'Een concept waarvan de redactie vooraf de radiotekst laat maken.' );
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst vooraf', '' );
 		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
 		$calls   = static fn(): int => (int) get_option( 'knabbel_e2e_ai_call_count', 0 );
 		$before  = $calls();
 
+		list( $empty ) = $this->radio_text_request( $admin, 'POST', $post_id, array(), '/generate' );
+		$this->assert_same( array( 400, $before ), array( $empty, $calls() ), 'An empty article must be refused without an AI call.' );
+		$this->update_post( $post_id, array( 'post_content' => 'Een concept waarvan de redactie vooraf de radiotekst laat maken.' ) );
 		list( $code, $data ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
 		$this->assert_same(
 			array( 200, self::GENERATED_TEXT, self::GENERATED_TEXT, null, false, $before + 1, 0 ),

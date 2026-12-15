@@ -73,8 +73,8 @@ msgstr "Deze tekst leest de nieuwslezer voor. Inspreken gebeurt in Knabbel."
 #. translators: 1: number of words, 2: the guideline
 #: includes/admin/block-editor.php:103
 #, php-format
-msgid "%1$d words (guideline: %2$d)"
-msgstr "%1$d woorden (richtlijn: %2$d)"
+msgid "Words: %1$d (guideline: %2$d)"
+msgstr "Woorden: %1$d (richtlijn: %2$d)"
 
 #: includes/admin/block-editor.php:104
 msgid "Generate with AI"

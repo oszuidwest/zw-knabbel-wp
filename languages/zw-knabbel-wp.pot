@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T01:52:52+00:00\n"
+"POT-Creation-Date: 2026-12-15T02:07:07+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -74,7 +74,7 @@ msgstr ""
 #. translators: 1: number of words, 2: the guideline
 #: includes/admin/block-editor.php:103
 #, php-format
-msgid "%1$d words (guideline: %2$d)"
+msgid "Words: %1$d (guideline: %2$d)"
 msgstr ""
 
 #: includes/admin/block-editor.php:104

@@ -147,10 +147,6 @@ test.describe
                     });
                     data.dispatch('core/block-editor').insertBlocks(
                         blocks.createBlock('core/paragraph', { content }),
-                        undefined,
-                        undefined,
-                        // Keep the Post tab open in the sidebar.
-                        false,
                     );
                 },
                 { title: originalTitle, content: originalContent },
@@ -274,7 +270,7 @@ test.describe
             await expect(panel.locator('.knabbel-story-badge')).toHaveText(
                 'Draft',
             );
-            await expect(panel).toContainText('2 words (guideline: 65)');
+            await expect(panel).toContainText('Words: 2 (guideline: 65)');
 
             // The newsreader is Knabbel's choice, so the box offers none.
             await expect(
@@ -286,7 +282,7 @@ test.describe
             await textarea.fill(editedText);
             await expect(
                 panel.locator('.knabbel-wordcount.is-over'),
-            ).toHaveText('66 words (guideline: 65)');
+            ).toHaveText('Words: 66 (guideline: 65)');
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 page.evaluate(() => window.location.reload()),
