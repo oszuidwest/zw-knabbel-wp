@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T00:40:00+00:00\n"
+"POT-Creation-Date: 2026-12-15T01:19:28+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -118,7 +118,7 @@ msgid "Waiting to be sent to Babbel."
 msgstr ""
 
 #: includes/admin/block-editor.php:114
-msgid "Sent to Babbel once the article is published."
+msgid "Sent to Babbel once the article is published or scheduled."
 msgstr ""
 
 #: includes/admin/block-editor.php:115
@@ -469,7 +469,7 @@ msgid "Babbel ID"
 msgstr ""
 
 #: includes/admin/settings.php:740
-#: includes/reconcile.php:257
+#: includes/reconcile.php:266
 msgid "Story is being processed..."
 msgstr ""
 
@@ -525,7 +525,7 @@ msgid "API connection failed: "
 msgstr ""
 
 #: includes/babbel-api.php:375
-#: includes/reconcile.php:324
+#: includes/reconcile.php:329
 msgid "Story created successfully"
 msgstr ""
 
@@ -575,27 +575,27 @@ msgstr ""
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/radio-text.php:338
+#: includes/radio-text.php:333
 msgid "This is not a post."
 msgstr ""
 
-#: includes/radio-text.php:402
+#: includes/radio-text.php:396
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:435
+#: includes/radio-text.php:429
 msgid "The text changed since you opened it."
 msgstr ""
 
-#: includes/radio-text.php:460
+#: includes/radio-text.php:454
 msgid "WordPress could not store your radio choices. Try again."
 msgstr ""
 
-#: includes/radio-text.php:534
+#: includes/radio-text.php:528
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:552
+#: includes/radio-text.php:546
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 
@@ -603,31 +603,31 @@ msgstr ""
 msgid "Babbel has no story linked to this post, so its old story cannot be updated."
 msgstr ""
 
-#: includes/reconcile.php:226
+#: includes/reconcile.php:235
 msgid "Story deleted from Babbel"
 msgstr ""
 
-#: includes/reconcile.php:227
+#: includes/reconcile.php:236
 msgid "Story deleted (post trashed)"
 msgstr ""
 
-#: includes/reconcile.php:228
+#: includes/reconcile.php:237
 msgid "Story deleted (post unpublished)"
 msgstr ""
 
-#: includes/reconcile.php:390
+#: includes/reconcile.php:395
 msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/reconcile.php:416
+#: includes/reconcile.php:417
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:441
+#: includes/reconcile.php:439
 msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:454
+#: includes/reconcile.php:452
 msgid "Story updated in Babbel"
 msgstr ""
 

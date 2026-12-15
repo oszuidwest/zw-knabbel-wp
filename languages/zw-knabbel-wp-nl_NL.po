@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-15T00:40:00+00:00\n"
+"POT-Creation-Date: 2026-12-15T01:19:28+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -119,8 +119,8 @@ msgid "Waiting to be sent to Babbel."
 msgstr "Wacht op verzending naar Babbel."
 
 #: includes/admin/block-editor.php:114
-msgid "Sent to Babbel once the article is published."
-msgstr "Gaat naar Babbel zodra het artikel gepubliceerd is."
+msgid "Sent to Babbel once the article is published or scheduled."
+msgstr "Gaat naar Babbel zodra het artikel gepubliceerd of ingepland is."
 
 #: includes/admin/block-editor.php:115
 msgid "Save the post to enable Radio News."
@@ -490,7 +490,7 @@ msgstr "Laatste statuswijziging"
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:740 includes/reconcile.php:257
+#: includes/admin/settings.php:740 includes/reconcile.php:266
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
@@ -546,7 +546,7 @@ msgstr "Kon verhaalgegevens niet coderen"
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:375 includes/reconcile.php:324
+#: includes/babbel-api.php:375 includes/reconcile.php:329
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
@@ -602,28 +602,28 @@ msgstr ""
 "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet "
 "bekend is."
 
-#: includes/radio-text.php:338
+#: includes/radio-text.php:333
 msgid "This is not a post."
 msgstr "Dit is geen bericht."
 
-#: includes/radio-text.php:402
+#: includes/radio-text.php:396
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr "Babbel is niet bereikbaar. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:435
+#: includes/radio-text.php:429
 msgid "The text changed since you opened it."
 msgstr "De tekst is gewijzigd sinds je hem opende."
 
-#: includes/radio-text.php:460
+#: includes/radio-text.php:454
 msgid "WordPress could not store your radio choices. Try again."
 msgstr "WordPress kon je radionieuwskeuzes niet opslaan. Probeer het opnieuw."
 
-#: includes/radio-text.php:534
+#: includes/radio-text.php:528
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 "Sla het artikel eerst op; er is nog geen tekst om een leestekst van te maken."
 
-#: includes/radio-text.php:552
+#: includes/radio-text.php:546
 msgid ""
 "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
@@ -637,19 +637,19 @@ msgstr ""
 "Babbel heeft geen verhaal dat aan dit bericht gekoppeld is, dus het oude "
 "verhaal kan niet worden bijgewerkt."
 
-#: includes/reconcile.php:226
+#: includes/reconcile.php:235
 msgid "Story deleted from Babbel"
 msgstr "Verhaal verwijderd uit Babbel"
 
-#: includes/reconcile.php:227
+#: includes/reconcile.php:236
 msgid "Story deleted (post trashed)"
 msgstr "Verhaal verwijderd (bericht in prullenbak)"
 
-#: includes/reconcile.php:228
+#: includes/reconcile.php:237
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:390
+#: includes/reconcile.php:395
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -657,15 +657,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:416
+#: includes/reconcile.php:417
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:441
+#: includes/reconcile.php:439
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:454
+#: includes/reconcile.php:452
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 

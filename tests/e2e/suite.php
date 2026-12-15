@@ -1673,17 +1673,8 @@ final class Knabbel_E2E_Suite {
 		$bot        = wp_create_user( 'e2e-prompt-bot', wp_generate_password() );
 		$subscriber = wp_create_user( 'e2e-subscriber', wp_generate_password() );
 		get_userdata( $bot )->set_role( 'knabbel_prompt_bot' );
-		$request = static function ( int $user_id, string $method, array $body = array() ): array {
-			wp_set_current_user( $user_id );
-			try {
-				$rest = new WP_REST_Request( $method, '/knabbel/v1/speech-prompt' );
-				$rest->set_body_params( $body );
-				$response = rest_do_request( $rest );
-				return array( $response->get_status(), rest_get_server()->response_to_data( $response, false ) );
-			} finally {
-				wp_set_current_user( 0 );
-			}
-		};
+		$request = fn( int $user_id, string $method, array $body = array() ): array =>
+			$this->rest_request_as( $user_id, $method, '/knabbel/v1/speech-prompt', $body );
 		$hand    = 'Handmatige prompt, het is {year}.';
 		update_option( 'knabbel_settings', array_merge( $original, array( 'speech_prompt' => $hand ) ) );
 		$put = array(
@@ -1751,13 +1742,13 @@ final class Knabbel_E2E_Suite {
 	 * Verifies that the radio text panel's choices go out with the next run.
 	 */
 	private function test_radio_text_edits(): void {
-		list( $post_id, $story_id ) = $this->create_sent_story( 'E2E radiotekst', 'Een artikel waarvan de redactie de radiotekst in WordPress schrijft.' );
-		$admin                      = (int) get_user_by( 'login', 'admin' )->ID;
-		$author                     = wp_create_user( 'e2e-radio-author', wp_generate_password() );
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst', 'Een artikel waarvan de redactie de radiotekst in WordPress schrijft.' );
+		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
+		$author  = wp_create_user( 'e2e-radio-author', wp_generate_password() );
 		get_userdata( $author )->set_role( 'author' );
 		$this->update_post( $post_id, array( 'post_author' => $author ) );
-		// That save queued a run; the saves below must queue their own.
-		$this->run_story( $post_id );
+		$this->publish_and_process( $post_id );
+		$this->assert_story_status( $post_id, StoryStatus::Sent, 'Precondition: the story must be sent.' );
 
 		$this->assert_same(
 			array( 403, 403, 403 ),
@@ -1780,6 +1771,7 @@ final class Knabbel_E2E_Suite {
 			),
 			'The panel must show the story as Babbel has it.'
 		);
+		$story_id = (string) $data['story']['story_id'];
 
 		foreach ( array( " \n\t ", str_repeat( 'é', KnabbelWP\RADIO_TEXT_MAX_LENGTH + 1 ) ) as $invalid ) {
 			$this->assert_same( 400, $this->save_radio_text( $admin, $post_id, $invalid, self::GENERATED_TEXT )[0], 'Reject blank or oversized radio text.' );
@@ -2074,6 +2066,9 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->assert_same( 0, $this->story_action_count( $post_id ), 'Discarding the only choice must queue no run.' );
 
+		get_userdata( $editor_b )->add_cap( 'edit_published_posts', false );
+		$this->assert_same( 403, $this->save_radio_text( $editor_b, $post_id, $first, $between )[0], 'Radio editing also requires edit access to this post.' );
+
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $editor_b );
 	}
@@ -2169,14 +2164,17 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( array(), KnabbelWP\get_radio_pending( $page ), 'Nothing must be stored for a page.' );
 
 		// The radio-only update fails once and its scheduled retry is lost.
-		$this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => false ) );
 		$down = fn() => $this->http_response( 503, 'Unavailable' );
 		add_filter( 'pre_http_request', $down );
 		try {
+			list( $code, $data ) = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => false ) );
+			$this->assert_same( array( 200, false ), array( $code, $data['pending']['is_breaking'] ?? null ), 'Keep breaking while Babbel is down.' );
+			$this->assert_same( 503, $this->save_radio_text( $admin, $post_id, 'Nieuwe tekst.', self::GENERATED_TEXT )[0], 'Text needs a Babbel read.' );
 			$this->run_story( $post_id );
 		} finally {
 			remove_filter( 'pre_http_request', $down );
 		}
+		$this->assert_retry_delay( $post_id, MINUTE_IN_SECONDS );
 		as_unschedule_all_actions( self::STORY_HOOK, array( 'post_id' => $post_id ), self::ACTION_GROUP );
 		update_option( 'knabbel_last_sweep', time(), false );
 		KnabbelWP\sweep_missed_runs();
@@ -2259,14 +2257,30 @@ final class Knabbel_E2E_Suite {
 	 * @return array{0: int, 1: array<string, mixed>} The status and the response data as JSON would give it.
 	 */
 	private function radio_text_request( int $user_id, string $method, int $post_id, array $body = array(), string $suffix = '' ): array {
+		list( $status, $data ) = $this->rest_request_as( $user_id, $method, "/knabbel/v1/posts/{$post_id}/radio-text{$suffix}", $body );
+		$data                  = json_decode( (string) wp_json_encode( $data ), true );
+		return array( $status, is_array( $data ) ? $data : array() );
+	}
+
+	/**
+	 * Dispatches a REST request as a user and restores the caller's user afterwards.
+	 *
+	 * @param int                  $user_id User ID.
+	 * @param string               $method  HTTP method.
+	 * @param string               $route   REST route.
+	 * @param array<string, mixed> $params  Request parameters.
+	 * @return array{0: int, 1: array<string, mixed>} Status and response data.
+	 */
+	private function rest_request_as( int $user_id, string $method, string $route, array $params ): array {
+		$rest = new WP_REST_Request( $method, $route );
+		foreach ( $params as $key => $value ) {
+			$rest->set_param( $key, $value );
+		}
 		$previous_user = get_current_user_id();
 		wp_set_current_user( $user_id );
 		try {
-			$rest = new WP_REST_Request( $method, "/knabbel/v1/posts/{$post_id}/radio-text{$suffix}" );
-			$rest->set_body_params( $body );
 			$response = rest_do_request( $rest );
-			$data     = json_decode( (string) wp_json_encode( rest_get_server()->response_to_data( $response, false ) ), true );
-			return array( $response->get_status(), is_array( $data ) ? $data : array() );
+			return array( $response->get_status(), rest_get_server()->response_to_data( $response, false ) );
 		} finally {
 			wp_set_current_user( $previous_user );
 		}
@@ -2520,20 +2534,13 @@ final class Knabbel_E2E_Suite {
 	 * @return array<string, mixed> The response data.
 	 */
 	private function rest_post_data( int $post_id, string $context, string $fields = '' ): array {
-		$previous_user = get_current_user_id();
-		wp_set_current_user( (int) get_user_by( 'login', 'admin' )->ID );
-		try {
-			$request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id );
-			$request->set_param( 'context', $context );
-			if ( '' !== $fields ) {
-				$request->set_param( '_fields', $fields );
-			}
-			$response = rest_do_request( $request );
-			$this->assert_same( 200, $response->get_status(), 'The editor must be able to read the post.' );
-			return rest_get_server()->response_to_data( $response, false );
-		} finally {
-			wp_set_current_user( $previous_user );
+		$params = array( 'context' => $context );
+		if ( '' !== $fields ) {
+			$params['_fields'] = $fields;
 		}
+		list( $status, $data ) = $this->rest_request_as( (int) get_user_by( 'login', 'admin' )->ID, 'GET', '/wp/v2/posts/' . $post_id, $params );
+		$this->assert_same( 200, $status, 'The editor must be able to read the post.' );
+		return $data;
 	}
 
 	/**

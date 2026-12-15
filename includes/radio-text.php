@@ -231,10 +231,9 @@ function radio_text_for_create( array $pending, string $article ): ?array {
 		return isset( $pending['text'] ) ? array( 'text' => $pending['text'] ) : null;
 	}
 
-	$text   = $pending['text'] ?? $pending['ai_text'];
-	$edited = ! radio_same_text( $text, $pending['ai_text'] );
+	$text = $pending['text'] ?? $pending['ai_text'];
 	// The generation record leaves out a very long article, so the hash tells whether it is the same one.
-	if ( ! $edited && ( $pending['article_hash'] ?? '' ) !== radio_article_hash( $article ) ) {
+	if ( radio_same_text( $text, $pending['ai_text'] ) && ( $pending['article_hash'] ?? '' ) !== radio_article_hash( $article ) ) {
 		return null;
 	}
 	return array(

@@ -111,7 +111,7 @@ function block_editor_enqueue_assets(): void {
 				'unsaved'         => __( 'The text has changes that are not saved.', 'zw-knabbel-wp' ),
 				'breaking'        => __( 'Breaking news', 'zw-knabbel-wp' ),
 				'pending'         => __( 'Waiting to be sent to Babbel.', 'zw-knabbel-wp' ),
-				'unpublished'     => __( 'Sent to Babbel once the article is published.', 'zw-knabbel-wp' ),
+				'unpublished'     => __( 'Sent to Babbel once the article is published or scheduled.', 'zw-knabbel-wp' ),
 				'saveSwitch'      => __( 'Save the post to enable Radio News.', 'zw-knabbel-wp' ),
 				'notInBabbel'     => __( 'Not in Babbel yet.', 'zw-knabbel-wp' ),
 				'statusDraft'     => __( 'Draft', 'zw-knabbel-wp' ),

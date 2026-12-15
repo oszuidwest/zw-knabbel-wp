@@ -188,43 +188,40 @@
         const guard = { base_text: baseText, seen_conflict: parked };
         const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
         const textLocked = Boolean(info.story_error) || busy !== null;
-        const canSendText = !textLocked && value.trim() !== '';
         const count = words(value);
+        const canSendText = !textLocked && count > 0;
 
-        // A run picks up the choices; the switch above then shows its outcome.
-        const afterChange = (response, kind) => {
-            setInfo(response);
-            if (kind !== 'breaking') {
-                setDraft(null);
-            }
-            setConflict(null);
-            setFailure(null);
-            if (response.awaiting_run) {
-                refreshSync();
-            }
-        };
-
-        const send = (kind, fields) => {
+        const send = async (kind, fields) => {
             setBusy(kind);
             const generating = kind === 'generate';
-            return apiFetch({
-                path: generating ? `${path}/generate` : path,
-                method: generating ? 'POST' : 'PUT',
-                data: fields,
-            })
-                .then((response) => afterChange(response, kind))
-                .catch((err) => {
-                    if (err.code === 'knabbel_radio_text_conflict') {
-                        setConflict({
-                            kind,
-                            text: err.data?.text ?? '',
-                            retry: () => send(kind, { ...fields, force: true }),
-                        });
-                    } else {
-                        setFailure(`${t.failed}: ${err.message}`);
-                    }
-                })
-                .finally(() => setBusy(null));
+            try {
+                const response = await apiFetch({
+                    path: generating ? `${path}/generate` : path,
+                    method: generating ? 'POST' : 'PUT',
+                    data: fields,
+                });
+                setInfo(response);
+                if (kind !== 'breaking') {
+                    setDraft(null);
+                }
+                setConflict(null);
+                setFailure(null);
+                if (response.awaiting_run) {
+                    refreshSync();
+                }
+            } catch (err) {
+                if (err.code === 'knabbel_radio_text_conflict') {
+                    setConflict({
+                        kind,
+                        text: err.data?.text ?? '',
+                        retry: () => send(kind, { ...fields, force: true }),
+                    });
+                } else {
+                    setFailure(`${t.failed}: ${err.message}`);
+                }
+            } finally {
+                setBusy(null);
+            }
         };
 
         // A recorded story read from the old text no longer matches it; saying so is enough.

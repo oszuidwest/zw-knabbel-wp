@@ -264,8 +264,7 @@ test.describe
         test('redacteur past de radiotekst aan in de meta box en de run stuurt hem naar Babbel', async ({
             page,
         }) => {
-            const editedText =
-                'De redactie heeft deze radiotekst in de meta box herschreven.';
+            const editedText = 'Een nieuw bericht. '.repeat(22).trim();
             await openEditor(page, postID);
             const box = radioNewsBox(page);
             const panel = box.locator('.knabbel-radio-text');
@@ -285,6 +284,9 @@ test.describe
             // Setting the breaking flag while typing keeps the text being typed.
             await textarea.click();
             await textarea.fill(editedText);
+            await expect(
+                panel.locator('.knabbel-wordcount.is-over'),
+            ).toHaveText('66 words (guideline: 65)');
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 page.evaluate(() => window.location.reload()),
@@ -365,7 +367,7 @@ test.describe
             const textarea = panel.getByLabel('Text for the newsreader');
             await expect(textarea).toHaveValue(generatedText);
             await expect(panel).toContainText(
-                'Sent to Babbel once the article is published.',
+                'Sent to Babbel once the article is published or scheduled.',
             );
 
             const regenerate = panel.getByRole('button', {
