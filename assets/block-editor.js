@@ -1,8 +1,6 @@
 /**
- * Shows the last Babbel sync error in the block editor, under the Radio News
- * row of the Summary panel and as an editor notice. Core draws the row itself,
- * from the field in includes/post-hooks.php. Strings come from
- * includes/admin/block-editor.php.
+ * The last Babbel sync error, under the Radio News row and as an editor notice.
+ * Strings come from includes/admin/block-editor.php.
  */
 (({ apiFetch, components, coreData, data, editor, element, plugins }) => {
     const { createElement: el, useEffect, useMemo } = element;

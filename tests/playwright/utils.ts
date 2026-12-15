@@ -148,7 +148,7 @@ export async function setBabbelEnabled(
     await expectBabbelEnabled(page, enabled);
 }
 
-/** Core shows the value next to the label and uses it to describe the edit button. */
+/** Core describes the edit button with the value. */
 export async function expectBabbelEnabled(
     page: Page,
     enabled: boolean,

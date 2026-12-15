@@ -2,11 +2,7 @@
 /**
  * Babbel sync warning in the block editor.
  *
- * Shows the last Babbel sync error in the block editor, under the Radio News
- * row of the Summary panel and as an editor notice. Core draws the row from the
- * field in includes/post-hooks.php; the script reads the knabbel_sync_error REST
- * field registered there. Styles are in assets/admin.css, loaded by
- * metabox_enqueue_assets().
+ * Styles are in assets/admin.css, loaded by metabox_enqueue_assets().
  *
  * @package KnabbelWP
  * @since   2.0.0
