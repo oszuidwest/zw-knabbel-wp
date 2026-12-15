@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T23:09:02+00:00\n"
+"POT-Creation-Date: 2026-12-15T01:51:38+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -42,66 +42,54 @@ msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
 #: includes/admin/block-editor.php:58
-msgid "Radio News"
-msgstr ""
-
-#: includes/admin/block-editor.php:59
-msgid "Yes"
-msgstr ""
-
-#: includes/admin/block-editor.php:60
-msgid "No"
-msgstr ""
-
-#: includes/admin/block-editor.php:61
 msgid "Babbel was not updated"
 msgstr ""
 
-#: includes/admin/block-editor.php:62
+#: includes/admin/block-editor.php:59
 msgid "Try again"
 msgstr ""
 
-#: includes/admin/metabox.php:63
+#: includes/admin/metabox.php:64
 msgid "Knabbel Status"
 msgstr ""
 
-#: includes/admin/metabox.php:90
+#: includes/admin/metabox.php:91
 #: includes/admin/settings.php:513
 #: includes/admin/settings.php:712
 msgid "Status"
 msgstr ""
 
-#: includes/admin/metabox.php:93
+#: includes/admin/metabox.php:94
 msgid "—"
 msgstr ""
 
-#: includes/admin/metabox.php:99
+#: includes/admin/metabox.php:100
 msgid "Last status change:"
 msgstr ""
 
-#: includes/admin/metabox.php:105
+#: includes/admin/metabox.php:106
 msgid "Story ID"
 msgstr ""
 
-#: includes/admin/metabox.php:111
+#: includes/admin/metabox.php:112
 msgid "Story action is running"
 msgstr ""
 
-#: includes/admin/metabox.php:115
+#: includes/admin/metabox.php:116
 msgid "Scheduled:"
 msgstr ""
 
-#: includes/admin/metabox.php:124
+#: includes/admin/metabox.php:125
 #: includes/admin/settings.php:750
 msgid "Last sync error"
 msgstr ""
 
-#: includes/admin/metabox.php:129
+#: includes/admin/metabox.php:130
 #: includes/admin/settings.php:755
 msgid "Operation"
 msgstr ""
 
-#: includes/admin/metabox.php:141
+#: includes/admin/metabox.php:142
 #: includes/admin/settings.php:273
 #: includes/admin/settings.php:734
 #: includes/admin/settings.php:739
@@ -433,16 +421,28 @@ msgstr ""
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
-#: includes/post-hooks.php:101
+#: includes/post-hooks.php:106
 msgid "Last Babbel sync error of the post."
 msgstr ""
 
-#: includes/post-hooks.php:106
+#: includes/post-hooks.php:111
 msgid "Whether saving the post again can fix the error."
 msgstr ""
 
-#: includes/post-hooks.php:110
+#: includes/post-hooks.php:115
 msgid "Whether a run is running or due, so the outcome is not known yet."
+msgstr ""
+
+#: includes/post-hooks.php:233
+msgid "Radio News"
+msgstr ""
+
+#: includes/post-hooks.php:241
+msgid "Yes"
+msgstr ""
+
+#: includes/post-hooks.php:245
+msgid "No"
 msgstr ""
 
 #: includes/reconcile.php:157

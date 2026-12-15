@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.1.0 Syncs a REST save once.
  * @since 2.2.0 Queues a reconcile run instead of syncing in the request.
  * @since 2.3.0 Registers the sweep for missed runs.
+ * @since 2.4.0 Registers the Radio News field of the block editor.
  */
 function register_post_hooks(): void {
 	// The Radio News switch. The block editor saves it through REST.
@@ -40,6 +41,10 @@ function register_post_hooks(): void {
 			'auth_callback'     => static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( 'edit_post', $post_id ),
 		)
 	);
+
+	// The Radio News row in the Summary panel of the block editor, drawn by core.
+	add_action( 'wp_entity_fields_api_init', __NAMESPACE__ . '\\register_radio_news_field' );
+	add_filter( 'get_entity_view_config_posttype_post', __NAMESPACE__ . '\\add_radio_news_to_summary' );
 
 	// The block editor shows the last sync error; it comes back with every save response, and says when a run is running or due.
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_sync_warning_field' );
@@ -208,4 +213,51 @@ function handle_checkbox_meta_changed( $meta_id, $post_id, $meta_key ): void {
 	if ( $post ) {
 		handle_post_saved( (int) $post_id, $post );
 	}
+}
+
+/**
+ * Registers the Radio News switch as a field of posts, so the block editor's
+ * Summary panel draws it like its own rows.
+ *
+ * @since 2.4.0
+ */
+function register_radio_news_field(): void {
+	wp_register_entity_fields(
+		'zw-knabbel-wp',
+		'postType',
+		'post',
+		array(
+			array(
+				'id'            => 'meta._zw_knabbel_send_to_babbel',
+				'type'          => 'boolean',
+				'label'         => __( 'Radio News', 'zw-knabbel-wp' ),
+				'Edit'          => 'toggleGroup',
+				'enableSorting' => false,
+				'enableHiding'  => false,
+				'filterBy'      => false,
+				'elements'      => array(
+					array(
+						'value' => true,
+						'label' => __( 'Yes', 'zw-knabbel-wp' ),
+					),
+					array(
+						'value' => false,
+						'label' => __( 'No', 'zw-knabbel-wp' ),
+					),
+				),
+			),
+		)
+	);
+}
+
+/**
+ * Adds the Radio News field to the end of the Summary panel of posts.
+ *
+ * @since 2.4.0
+ *
+ * @param \WP_View_Config_Data $data The view configuration of posts.
+ * @return \WP_View_Config_Data The configuration with the field.
+ */
+function add_radio_news_to_summary( \WP_View_Config_Data $data ): \WP_View_Config_Data {
+	return $data->merge( array( 'form' => array( 'fields' => array( 'meta._zw_knabbel_send_to_babbel' ) ) ), 1 );
 }

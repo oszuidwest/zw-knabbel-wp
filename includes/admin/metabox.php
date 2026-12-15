@@ -2,8 +2,9 @@
 /**
  * Debug status metabox for the post editor.
  *
- * Shows the story state of a post in Debug Mode. The Radio News control is in
- * includes/admin/block-editor.php. This file is only loaded in admin context.
+ * Shows the story state of a post in Debug Mode. The Radio News field is
+ * registered in includes/post-hooks.php. This file is only loaded in admin
+ * context.
  *
  * @package KnabbelWP
  * @since   0.1.0
