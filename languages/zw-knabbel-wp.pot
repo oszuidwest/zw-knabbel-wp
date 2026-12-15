@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T01:51:38+00:00\n"
+"POT-Creation-Date: 2026-12-15T11:23:40+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -433,15 +433,15 @@ msgstr ""
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/post-hooks.php:233
+#: includes/post-hooks.php:234
 msgid "Radio News"
 msgstr ""
 
-#: includes/post-hooks.php:241
+#: includes/post-hooks.php:239
 msgid "Yes"
 msgstr ""
 
-#: includes/post-hooks.php:245
+#: includes/post-hooks.php:243
 msgid "No"
 msgstr ""
 

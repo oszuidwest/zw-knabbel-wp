@@ -268,7 +268,7 @@ test.describe
                 window.wp?.data?.select('core/editor')?.getCurrentPostId(),
             );
             await openSidebar(page);
-            // Wait for core's own Summary rows, where Radio News would be drawn.
+            // Wait until core has drawn its Summary rows; Radio News would be one of them.
             // Not by role: a welcome guide can hide the sidebar from the
             // accessibility tree, which would make this pass without checking.
             const summary = page.locator('.editor-post-summary');

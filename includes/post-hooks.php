@@ -42,7 +42,7 @@ function register_post_hooks(): void {
 		)
 	);
 
-	// The Radio News row in the Summary panel of the block editor, drawn by core.
+	// Core draws the Radio News row in the block editor's Summary panel from this field.
 	add_action( 'wp_entity_fields_api_init', __NAMESPACE__ . '\\register_radio_news_field' );
 	add_filter( 'get_entity_view_config_posttype_post', __NAMESPACE__ . '\\add_radio_news_to_summary' );
 
@@ -216,8 +216,9 @@ function handle_checkbox_meta_changed( $meta_id, $post_id, $meta_key ): void {
 }
 
 /**
- * Registers the Radio News switch as a field of posts, so the block editor's
- * Summary panel draws it like its own rows.
+ * Describes the Radio News meta as a post field. Core draws its row in the
+ * Summary panel and saves it through the REST meta of register_post_hooks().
+ * Without the elements the popover has no Yes and No buttons.
  *
  * @since 2.4.0
  */
@@ -248,7 +249,8 @@ function register_radio_news_field(): void {
 }
 
 /**
- * Adds the Radio News field to the end of the Summary panel of posts.
+ * Puts the Radio News field at the end of the Summary panel of posts. merge()
+ * adds it to core's list of fields; 1 is the version of the config format.
  *
  * @since 2.4.0
  *
