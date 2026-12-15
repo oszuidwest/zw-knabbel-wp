@@ -13,7 +13,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 ## Requirements
 
-- WordPress 7.0+
+- WordPress 7.2+
 - PHP 8.4 or 8.5
 - Posts edited in the block editor; the Classic Editor is not supported
 - A compatible AI provider configured under **Settings > Connectors**
@@ -41,7 +41,7 @@ A story that was already recorded says so, and changing its text asks for confir
 
 `metadata.original_speech_text` keeps the unedited AI output, so an edit in the box counts as an editor change for the few-shot pool and the edits analysis. **Opnieuw genereren** replaces the text and the AI text together, and asks first when the text was edited.
 
-The Radio News switch is saved with the post. Speech text and breaking news use the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box; in WordPress 7.1 the editor canvas stays in an iframe with it. Everyone who may edit the post gets the switch; the speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
+The Radio News switch is saved with the post. Speech text and breaking news use the plugin's REST routes. Save any changes to the article before generating its speech text. The meta box needs the block editor. It is a classic meta box, and the editor canvas stays in an iframe with it. Everyone who may edit the post gets the switch; the speech text, generating and breaking news need `edit_others_posts` (editors and administrators), also on the REST routes. An editor who hides the box under Preferences only stops seeing it: the choices already made stay, and runs go on as before.
 
 ## Development
 
@@ -55,7 +55,7 @@ npm run lint
 shellcheck tests/e2e/run.sh
 ```
 
-Run the isolated WordPress 7.1 and Babbel regression suite with:
+Run the isolated WordPress 7.2 and Babbel regression suite with:
 
 ```bash
 BABBEL_PATH=../zwfm-babbel tests/e2e/run.sh

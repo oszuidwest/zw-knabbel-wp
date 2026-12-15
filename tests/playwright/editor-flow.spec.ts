@@ -46,7 +46,7 @@ function syncNotices(page: Page): { inline: Locator; top: Locator } {
         inline: page.locator('.knabbel-sync-notice'),
         // Core's notice at the top of the editor, outside the meta box.
         top: page
-            .locator('.components-notice:not(.knabbel-sync-notice)')
+            .locator('.editor-notices__pinned')
             .filter({ hasText: 'Babbel was not updated' }),
     };
 }
