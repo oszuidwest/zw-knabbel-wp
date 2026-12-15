@@ -370,7 +370,7 @@
                             onClick: () =>
                                 send('save', {
                                     discard_text: true,
-                                    base_text: baseText,
+                                    ...guard,
                                 }),
                         },
                         ...(canSendText

@@ -2017,8 +2017,9 @@ final class Knabbel_E2E_Suite {
 		);
 		// A tab still showing the resolved conflict cannot discard the matching text now queued to send.
 		$discard = array(
-			'discard_text' => true,
-			'base_text'    => $first,
+			'discard_text'  => true,
+			'base_text'     => $first,
+			'seen_conflict' => $knabbel,
 		);
 		$this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
 		$this->run_story( $post_id );
@@ -2047,14 +2048,15 @@ final class Knabbel_E2E_Suite {
 			'A second save over the editor\'s own unsent text must still let the run hold it back for the change in Babbel.'
 		);
 
-		// Both a missing base and the base of an older parked text leave this revision in place.
-		foreach ( array( array( 'discard_text' => true ), $discard ) as $stale ) {
+		// A missing base, the base of an older parked text, or an older Babbel text leave this revision in place.
+		foreach ( array( array( 'discard_text' => true ), $discard, array( 'base_text' => 'Tweede opslag.' ) + $discard ) as $stale ) {
 			list( $code, $data ) = $this->radio_text_request( $editor_b, 'PUT', $post_id, $stale );
 			$this->assert_same( array( 200, 'Tweede opslag.' ), array( $code, $data['pending']['text'] ?? null ), 'Keep a newer parked edit.' );
 		}
 		// The other way out: keep Babbel's text.
-		$discard['base_text'] = 'Tweede opslag.';
-		list( $code )         = $this->radio_text_request( $editor_a, 'PUT', $post_id, $discard );
+		$discard['base_text']     = 'Tweede opslag.';
+		$discard['seen_conflict'] = $between;
+		list( $code )             = $this->radio_text_request( $editor_a, 'PUT', $post_id, $discard );
 		$this->assert_same(
 			array( 200, array(), $between ),
 			array( $code, KnabbelWP\get_radio_pending( $post_id ), $this->get_babbel_story( $story_id )['text'] ?? null ),

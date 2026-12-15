@@ -507,7 +507,11 @@ test.describe
             await expect(textarea).toHaveValue(mine);
             await useCurrent.click();
             await expect(textarea).toHaveValue(latest);
-            const expected = { discard_text: true, base_text: latest };
+            const expected = {
+                discard_text: true,
+                base_text: latest,
+                seen_conflict: latestInfo.pending.conflict_text,
+            };
             expect(await clickAction('Use the Babbel text')).toEqual(expected);
             await expect(panel.locator('blockquote')).toHaveCount(0);
 

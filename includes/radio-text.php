@@ -484,7 +484,9 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 
 	$pending = fresh_radio_pending( $post->ID );
 	if ( $request['discard_text'] ) {
-		if ( isset( $pending['conflict_text'], $pending['text'] ) && $pending['text'] === $request['base_text'] ) {
+		// Only the held-back text and Babbel text the editor was shown.
+		$shown = isset( $pending['conflict_text'], $pending['text'] ) && $pending['conflict_text'] === $request['seen_conflict'];
+		if ( $shown && $pending['text'] === $request['base_text'] ) {
 			$pending = array_diff_key( $pending, array_flip( RADIO_TEXT_KEYS ) );
 		} elseif ( ! $request->has_param( 'is_breaking' ) ) {
 			return radio_text_response( $post, $story, $pending );
