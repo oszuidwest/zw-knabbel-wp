@@ -1860,7 +1860,8 @@ final class Knabbel_E2E_Suite {
 			'A save from an older Babbel text must be refused with the current text, and store nothing.'
 		);
 
-		list( $code ) = $this->radio_text_request( $admin, 'PUT', $post_id, $mine + array( 'force' => true ) );
+		// Overwriting saves again from the text the 409 showed.
+		list( $code ) = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'base_text' => $knabbel ) + $mine );
 		$this->run_story( $post_id );
 		$this->assert_same(
 			array( 200, 'Mijn versie uit WordPress.' ),
@@ -2022,6 +2023,12 @@ final class Knabbel_E2E_Suite {
 				'seen_conflict' => $knabbel,
 			)
 		);
+		// A tab still showing the resolved conflict cannot discard the matching text now queued to send.
+		$discard = array(
+			'discard_text' => true,
+			'base_text'    => $first,
+		);
+		$this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
 		$this->run_story( $post_id );
 		$this->assert_same(
 			array( 200, $first, array() ),
@@ -2031,12 +2038,6 @@ final class Knabbel_E2E_Suite {
 
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
 		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', $first );
-		// A tab still showing the resolved conflict cannot discard this later, ordinary save.
-		$discard = array(
-			'discard_text' => true,
-			'base_text'    => $first,
-		);
-		$this->radio_text_request( $editor_b, 'PUT', $post_id, $discard );
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
 		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
 		list( $code )   = $this->save_radio_text( $editor_a, $post_id, 'Tweede opslag.', 'Eerste opslag.' );
@@ -2130,14 +2131,12 @@ final class Knabbel_E2E_Suite {
 		$admin   = (int) get_user_by( 'login', 'admin' )->ID;
 
 		// Generating is limited per editor and post.
-		$codes = array();
-		$base  = null;
-		for ( $i = 0; $i < 6; ++$i ) {
-			list( $code ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => $base ), '/generate' );
-			$codes[]      = $code;
-			$base         = self::GENERATED_TEXT;
-		}
-		$this->assert_same( array( 200, 200, 200, 200, 200, 429 ), $codes, 'The sixth generation within a minute must be refused.' );
+		// Four recent attempts and one outside the window leave room for one generation.
+		$now = time();
+		set_transient( 'knabbel_gen_times_' . $admin . '_' . $post_id, array( $now - 70, $now - 20, $now - 15, $now - 10, $now - 5 ), MINUTE_IN_SECONDS );
+		list( $allowed ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => null ), '/generate' );
+		list( $limited ) = $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' );
+		$this->assert_same( array( 200, 429 ), array( $allowed, $limited ), 'Only attempts within the last minute count toward the five-generation limit.' );
 
 		// Publication must reuse the generation even though its record omits the long article.
 		$pending = KnabbelWP\get_radio_pending( $post_id );

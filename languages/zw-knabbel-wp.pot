@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T01:38:17+00:00\n"
+"POT-Creation-Date: 2026-12-15T01:45:33+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -575,27 +575,27 @@ msgstr ""
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr ""
 
-#: includes/radio-text.php:333
+#: includes/radio-text.php:329
 msgid "This is not a post."
 msgstr ""
 
-#: includes/radio-text.php:396
+#: includes/radio-text.php:392
 msgid "Babbel could not be reached. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:429
+#: includes/radio-text.php:425
 msgid "The text changed since you opened it."
 msgstr ""
 
-#: includes/radio-text.php:454
+#: includes/radio-text.php:450
 msgid "WordPress could not store your radio choices. Try again."
 msgstr ""
 
-#: includes/radio-text.php:533
+#: includes/radio-text.php:529
 msgid "Save the article first; there is no text to make a speech text from."
 msgstr ""
 
-#: includes/radio-text.php:551
+#: includes/radio-text.php:549
 msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 

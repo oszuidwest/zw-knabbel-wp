@@ -435,15 +435,17 @@ test.describe
             await setBabbelEnabled(page, true);
             await expect(textarea).toHaveValue(mine);
             // The colleague's panel opened on the same text and saves first.
-            await page.evaluate(
-                ({ id, text }) =>
-                    window.wp.apiFetch({
-                        path: `/knabbel/v1/posts/${id}/radio-text`,
-                        method: 'PUT',
-                        data: { text, base_text: null },
-                    }),
-                { id: draftID, text: colleague },
-            );
+            const colleagueSaves = (text: string, base: string | null) =>
+                page.evaluate(
+                    ({ id, text, base }) =>
+                        window.wp.apiFetch({
+                            path: `/knabbel/v1/posts/${id}/radio-text`,
+                            method: 'PUT',
+                            data: { text, base_text: base },
+                        }),
+                    { id: draftID, text, base },
+                );
+            await colleagueSaves(colleague, null);
 
             // Changing the flag while typing must not take the colleague's text as the base of the typed one.
             await breaking.click();
@@ -468,19 +470,45 @@ test.describe
                 name: 'Use the current text',
             });
             await expect(useCurrent).toBeVisible();
+            const latest = 'De laatste versie van mijn collega.';
+            await colleagueSaves(latest, colleague);
+            await panel
+                .getByRole('button', { name: 'Overwrite with my text' })
+                .click();
+            await expect(panel.locator('blockquote')).toHaveText(latest);
+            const radioPath = /radio-text(?:[?&]|$)/;
+            let reads = 0;
             await page.route(
-                /radio-text(?:[?&]|$)/,
-                (route) =>
-                    route.fulfill({
-                        json: { story_error: 'Babbel unavailable' },
-                    }),
-                { times: 1 },
+                radioPath,
+                async (route) => {
+                    if (++reads === 1) {
+                        return route.fulfill({
+                            json: { story_error: 'Babbel unavailable' },
+                        });
+                    }
+                    // E2E-026 covers parking. Give the successful read a parked notice.
+                    const response = await route.fetch();
+                    const json = await response.json();
+                    json.pending.conflict_text = 'Herzien in Knabbel.';
+                    await route.fulfill({ response, json });
+                },
+                { times: 2 },
             );
             await useCurrent.click();
             await expect(panel).toContainText('Babbel unavailable');
             await expect(textarea).toHaveValue(mine);
             await useCurrent.click();
-            await expect(textarea).toHaveValue(colleague);
+            await expect(textarea).toHaveValue(latest);
+            const [discard] = await Promise.all([
+                page.waitForRequest(radioPath),
+                panel
+                    .getByRole('button', { name: 'Use the Babbel text' })
+                    .click(),
+            ]);
+            expect(discard.postDataJSON()).toEqual({
+                discard_text: true,
+                base_text: latest,
+            });
         });
 
         test('de Radionieuws-meta box staat alleen bij berichten', async ({

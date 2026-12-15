@@ -80,21 +80,18 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		'An unset breaking flag must be sent.'
 	);
 
-	$regenerated = KnabbelWP\radio_send_plan(
-		array(
-			'text'       => 'Nieuwe AI-tekst.',
-			'ai_text'    => 'Nieuwe AI-tekst.',
-			'generation' => $generation,
-			'base_text'  => 'Oud.',
-		),
-		'Oud.',
-		$metadata
-	)['fields'];
-	$ensure( 'Nieuwe AI-tekst.' === $regenerated['text'], 'A new generation must send its text.' );
+	$generated   = array(
+		'text'         => 'Gegenereerd.',
+		'ai_text'      => 'Gegenereerd.',
+		'generation'   => $generation,
+		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
+	);
+	$regenerated = KnabbelWP\radio_send_plan( $generated + array( 'base_text' => 'Oud.' ), 'Oud.', $metadata )['fields'];
+	$ensure( 'Gegenereerd.' === $regenerated['text'], 'A new generation must send its text.' );
 	$ensure(
 		array(
 			'wordpress_id'         => 12,
-			'original_speech_text' => 'Nieuwe AI-tekst.',
+			'original_speech_text' => 'Gegenereerd.',
 			'generation'           => $generation,
 			'priority'             => 'high',
 			42                     => 'blijft',
@@ -110,12 +107,6 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 	$ensure( ! KnabbelWP\radio_same_text( null, '' ), 'No text is not an empty text.' );
 
 	// Creating a story: when the pending text is used and when the run generates.
-	$generated = array(
-		'text'         => 'Gegenereerd.',
-		'ai_text'      => 'Gegenereerd.',
-		'generation'   => $generation,
-		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
-	);
 	$ensure( null === KnabbelWP\radio_text_for_create( array(), 'Het artikel.' ), 'Without choices the run must generate.' );
 	$ensure(
 		'Gegenereerd.' === ( KnabbelWP\radio_text_for_create( $generated, 'Het artikel.' )['text'] ?? null ),

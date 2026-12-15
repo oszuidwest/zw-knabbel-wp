@@ -207,10 +207,12 @@
                 }
             } catch (err) {
                 if (err.code === 'knabbel_radio_text_conflict') {
+                    const currentText = err.data.text;
                     setConflict({
                         kind,
-                        text: err.data?.text ?? '',
-                        retry: () => send(kind, { ...fields, force: true }),
+                        text: currentText,
+                        retry: () =>
+                            send(kind, { ...fields, base_text: currentText }),
                     });
                 } else {
                     setFailure(`${t.failed}: ${err.message}`);

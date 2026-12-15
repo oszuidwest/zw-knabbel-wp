@@ -270,10 +270,6 @@ function radio_text_register_routes(): void {
 		// The text the editor started from: the pending one, or Babbel's; null when there was none.
 		'base_text'     => array( 'type' => array( 'string', 'null' ) ),
 		'seen_conflict' => array( 'type' => 'string' ),
-		'force'         => array(
-			'type'    => 'boolean',
-			'default' => false,
-		),
 	);
 
 	register_rest_route(
@@ -421,7 +417,7 @@ function radio_text_story( int $post_id ): array|null|\WP_Error {
  */
 function radio_text_refusal( \WP_REST_Request $request, array $pending, ?string $babbel_text ): ?\WP_Error {
 	$current = $pending['text'] ?? $babbel_text;
-	if ( $request['force'] || radio_same_text( $request['base_text'], $current ) ) {
+	if ( radio_same_text( $request['base_text'], $current ) ) {
 		return null;
 	}
 	return new \WP_Error(
@@ -545,13 +541,16 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 		return $refused;
 	}
 
-	$throttle = 'knabbel_gen_' . get_current_user_id() . '_' . $post->ID;
-	$count    = (int) get_transient( $throttle );
-	if ( $count >= RADIO_GENERATE_LIMIT ) {
+	$throttle = 'knabbel_gen_times_' . get_current_user_id() . '_' . $post->ID;
+	$now      = time();
+	$recent   = get_transient( $throttle );
+	$recent   = is_array( $recent ) ? array_filter( $recent, static fn( int $at ): bool => $at > $now - MINUTE_IN_SECONDS ) : array();
+	if ( count( $recent ) >= RADIO_GENERATE_LIMIT ) {
 		$message = __( 'You generated this text several times in a row. Wait a minute and try again.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_rate_limited', $message, array( 'status' => 429 ) );
 	}
-	set_transient( $throttle, $count + 1, MINUTE_IN_SECONDS );
+	$recent[] = $now;
+	set_transient( $throttle, $recent, MINUTE_IN_SECONDS );
 
 	$generated = ai_generate_content( $article, $post->ID );
 	if ( is_wp_error( $generated ) ) {
