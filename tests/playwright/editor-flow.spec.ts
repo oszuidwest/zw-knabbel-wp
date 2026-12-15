@@ -437,9 +437,22 @@ test.describe
             ).toHaveCount(0);
             await panel.getByRole('button', { name: 'Save text' }).click();
 
-            await panel
-                .getByRole('button', { name: 'Use the current text' })
-                .click();
+            const useCurrent = panel.getByRole('button', {
+                name: 'Use the current text',
+            });
+            await expect(useCurrent).toBeVisible();
+            await page.route(
+                /radio-text(?:[?&]|$)/,
+                (route) =>
+                    route.fulfill({
+                        json: { story_error: 'Babbel unavailable' },
+                    }),
+                { times: 1 },
+            );
+            await useCurrent.click();
+            await expect(panel).toContainText('Babbel unavailable');
+            await expect(textarea).toHaveValue(mine);
+            await useCurrent.click();
             await expect(textarea).toHaveValue(colleague);
         });
 

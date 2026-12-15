@@ -691,7 +691,7 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 	// A bare post ID is not unique across sites, but the link includes this site's address.
 	if ( ( $story['external_url'] ?? null ) !== $external_url ) {
 		$message = __( 'Babbel has a story with this post ID, but its link does not point to this post on this site.', 'zw-knabbel-wp' );
-		return new \WP_Error( 'other_link', $message );
+		return new \WP_Error( 'other_link', $message, array( 'status' => 409 ) );
 	}
 
 	return array(

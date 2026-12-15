@@ -7,7 +7,7 @@
  * the routes in includes/radio-text.php, not through the post form. Strings
  * come from includes/admin/block-editor.php.
  */
-(({ apiFetch, components, data, domReady, element }) => {
+(({ apiFetch, components, data, domReady, element, htmlEntities }) => {
     const {
         createElement: el,
         createRoot,
@@ -189,7 +189,7 @@
             }
             setConflict(null);
             setFailure(null);
-            if (response.wants_story) {
+            if (response.awaiting_run) {
                 refreshSync();
             }
         };
@@ -229,7 +229,13 @@
         };
 
         const generate = () => {
-            const edited = value !== '' && value !== aiText;
+            const normalized = (input) =>
+                htmlEntities
+                    .decodeEntities(input)
+                    .replace(/\r\n/g, '\n')
+                    .trim();
+            const edited =
+                value !== '' && normalized(value) !== normalized(aiText ?? '');
             if (edited && !window.confirm(t.confirmGenerate)) {
                 return;
             }

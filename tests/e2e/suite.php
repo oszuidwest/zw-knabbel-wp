@@ -487,7 +487,7 @@ final class Knabbel_E2E_Suite {
 				)
 			)
 		);
-		$custom_generation = KnabbelWP\ai_generate_content( 'Een kort artikel.', 0 );
+		$custom_generation = KnabbelWP\ai_generate_content( str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES ), 0 );
 		update_option( 'knabbel_settings', $settings );
 		$custom_request = get_option( 'knabbel_e2e_ai_last_request', array() );
 		$this->assert_same(
@@ -504,10 +504,9 @@ final class Knabbel_E2E_Suite {
 			),
 			'The generation record must name a custom prompt as sent, after the {year} replacement, and the model that answered.'
 		);
-		$at_limit = KnabbelWP\ai_generate_content( str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES ), 0 );
 		$this->assert_same(
 			KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES,
-			strlen( $at_limit['generation']['article'] ?? '' ),
+			strlen( $custom_generation['generation']['article'] ?? '' ),
 			'An article at the size limit must stay in the generation record.'
 		);
 		delete_option( 'knabbel_few_shot_examples' );
@@ -611,7 +610,7 @@ final class Knabbel_E2E_Suite {
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
 			'A new day must send only the window of that day.'
 		);
-		$this->assert_story_window( $story_id, $date, 'Babbel must get the window of the new day.' );
+		$this->assert_story_window( $this->get_babbel_story( $story_id ), $date, 'Babbel must get the window of the new day.' );
 	}
 
 	/**
@@ -624,7 +623,7 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 'future', get_post_status( $post_id ), 'Precondition: the post must be scheduled.' );
 		$this->run_story( $post_id );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
-		$this->assert_story_window( $story_id, $date, 'A scheduled story must get the window of its publish day.' );
+		$this->assert_story_window( $this->get_babbel_story( $story_id ), $date, 'A scheduled story must get the window of its publish day.' );
 
 		$editor_window = KnabbelWP\calculate_story_dates( $this->future_post_date( 20 ) );
 		$this->update_in_babbel( $story_id, array_intersect_key( $editor_window, array_flip( array( 'start_date', 'end_date' ) ) ) );
@@ -632,7 +631,7 @@ final class Knabbel_E2E_Suite {
 		wp_publish_post( $post_id );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'Publishing by cron must queue a run.' );
 		$this->assert_same( array(), $this->babbel_writes( fn() => $this->run_story( $post_id ) ), 'Publishing a scheduled post must not write to Babbel.' );
-		$this->assert_story_window( $story_id, $this->future_post_date( 20 ), 'The date an editor set in Babbel must stay.' );
+		$this->assert_story_window( $this->get_babbel_story( $story_id ), $this->future_post_date( 20 ), 'The date an editor set in Babbel must stay.' );
 		$this->assert_story_status( $post_id, StoryStatus::Sent, 'The story must stay sent.' );
 	}
 
@@ -794,7 +793,7 @@ final class Knabbel_E2E_Suite {
 			array( $state['status'] ?? null, $state['story_id'] ?? null ),
 			'Scheduling must restore the same story.'
 		);
-		$this->assert_story_window( $story_id, $date, 'A restored story must get the window of the new date.' );
+		$this->assert_story_window( $this->get_babbel_story( $story_id ), $date, 'A restored story must get the window of the new date.' );
 	}
 
 	/**
@@ -1172,12 +1171,24 @@ final class Knabbel_E2E_Suite {
 			array( $story['title'] ?? null, $story['text'] ?? null ),
 			'The story must get the title and radio text saved during generation.'
 		);
-		$this->assert_story_window( $story_id, $date, 'A post rescheduled during generation must get the window of its new date.' );
+		$this->assert_story_window( $story, $date, 'A post rescheduled during generation must get the window of its new date.' );
 		$this->assert_same(
 			array(),
 			$this->babbel_writes( fn() => $this->run_story( $post_id ) ),
 			'The run queued by the edit must have nothing left to send.'
 		);
+
+		update_option( 'knabbel_e2e_ai_mode', 'error', false );
+		try {
+			$post_id = $this->process_with_edit_during_ai_call(
+				'E2E handgeschreven tijdens AI-storing',
+				fn( int $id ) => $this->save_radio_text( (int) get_user_by( 'login', 'admin' )->ID, $id, $manual, null )
+			);
+		} finally {
+			update_option( 'knabbel_e2e_ai_mode', 'success', false );
+		}
+		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
+		$this->assert_same( $manual, $this->get_babbel_story( $story_id )['text'] ?? null, 'Use the saved text even when the publication AI call fails.' );
 	}
 
 	/**
@@ -1950,28 +1961,13 @@ final class Knabbel_E2E_Suite {
 			'Generating again must replace the text and the AI text in one write, and keep the other metadata.'
 		);
 
-		// Another editor saves while the AI writes: the generated text must not overwrite theirs.
-		$editor_b = wp_create_user( 'e2e-radio-generator', wp_generate_password() );
-		get_userdata( $editor_b )->set_role( 'editor' );
-		$colleague           = 'Opgeslagen door een collega tijdens het genereren.';
-		list( $code, $data ) = $this->during_ai_call(
-			fn() => $this->radio_text_request( $admin, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' ),
-			fn() => $this->save_radio_text( $editor_b, $post_id, $colleague, self::GENERATED_TEXT )
-		);
-		$this->assert_same(
-			array( 409, $colleague, $colleague ),
-			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
-			'A text saved during generation must win, and generating must answer with it as a conflict.'
-		);
-		require_once ABSPATH . 'wp-admin/includes/user.php';
-		wp_delete_user( $editor_b );
-
 		// A very long article is left out of the generation record, so the hash must tell it was generated from this one.
 		$long   = str_repeat( 'a', KnabbelWP\AI_GENERATION_ARTICLE_MAX_BYTES + 1 );
 		$big_id = $this->create_enabled_draft( 'E2E radiotekst lang artikel', $long );
 		$this->radio_text_request( $admin, 'POST', $big_id, array( 'base_text' => null ), '/generate' );
 		$pending   = KnabbelWP\get_radio_pending( $big_id );
 		$generated = $calls();
+		$this->assert_same( 1, $pending['generation']['version'] ?? null, 'A long article must keep its generation record.' );
 		$this->publish_and_process( $big_id );
 		$this->assert_same(
 			array( self::GENERATED_TEXT, false, $generated, StoryStatus::Sent->value ),
@@ -1989,11 +1985,20 @@ final class Knabbel_E2E_Suite {
 		$editor_b                   = wp_create_user( 'e2e-radio-editor', wp_generate_password() );
 		get_userdata( $editor_b )->set_role( 'editor' );
 
-		// Both opened the panel on the AI text. A saves first; the run has not happened yet.
-		$this->save_radio_text( $editor_a, $post_id, 'Versie van redacteur A.', self::GENERATED_TEXT );
+		// A saves while B generates from the AI text both saw.
+		$first               = 'Versie van redacteur A.';
+		list( $code, $data ) = $this->during_ai_call(
+			fn() => $this->radio_text_request( $editor_b, 'POST', $post_id, array( 'base_text' => self::GENERATED_TEXT ), '/generate' ),
+			fn() => $this->save_radio_text( $editor_a, $post_id, $first, self::GENERATED_TEXT )
+		);
+		$this->assert_same(
+			array( 409, $first, $first ),
+			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
+			'A text saved during generation must win, and generating must answer with it as a conflict.'
+		);
 		list( $code, $data ) = $this->save_radio_text( $editor_b, $post_id, 'Versie van redacteur B.', self::GENERATED_TEXT );
 		$this->assert_same(
-			array( 409, 'Versie van redacteur A.', 'Versie van redacteur A.' ),
+			array( 409, $first, $first ),
 			array( $code, $data['data']['text'] ?? null, KnabbelWP\get_radio_pending( $post_id )['text'] ?? null ),
 			'The second editor must see the first one\'s unsent text instead of overwriting it.'
 		);
@@ -2010,7 +2015,7 @@ final class Knabbel_E2E_Suite {
 		$this->update_in_babbel( $story_id, array( 'text' => $knabbel ) );
 		list( , $data ) = $this->radio_text_request( $editor_a, 'GET', $post_id );
 		$this->assert_same(
-			array( $knabbel, 'Versie van redacteur A.', $knabbel, 0 ),
+			array( $knabbel, $first, $knabbel, 0 ),
 			array(
 				$data['story']['text'] ?? null,
 				$data['pending']['text'] ?? null,
@@ -2026,20 +2031,20 @@ final class Knabbel_E2E_Suite {
 			'PUT',
 			$post_id,
 			array(
-				'text'          => 'Versie van redacteur A.',
-				'base_text'     => 'Versie van redacteur A.',
+				'text'          => $first,
+				'base_text'     => $first,
 				'seen_conflict' => $knabbel,
 			)
 		);
 		$this->run_story( $post_id );
 		$this->assert_same(
-			array( 200, 'Versie van redacteur A.', array() ),
+			array( 200, $first, array() ),
 			array( $code, $this->get_babbel_story( $story_id )['text'] ?? null, KnabbelWP\get_radio_pending( $post_id ) ),
 			'Sending anyway must make the run send the text.'
 		);
 
 		// Saving again before the run keeps the base of the first save, so a change in Babbel between the two still shows.
-		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', 'Versie van redacteur A.' );
+		$this->save_radio_text( $editor_a, $post_id, 'Eerste opslag.', $first );
 		$between = 'Tussen de twee opslagen aangepast in Knabbel.';
 		$this->update_in_babbel( $story_id, array( 'text' => $between ) );
 		list( $code )   = $this->save_radio_text( $editor_a, $post_id, 'Tweede opslag.', 'Eerste opslag.' );
@@ -2338,6 +2343,9 @@ final class Knabbel_E2E_Suite {
 				'last_sync_error' => KnabbelWP\build_story_sync_error( 'Niet op te lossen', 'create', false ),
 			)
 		);
+		$choice             = array( 'is_breaking' => true );
+		$choice['saved_at'] = wp_date( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS );
+		update_post_meta( $given_up_id, KnabbelWP\RADIO_PENDING_META, $choice );
 		// An error from before 2.2.0 on old news: a run would make a story that airs from today.
 		KnabbelWP\save_story_state(
 			$ended_id,
@@ -2415,12 +2423,14 @@ final class Knabbel_E2E_Suite {
 		update_post_meta( $old_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op de run.' ) );
 		update_post_meta( $synced_id, KnabbelWP\RADIO_PENDING_META, $parked );
 		update_post_meta( $new_id, KnabbelWP\RADIO_PENDING_META, $parked + array( 'is_breaking' => true ) );
+		$choice['saved_at'] = wp_date( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS );
+		update_post_meta( $given_up_id, KnabbelWP\RADIO_PENDING_META, $choice );
 		update_post_meta( $draft_id, KnabbelWP\RADIO_PENDING_META, array( 'text' => 'Wacht op publicatie.' ) );
 		KnabbelWP\sweep_missed_runs();
 		$this->assert_same(
-			array( 1, 0, 1, 0 ),
-			array_map( $this->story_action_count( ... ), array( $old_id, $synced_id, $new_id, $draft_id ) ),
-			'The sweep must queue published choices and a parked conflict with a breaking flag, and leave drafts and a bare parked conflict to the editor.'
+			array( 1, 0, 1, 0, 1 ),
+			array_map( $this->story_action_count( ... ), array( $old_id, $synced_id, $new_id, $draft_id, $given_up_id ) ),
+			'Queue sendable choices, including one saved after a terminal error. Leave drafts and bare parked conflicts alone.'
 		);
 	}
 
@@ -3015,13 +3025,12 @@ final class Knabbel_E2E_Suite {
 	/**
 	 * Asserts that a story's start and end date match a base date.
 	 *
-	 * @param string $story_id  Story ID.
-	 * @param string $base_date Base date for calculate_story_dates().
-	 * @param string $message   Failure message.
+	 * @param array<string, mixed> $story     Babbel story.
+	 * @param string               $base_date Base date for calculate_story_dates().
+	 * @param string               $message   Failure message.
 	 */
-	private function assert_story_window( string $story_id, string $base_date, string $message ): void {
+	private function assert_story_window( array $story, string $base_date, string $message ): void {
 		$dates = KnabbelWP\calculate_story_dates( $base_date );
-		$story = $this->get_babbel_story( $story_id );
 		$this->assert_same(
 			array( $dates['start_date'], $dates['end_date'] ),
 			array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
