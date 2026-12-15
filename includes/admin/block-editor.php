@@ -71,7 +71,7 @@ function block_editor_enqueue_assets(): void {
 	wp_enqueue_script(
 		'zw-knabbel-wp-block-editor',
 		KNABBEL_PLUGIN_URL . 'assets/block-editor.js',
-		array( 'wp-api-fetch', 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-html-entities', 'wp-notices', 'wp-plugins' ),
+		array( 'wp-api-fetch', 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-notices', 'wp-plugins' ),
 		KNABBEL_VERSION,
 		true
 	);
@@ -114,10 +114,7 @@ function block_editor_enqueue_assets(): void {
 			'conflict'        => __( 'The text changed since you opened it. This is the current text:', 'zw-knabbel-wp' ),
 			'useCurrent'      => __( 'Use the current text', 'zw-knabbel-wp' ),
 			'overwrite'       => __( 'Overwrite with my text', 'zw-knabbel-wp' ),
-			'forceGenerate'   => __( 'Generate again and overwrite the current text', 'zw-knabbel-wp' ),
-			'parked'          => __( 'The text in Babbel changed before yours was sent, so yours was held back. Babbel has:', 'zw-knabbel-wp' ),
-			'useBabbel'       => __( 'Use the Babbel text', 'zw-knabbel-wp' ),
-			'sendMine'        => __( 'Send my text anyway', 'zw-knabbel-wp' ),
+			'deleted'         => __( 'The story is deleted in Babbel. Editing resumes once it is restored.', 'zw-knabbel-wp' ),
 			'recorded'        => __( 'This story has already been recorded.', 'zw-knabbel-wp' ),
 			'audioWarning'    => __( 'The text will then differ from the recording; have the story recorded again. Continue?', 'zw-knabbel-wp' ),
 			'reload'          => __( 'Reload', 'zw-knabbel-wp' ),

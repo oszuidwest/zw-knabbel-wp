@@ -25,6 +25,12 @@ const originalContent =
 // Keep in sync with the AI Client MU plugin and tests/e2e/suite.php.
 const generatedText = 'Deterministische E2E-radiospreektekst.';
 const tryAgain = { name: 'Try again' };
+const unsaved = 'The text has changes that are not saved.';
+// The radio text route, not its generate route.
+const radioPath = /radio-text(?:[?&]|$)/;
+// A test that is refused a save on purpose; Chrome logs every 409.
+const refusedSave =
+    /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/;
 
 const settingsURL = '/wp-admin/options-general.php?page=zw-knabbel-wp-settings';
 
@@ -43,6 +49,28 @@ async function setBabbelPassword(page: Page, password: string): Promise<void> {
         .locator('[name="knabbel_settings[api_password]"]')
         .fill(password);
     await submitSettings(page);
+}
+
+function radioTextField(box: Locator): Locator {
+    return box.getByLabel('Text for the newsreader');
+}
+
+/** Save the text as a colleague in another window would, straight to the API. */
+async function saveAsColleague(
+    page: Page,
+    postID: number,
+    text: string,
+    base: string,
+): Promise<void> {
+    await page.evaluate(
+        ({ id, text, base }) =>
+            window.wp.apiFetch({
+                path: `/knabbel/v1/posts/${id}/radio-text`,
+                method: 'PUT',
+                data: { text, base_text: base },
+            }),
+        { id: postID, text, base },
+    );
 }
 
 function syncNotices(page: Page): { inline: Locator; top: Locator } {
@@ -335,12 +363,12 @@ test.describe
             await expect(radioNewsBox(page)).toHaveCount(0);
         });
 
-        test('redacteur past de radiotekst aan in de meta box en de run stuurt hem naar Babbel', async ({
+        test('redacteur past de radiotekst aan in de meta box en Babbel heeft hem meteen', async ({
             page,
         }) => {
             const editedText = 'Een nieuw bericht. '.repeat(22).trim();
             const box = await openRadioNewsBox(page, postID);
-            const textarea = box.getByLabel('Text for the newsreader');
+            const textarea = radioTextField(box);
             // The box reads the story from Babbel.
             await expect(textarea).toHaveValue(generatedText);
             await expect(box).toContainText('Babbel: Draft');
@@ -348,63 +376,24 @@ test.describe
                 'Words: 2 (guideline: 40)',
             );
 
-            // The newsreader is Knabbel's choice, so the box offers none.
-            await expect(
-                box.getByLabel('Newsreader', { exact: true }),
-            ).toHaveCount(0);
-
-            // Setting the breaking flag while typing keeps the text being typed.
-            await textarea.click();
             await textarea.fill(editedText);
             await expect(textarea).toHaveAccessibleDescription(
                 /^Words: 66 \(guideline: 40\)/,
             );
+            // Leaving with unsaved typing asks first.
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 page.evaluate(() => window.location.reload()),
             ]);
-            // The real API's recorded flag is covered by E2E-028.
-            await page.route(
-                /radio-text(?:[?&]|$)/,
-                async (route) => {
-                    const response = await route.fetch();
-                    const json = await response.json();
-                    json.story.has_audio = true;
-                    await route.fulfill({ response, json });
-                },
-                { times: 1 },
-            );
-            // The toggle shows the saved state, so it turns on once the choice is stored.
-            await box.getByLabel('Breaking news').click();
-            await expect(box.getByLabel('Breaking news')).toBeChecked();
-            const waiting = box.getByText('Waiting to be sent to Babbel.');
-            await expect(waiting).toBeVisible();
-            await expect(
-                box.getByRole('button', { name: 'Reload' }),
-            ).toBeVisible();
+            // The flag goes to Babbel at once and keeps the typing.
+            const breaking = box.getByLabel('Breaking news');
+            await breaking.click();
+            await expect(breaking).toBeChecked();
             await expect(textarea).toHaveValue(editedText);
-            await expect(box).toContainText(
-                'The text has changes that are not saved.',
-            );
+            expect((await getBabbelStory(storyID)).is_breaking).toBe(true);
 
-            await expect(box).toContainText('Babbel: Recorded');
-            const save = box.getByRole('button', { name: 'Save text' });
-            const [warning] = await Promise.all([
-                page.waitForEvent('dialog').then(async (dialog) => {
-                    await dialog.dismiss();
-                    return dialog.message();
-                }),
-                save.click(),
-            ]);
-            expect(warning).toContain('differ from the recording');
-            await expect(save).toBeEnabled();
-            await Promise.all([
-                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
-                save.click(),
-            ]);
-            await expect(box).not.toContainText(
-                'The text has changes that are not saved.',
-            );
+            await box.getByRole('button', { name: 'Save text' }).click();
+            await expect(box).not.toContainText(unsaved);
             // Saving the text does not make the post itself dirty.
             expect(
                 await page.evaluate(() =>
@@ -415,196 +404,149 @@ test.describe
                 path: test.info().outputPath('meta-box.png'),
             });
 
-            expect((await controlStory(page, postID, 'run')).state.status).toBe(
-                'sent',
+            // No run: Babbel has the text already.
+            expect((await controlStory(page, postID, 'inspect')).pending).toBe(
+                0,
             );
             const story = await getBabbelStory(storyID);
-            await expect(waiting).toHaveCount(0);
-            await expect(box.getByLabel('Breaking news')).toBeChecked();
             expect(story.text).toBe(editedText);
-            expect(story.is_breaking).toBe(true);
             expect(story.metadata?.original_speech_text).toBe(generatedText);
         });
 
-        test('redacteur genereert de tekst in de meta box voordat het bericht live staat', async ({
+        test('een collega slaat eerder op; de redacteur overschrijft of neemt de huidige tekst', async ({
+            page,
+            expectedBrowserErrors,
+        }) => {
+            expectedBrowserErrors.push(refusedSave);
+            const box = await openRadioNewsBox(page, postID);
+            const textarea = radioTextField(box);
+            const save = box.getByRole('button', { name: 'Save text' });
+            const opened = await textarea.inputValue();
+            const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
+            const colleague =
+                'Opgeslagen door een collega in een ander venster.';
+
+            await textarea.fill(mine);
+            await saveAsColleague(page, postID, colleague, opened);
+            await save.click();
+            await expect(box).toContainText(
+                'The text changed since you opened it.',
+            );
+            await expect(box.locator('blockquote')).toHaveText(colleague);
+            await expect(textarea).toHaveValue(mine);
+            const [retry] = await Promise.all([
+                page.waitForRequest(radioPath),
+                box
+                    .getByRole('button', { name: 'Overwrite with my text' })
+                    .click(),
+            ]);
+            expect(retry.postDataJSON()).toEqual({
+                text: mine,
+                base_text: colleague,
+            });
+            await expect(box.locator('blockquote')).toHaveCount(0);
+            await expect(box).not.toContainText(unsaved);
+            expect((await getBabbelStory(storyID)).text).toBe(mine);
+
+            await textarea.fill('Nog een versie van mij.');
+            await saveAsColleague(page, postID, colleague, mine);
+            await save.click();
+            await expect(box.locator('blockquote')).toHaveText(colleague);
+            await box
+                .getByRole('button', { name: 'Use the current text' })
+                .click();
+            await expect(textarea).toHaveValue(colleague);
+            await expect(box).not.toContainText(unsaved);
+            expect((await getBabbelStory(storyID)).text).toBe(colleague);
+        });
+
+        test('opslaan over een opgenomen verhaal vraagt eerst', async ({
+            page,
+            expectedBrowserErrors,
+        }) => {
+            expectedBrowserErrors.push(refusedSave);
+            const box = await openRadioNewsBox(page, postID);
+            const textarea = radioTextField(box);
+            const save = box.getByRole('button', { name: 'Save text' });
+            const opened = await textarea.inputValue();
+            const changed = 'Tekst die afwijkt van de opname.';
+            await textarea.fill(changed);
+            // Suite E2E covers the real recorded check; here the server refuses
+            // as for a recorded story, so only the confirmed retry gets through.
+            await page.route(
+                radioPath,
+                (route) =>
+                    route.fulfill({
+                        status: 409,
+                        json: {
+                            code: 'knabbel_radio_text_recorded',
+                            message: 'The story has been recorded.',
+                            data: { status: 409 },
+                        },
+                    }),
+                { times: 2 },
+            );
+
+            const [warning] = await Promise.all([
+                page.waitForEvent('dialog').then(async (dialog) => {
+                    await dialog.dismiss();
+                    return dialog.message();
+                }),
+                save.click(),
+            ]);
+            expect(warning).toContain('differ from the recording');
+            await expect(save).toBeEnabled();
+            await expect(textarea).toHaveValue(changed);
+
+            const [retry] = await Promise.all([
+                page.waitForRequest(
+                    (request) =>
+                        radioPath.test(request.url()) &&
+                        request.postDataJSON()?.confirm_recorded === true,
+                ),
+                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
+                save.click(),
+            ]);
+            expect(retry.postDataJSON()).toEqual({
+                text: changed,
+                base_text: opened,
+                confirm_recorded: true,
+            });
+            await expect(box).not.toContainText(unsaved);
+            expect((await getBabbelStory(storyID)).text).toBe(changed);
+        });
+
+        test('redacteur genereert een voorstel dat pas bij opslaan naar Babbel gaat', async ({
             page,
         }) => {
-            const panel = await openRadioNewsBox(page);
-            await page.evaluate(() =>
-                window.wp.data.dispatch('core/editor').editPost({
-                    title: 'Browser E2E concept met radiotekst',
-                    content:
-                        '<!-- wp:paragraph --><p>Een concept waarvan de radiotekst vooraf klaarstaat.</p><!-- /wp:paragraph -->',
-                }),
-            );
-            await radioNewsSwitch(panel).check();
-            const generate = panel.getByRole('button', {
-                name: 'Generate with AI',
-            });
-            // The text is made from the saved article.
-            await expect(generate).toBeDisabled();
-            await expect(panel).toContainText('Save the article first');
-            await savePost(page);
-            await generate.click();
-            const textarea = panel.getByLabel('Text for the newsreader');
-            await expect(textarea).toHaveValue(generatedText);
-            await expect(panel).toContainText(
-                'Sent to Babbel once the article is published or scheduled.',
-            );
-
-            const regenerate = panel.getByRole('button', {
+            const box = await openRadioNewsBox(page, postID);
+            const textarea = radioTextField(box);
+            const opened = await textarea.inputValue();
+            const regenerate = box.getByRole('button', {
                 name: 'Generate again',
             });
-            await textarea.fill(generatedText.replace('.', '&#46; '));
-            await regenerate.click();
-            await expect(textarea).toHaveValue(generatedText);
 
-            // Generating again over an edit asks first; declining keeps the edit.
-            await textarea.fill('Eigen versie van de redactie.');
-            await panel.getByRole('button', { name: 'Save text' }).click();
-            await expect(panel).not.toContainText(
-                'The text has changes that are not saved.',
-            );
+            // Generating over typing asks first; declining keeps the typing.
+            const own = 'Eigen versie van de redactie.';
+            await textarea.fill(own);
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
                 regenerate.click(),
             ]);
-            await expect(textarea).toHaveValue('Eigen versie van de redactie.');
+            await expect(textarea).toHaveValue(own);
             await Promise.all([
                 page.waitForEvent('dialog').then((dialog) => dialog.accept()),
                 regenerate.click(),
             ]);
             await expect(textarea).toHaveValue(generatedText);
+            await expect(box).toContainText(unsaved);
+            // Only a suggestion: Babbel keeps the saved text.
+            expect((await getBabbelStory(storyID)).text).toBe(opened);
 
-            const draftID = await currentPostID(page);
-            await page.evaluate(() =>
-                window.wp.data
-                    .dispatch('core/editor')
-                    .editPost({ status: 'publish' }),
-            );
-            await savePost(page);
-            expect(
-                (await controlStory(page, draftID, 'run')).state.status,
-            ).toBe('sent');
-            await panel.getByRole('button', { name: 'Reload' }).click();
-            await expect(panel).toContainText('Babbel: Draft');
-            await expect(textarea).toHaveValue(generatedText);
-        });
-
-        test('een collega slaat op terwijl de redacteur typt; breaking omzetten verschuift de basis niet en opslaan geeft een conflict', async ({
-            page,
-            expectedBrowserErrors,
-        }) => {
-            // The refused save is the point of this test; Chrome logs every 409.
-            expectedBrowserErrors.push(
-                /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/,
-            );
-            const panel = await openRadioNewsBox(page);
-            await radioNewsSwitch(panel).check();
-            const draftID = await currentPostID(page);
-            const textarea = panel.getByLabel('Text for the newsreader');
-            await expect(textarea).toHaveValue('');
-            const breaking = panel.getByLabel('Breaking news');
-
-            const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
-            const colleague =
-                'Opgeslagen door een collega in een ander venster.';
-            await textarea.fill(mine);
-            await radioNewsSwitch(panel).uncheck();
-            await radioNewsSwitch(panel).check();
-            await expect(textarea).toHaveValue(mine);
-            // The colleague's panel opened on the same text and saves first.
-            const colleagueSaves = (text: string, base: string | null) =>
-                page.evaluate(
-                    ({ id, text, base }) =>
-                        window.wp.apiFetch({
-                            path: `/knabbel/v1/posts/${id}/radio-text`,
-                            method: 'PUT',
-                            data: { text, base_text: base },
-                        }),
-                    { id: draftID, text, base },
-                );
-            await colleagueSaves(colleague, null);
-
-            // Changing the flag while typing must not take the colleague's text as the base of the typed one.
-            await breaking.click();
-            await expect(breaking).toBeChecked();
-            await expect(textarea).toHaveValue(mine);
-            const revised = 'Mijn herziene versie.';
-            await textarea.fill(revised);
-
-            await panel.getByRole('button', { name: 'Save text' }).click();
-            await expect(panel).toContainText(
-                'The text changed since you opened it.',
-            );
-            await expect(panel.locator('blockquote')).toHaveText(colleague);
-            await expect(textarea).toHaveValue(revised);
-            await textarea.fill(mine);
-            await expect(
-                panel.getByRole('button', { name: 'Overwrite with my text' }),
-            ).toHaveCount(0);
-            await panel.getByRole('button', { name: 'Save text' }).click();
-
-            const useCurrent = panel.getByRole('button', {
-                name: 'Use the current text',
-            });
-            await expect(useCurrent).toBeVisible();
-            const latest = 'De laatste versie van mijn collega.';
-            const latestInfo = await colleagueSaves(latest, colleague);
-            const radioPath = /radio-text(?:[?&]|$)/;
-            const clickAction = async (label: string) => {
-                const [request] = await Promise.all([
-                    page.waitForRequest(radioPath),
-                    panel.getByRole('button', { name: label }).click(),
-                ]);
-                return request.postDataJSON();
-            };
-            const retry = await clickAction('Overwrite with my text');
-            expect(retry).toEqual({ text: mine, base_text: colleague });
-            await expect(panel.locator('blockquote')).toHaveText(latest);
-            // E2E-026 covers parking. Give the successful read a parked notice.
-            latestInfo.pending.conflict_text = 'Herzien in Knabbel.';
-            const replies = [{ story_error: 'Babbel unavailable' }, latestInfo];
-            await page.route(
-                radioPath,
-                (route) => route.fulfill({ json: replies.shift() }),
-                { times: 2 },
-            );
-            await useCurrent.click();
-            await expect(panel).toContainText('Babbel unavailable');
-            await expect(textarea).toHaveValue(mine);
-            await useCurrent.click();
-            await expect(textarea).toHaveValue(latest);
-            const expected = {
-                discard_text: true,
-                base_text: latest,
-                seen_conflict: latestInfo.pending.conflict_text,
-            };
-            expect(await clickAction('Use the Babbel text')).toEqual(expected);
-            await expect(panel.locator('blockquote')).toHaveCount(0);
-
-            await textarea.fill(mine);
-            latestInfo.pending.text = 'Een nog niet getoonde versie.';
-            await colleagueSaves(latestInfo.pending.text, latest);
-            latestInfo.pending.is_breaking = false;
-            await page.route(
-                radioPath,
-                (route) => route.fulfill({ json: latestInfo }),
-                { times: 1 },
-            );
-            await breaking.click();
-            await expect(breaking).not.toBeChecked();
-            await expect(textarea).toHaveValue(mine);
-            expect(await clickAction('Send my text anyway')).toEqual({
-                text: mine,
-                base_text: latest,
-                seen_conflict: latestInfo.pending.conflict_text,
-            });
-            await expect(panel.locator('blockquote')).toHaveText(
-                latestInfo.pending.text,
-            );
-            await textarea.fill(revised);
-            expect(await clickAction('Use the Babbel text')).toEqual(expected);
-            await expect(textarea).toHaveValue(latestInfo.pending.text);
+            await box.getByRole('button', { name: 'Save text' }).click();
+            await expect(box).not.toContainText(unsaved);
+            const story = await getBabbelStory(storyID);
+            expect(story.text).toBe(generatedText);
+            expect(story.metadata?.original_speech_text).toBe(generatedText);
         });
     });

@@ -4,7 +4,7 @@
  * and fills the Radio News meta box, when there is one. Strings come from
  * includes/admin/block-editor.php.
  */
-(({ apiFetch, components, data, editor, element, htmlEntities, plugins }) => {
+(({ apiFetch, components, data, editor, element, plugins }) => {
     const {
         createElement: el,
         createPortal,
@@ -77,9 +77,9 @@
     }
 
     /**
-     * The speech text and breaking flag of the post's story. Babbel keeps the
-     * story; the box reads it from Babbel and its changes go out with the next
-     * run, like any other change of the post.
+     * The speech text and breaking flag of the post's story. A save goes to
+     * Babbel at once; before the story exists, the choices wait for the run
+     * that creates it.
      */
     function RadioText({ postId, enabled, refreshSync }) {
         const t = text.radioText;
@@ -115,18 +115,17 @@
             return () => window.removeEventListener('beforeunload', warn);
         }, [hasDraft]);
 
-        const fetchInfo = useCallback(() => apiFetch({ path }), [path]);
         const load = useCallback(async () => {
             setFailure(null);
             try {
-                const response = await fetchInfo();
+                const response = await apiFetch({ path });
                 setInfo(response);
                 return !response.story_error;
             } catch (err) {
                 setFailure(err.message);
                 return false;
             }
-        }, [fetchInfo]);
+        }, [path]);
 
         useEffect(() => {
             if (enabled) {
@@ -137,10 +136,6 @@
             }
         }, [enabled, load]);
 
-        const pendingChoices = info?.pending ?? {};
-        const awaitingRun = Boolean(info?.awaiting_run);
-        // Look again until the run took the choices, unless the editor is typing.
-        usePoll(enabled && awaitingRun && !hasDraft, fetchInfo, setInfo);
         if (!enabled) {
             return null;
         }
@@ -159,29 +154,26 @@
         }
 
         const story = info.story;
-        const parked = pendingChoices.conflict_text;
-        // The text the editor sees as current: the one waiting to be sent, or Babbel's.
-        const current = pendingChoices.text ?? story?.text ?? null;
+        const awaitingRun = Boolean(info.awaiting_run);
+        // Babbel's text, or the one waiting for the story to be made.
+        const current = story ? story.text : (info.pending.text ?? null);
         const saved = current ?? '';
         const value = draft?.value ?? saved;
         const baseText = hasDraft ? draft.base : current;
-        const guard = { base_text: baseText, seen_conflict: parked };
-        const aiText = pendingChoices.ai_text ?? story?.original_speech_text;
-        const textLocked = Boolean(info.story_error) || busy !== null;
+        const textLocked =
+            Boolean(info.story_error || story?.deleted) || busy !== null;
         const count = words(value);
-        const canSendText = !textLocked && count > 0;
 
-        const send = async (kind, fields) => {
+        const save = async (kind, fields) => {
             setBusy(kind);
-            const generating = kind === 'generate';
             try {
                 const response = await apiFetch({
-                    path: generating ? `${path}/generate` : path,
-                    method: generating ? 'POST' : 'PUT',
+                    path,
+                    method: 'PUT',
                     data: fields,
                 });
                 setInfo(response);
-                if (kind !== 'breaking') {
+                if (kind === 'save') {
                     setDraft(null);
                 }
                 setConflict(null);
@@ -190,13 +182,16 @@
                     refreshSync();
                 }
             } catch (err) {
-                if (err.code === 'knabbel_radio_text_conflict') {
+                if (err.code === 'knabbel_radio_text_recorded') {
+                    if (window.confirm(t.audioWarning)) {
+                        await save(kind, { ...fields, confirm_recorded: true });
+                    }
+                } else if (err.code === 'knabbel_radio_text_conflict') {
                     const currentText = err.data.text;
                     setConflict({
-                        kind,
                         text: currentText,
                         retry: () =>
-                            send(kind, { ...fields, base_text: currentText }),
+                            save(kind, { ...fields, base_text: currentText }),
                     });
                 } else {
                     setFailure(`${t.failed}: ${err.message}`);
@@ -206,32 +201,36 @@
             }
         };
 
-        // A recorded story read from the old text no longer matches it; saying so is enough.
-        const confirmRecorded = () =>
-            !story?.has_audio || window.confirm(t.audioWarning);
+        const saveText = () =>
+            save('save', { text: value, base_text: baseText });
 
-        const saveText = () => {
-            if (!confirmRecorded()) {
+        // The AI text is a suggestion in the text field; Save sends it.
+        const generate = async () => {
+            if (
+                hasDraft &&
+                draft.value !== draft.generated &&
+                !window.confirm(t.confirmGenerate)
+            ) {
                 return;
             }
-            send('save', { text: value, ...guard });
-        };
-
-        const generate = () => {
-            const normalized = (input) =>
-                htmlEntities
-                    .decodeEntities(input)
-                    .replace(/\r\n/g, '\n')
-                    .trim();
-            const edited =
-                value !== '' && normalized(value) !== normalized(aiText ?? '');
-            if (edited && !window.confirm(t.confirmGenerate)) {
-                return;
+            setBusy('generate');
+            try {
+                const response = await apiFetch({
+                    path: `${path}/generate`,
+                    method: 'POST',
+                });
+                setDraft({
+                    value: response.text,
+                    base: baseText,
+                    generated: response.text,
+                });
+                setConflict(null);
+                setFailure(null);
+            } catch (err) {
+                setFailure(err.message);
+            } finally {
+                setBusy(null);
             }
-            if (!confirmRecorded()) {
-                return;
-            }
-            send('generate', guard);
         };
 
         let state = null;
@@ -252,11 +251,6 @@
             );
         }
 
-        const retry = {
-            label:
-                conflict?.kind === 'generate' ? t.forceGenerate : t.overwrite,
-            onClick: conflict?.retry,
-        };
         const notice = (status, body, actions = []) =>
             el(
                 components.Notice,
@@ -311,33 +305,10 @@
                                     setBusy(null);
                                 },
                             },
-                            ...(conflict.kind === 'generate' && isDirty
-                                ? []
-                                : [retry]),
+                            { label: t.overwrite, onClick: conflict.retry },
                         ],
                     ),
-                parked !== undefined &&
-                    !conflict &&
-                    notice(
-                        'warning',
-                        [
-                            el('p', { key: 'p' }, t.parked),
-                            el('blockquote', { key: 'q' }, parked),
-                        ],
-                        [
-                            {
-                                label: t.useBabbel,
-                                onClick: () =>
-                                    send('save', {
-                                        discard_text: true,
-                                        ...guard,
-                                    }),
-                            },
-                            ...(canSendText
-                                ? [{ label: t.sendMine, onClick: saveText }]
-                                : []),
-                        ],
-                    ),
+                story?.deleted && notice('info', [t.deleted]),
                 story?.has_audio && notice('info', [t.recorded]),
                 el(components.TextareaControl, {
                     label: t.textLabel,
@@ -352,7 +323,7 @@
                         setDraft(
                             next === saved
                                 ? null
-                                : { value: next, base: baseText },
+                                : { ...draft, value: next, base: baseText },
                         );
                     },
                 }),
@@ -364,7 +335,7 @@
                         {
                             __next40pxDefaultSize: true,
                             variant: 'primary',
-                            disabled: !canSendText || !hasDraft,
+                            disabled: textLocked || count === 0 || !hasDraft,
                             isBusy: busy === 'save',
                             onClick: saveText,
                         },
@@ -391,10 +362,10 @@
                 el(components.ToggleControl, {
                     label: t.breaking,
                     checked: Boolean(
-                        pendingChoices.is_breaking ?? story?.is_breaking,
+                        story ? story.is_breaking : info.pending.is_breaking,
                     ),
-                    disabled: busy !== null,
-                    onChange: (next) => send('breaking', { is_breaking: next }),
+                    disabled: textLocked,
+                    onChange: (next) => save('breaking', { is_breaking: next }),
                 }),
                 state && el('p', null, state),
             ),

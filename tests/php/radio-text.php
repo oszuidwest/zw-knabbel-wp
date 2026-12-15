@@ -1,6 +1,6 @@
 <?php
 /**
- * Fast regression tests for the radio text choices.
+ * Fast regression tests for the radio text comparison.
  *
  * @package KnabbelWP
  */
@@ -20,121 +20,11 @@ require_once dirname( __DIR__, 2 ) . '/includes/radio-text.php';
 		}
 	};
 
-	$generation = array(
-		'version' => 1,
-		'model'   => 'openai/gpt-4.1-mini',
-		'article' => 'Het artikel.',
-	);
-	$metadata   = array(
-		'wordpress_id'         => 12,
-		'original_speech_text' => 'Oude AI-tekst.',
-		'generation'           => array( 'version' => 1 ),
-		'priority'             => 'high',
-		// A numeric key, as JSON can bring one.
-		42                     => 'blijft',
-	);
-
-	// An edit only changes the text, so the analysis keeps comparing the AI text with what aired.
-	$edit = array(
-		'text'      => 'Aangepast.',
-		'base_text' => 'Oud.',
-	);
-	$ensure(
-		array(
-			'fields'    => array( 'text' => 'Aangepast.' ),
-			'remaining' => array(),
-		) === KnabbelWP\radio_send_plan( array( 'base_text' => 'Tom &amp; Jerry' ) + $edit, 'Tom & Jerry', $metadata ),
-		'An edit whose base matches Babbel after entity decoding must send only the text.'
-	);
-	$ensure(
-		array( 'text' => 'Aangepast.' ) === KnabbelWP\radio_send_plan( $edit, 'Aangepast.', $metadata )['fields'],
-		'An edit Babbel already has must be sent again without counting as a conflict.'
-	);
-	$generated      = array(
-		'text'         => 'Gegenereerd.',
-		'ai_text'      => 'Gegenereerd.',
-		'generation'   => $generation,
-		'article_hash' => KnabbelWP\radio_article_hash( 'Het artikel.' ),
-	);
-	$generated_edit = $edit + $generated;
-	$ensure(
-		array(
-			'fields'    => array( 'is_breaking' => true ),
-			'remaining' => $generated_edit + array( 'conflict_text' => 'In Knabbel aangepast.' ),
-		) === KnabbelWP\radio_send_plan( $generated_edit + array( 'is_breaking' => true ), 'In Knabbel aangepast.', $metadata ),
-		'A text changed in Babbel after the save must be held back as a conflict, while the breaking flag still goes.'
-	);
-	$ensure(
-		array(
-			'fields'    => array(),
-			'remaining' => $edit + array( 'conflict_text' => 'Oud.' ),
-		) === KnabbelWP\radio_send_plan( $edit + array( 'conflict_text' => 'Oud.' ), 'Oud.', $metadata ),
-		'A parked conflict must wait for the editor.'
-	);
-	$ensure(
-		array( 'is_breaking' => false ) === KnabbelWP\radio_send_plan( array( 'is_breaking' => false ), 'Oud.', $metadata )['fields'],
-		'An unset breaking flag must be sent.'
-	);
-
-	$regenerated = KnabbelWP\radio_send_plan( $generated_edit, 'Oud.', $metadata )['fields'];
-	$ensure( $generated_edit['text'] === $regenerated['text'], 'A generation edited before the run must send the edited text.' );
-	$expected_metadata                         = $metadata;
-	$expected_metadata['original_speech_text'] = $generated['ai_text'];
-	$expected_metadata['generation']           = $generation;
-	$ensure(
-		$expected_metadata === $regenerated['metadata'],
-		'A new generation must replace the AI text and its record, and keep the other metadata keys.'
-	);
-
-	$ensure( ! KnabbelWP\radio_pending_waits( $edit + array( 'conflict_text' => 'x' ) ), 'A parked conflict must not wait for a run.' );
-	$ensure( KnabbelWP\radio_pending_waits( $edit ), 'An edited text must wait for a run.' );
-
-	// How texts compare.
+	// How texts compare: what the editor saw against what Babbel stores.
+	$ensure( KnabbelWP\radio_same_text( 'Tom &amp; Jerry', 'Tom & Jerry' ), 'Entities must not count.' );
 	$ensure( KnabbelWP\radio_same_text( "Een\r\nzin. ", 'Een' . "\n" . 'zin.' ), 'Line endings and outer spaces must not count.' );
 	$ensure( ! KnabbelWP\radio_same_text( null, '' ), 'No text is not an empty text.' );
-
-	// Creating a story: when the pending text is used and when the run generates.
-	$ensure( null === KnabbelWP\radio_text_for_create( array(), 'Het artikel.' ), 'Without choices the run must generate.' );
-	$ensure(
-		'Gegenereerd.' === ( KnabbelWP\radio_text_for_create( $generated, 'Het artikel.' )['text'] ?? null ),
-		'A generated text of the current article must be used.'
-	);
-	foreach ( array( 'Gegenereerd.', 'Gegenereerd. ' ) as $text ) {
-		$ensure(
-			null === KnabbelWP\radio_text_for_create( array( 'text' => $text ) + $generated, 'Het artikel is aangepast.' ),
-			'An unedited text of an older article must be generated again.'
-		);
-	}
-	$ensure(
-		array(
-			'text'       => 'Door de redactie herschreven.',
-			'ai_text'    => 'Gegenereerd.',
-			'generation' => $generation,
-		) === KnabbelWP\radio_text_for_create( array( 'text' => 'Door de redactie herschreven.' ) + $generated, 'Het artikel is aangepast.' ),
-		'An edited text must be used even after the article changed, and keep the AI text it came from.'
-	);
-	$ensure(
-		array( 'text' => 'Zelf geschreven.' ) === KnabbelWP\radio_text_for_create( array( 'text' => 'Zelf geschreven.' ), 'Het artikel.' ),
-		'A text written without generating must be used, without an AI text.'
-	);
-	$ensure(
-		null === KnabbelWP\radio_text_for_create( array( 'is_breaking' => true ), 'Het artikel.' ),
-		'Only a breaking flag must still generate the text.'
-	);
-
-	// A text that waits keeps the Babbel text it was first saved against.
-	$ensure(
-		'Oud.' === KnabbelWP\radio_base_for_save( $edit, 'B1' ),
-		'A second save must keep the first base, so a change in Babbel still shows.'
-	);
-	$ensure(
-		null === KnabbelWP\radio_base_for_save( array( 'base_text' => null ) + $edit, 'B1' ),
-		'A text saved before the story existed keeps having no base.'
-	);
-	$ensure( 'B1' === KnabbelWP\radio_base_for_save( array( 'is_breaking' => true ), 'B1' ), 'Without a waiting text the base is Babbel\'s text now.' );
-	$parked = $edit + array( 'conflict_text' => 'K2' );
-	$ensure( 'Oud.' === KnabbelWP\radio_base_for_save( $parked, 'K2' ), 'An ordinary save must not accept an unseen conflict.' );
-	$ensure( 'K1' === KnabbelWP\radio_base_for_save( $parked, 'K2', 'K1' ), 'Settling a parked conflict counts from the Babbel text the editor was shown.' );
+	$ensure( ! KnabbelWP\radio_same_text( 'Oud.', 'Nieuw.' ), 'Different texts must differ.' );
 
 	echo "Radio text tests passed.\n";
 } )();

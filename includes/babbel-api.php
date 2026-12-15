@@ -482,9 +482,9 @@ function babbel_delete_story( string $story_id ): array {
  * @since 0.8.0 Reports Problem Details errors.
  * @since 1.0.0 Sends the story fields with the restore.
  * @since 2.2.0 Restores only while the given delete event is the current deletion of the story.
- * @param string               $story_id        The Babbel story ID.
- * @param array<string, mixed> $story_data      The story data to apply.
- * @param int                  $delete_event_id The delete audit event the restore undoes.
+ * @param string                                                                        $story_id        The Babbel story ID.
+ * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int} $story_data      The story data to apply.
+ * @param int                                                                           $delete_event_id The delete audit event the restore undoes.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
  *                                                                                trying again can help and the Babbel error code.
  *
