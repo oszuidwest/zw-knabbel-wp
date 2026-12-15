@@ -46,7 +46,7 @@ function syncNotices(page: Page): { inline: Locator; top: Locator } {
         inline: page.locator('.knabbel-sync-notice'),
         // Core's notice at the top of the editor, outside the sidebar.
         top: page
-            .locator('.components-notice:not(.knabbel-sync-notice)')
+            .locator('.editor-notices__pinned')
             .filter({ hasText: 'Babbel was not updated' }),
     };
 }
@@ -274,10 +274,8 @@ test.describe
                 window.wp?.data?.select('core/editor')?.getCurrentPostId(),
             );
             await openSidebar(page);
-            // Core's own Summary rows are drawn by then.
-            await expect(
-                page.locator('.editor-post-panel__row').first(),
-            ).toBeVisible();
+            // The Summary panel, where the Radio News row would be drawn.
+            await expect(page.locator('.editor-post-summary')).toBeVisible();
             // Not by role: a welcome guide can hide the sidebar from the
             // accessibility tree, which would make this pass without checking.
             await expect(page.locator('.knabbel-post-status')).toHaveCount(0);

@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/oszuidwest/zw-knabbel-wp
  * Description: WordPress plugin om berichten naar de Babbel API te sturen voor het radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content.
  * Version: 2.3.0
- * Requires at least: 7.0
+ * Requires at least: 7.2
  * Requires PHP: 8.4
  * Author: Streekomroep ZuidWest
  * Author URI: https://www.zuidwesttv.nl
