@@ -532,7 +532,7 @@ function radio_text_generate( \WP_REST_Request $request ): array|\WP_Error {
 	}
 	$article = wp_strip_all_tags( $post->post_content );
 	// An empty paragraph can still hold a non-breaking space.
-	if ( ! preg_match( '/[^\s\x{A0}]/u', html_entity_decode( $article, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
+	if ( ! preg_match( '/\S/u', html_entity_decode( $article, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
 		$message = __( 'Save the article first; there is no text to make a speech text from.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_empty', $message, array( 'status' => 400 ) );
 	}
