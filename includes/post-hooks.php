@@ -228,14 +228,11 @@ function register_radio_news_field(): void {
 		'post',
 		array(
 			array(
-				'id'            => 'meta._zw_knabbel_send_to_babbel',
-				'type'          => 'boolean',
-				'label'         => __( 'Radio News', 'zw-knabbel-wp' ),
-				'Edit'          => 'toggleGroup',
-				'enableSorting' => false,
-				'enableHiding'  => false,
-				'filterBy'      => false,
-				'elements'      => array(
+				'id'       => 'meta._zw_knabbel_send_to_babbel',
+				'type'     => 'boolean',
+				'label'    => __( 'Radio News', 'zw-knabbel-wp' ),
+				'Edit'     => 'toggleGroup',
+				'elements' => array(
 					array(
 						'value' => true,
 						'label' => __( 'Yes', 'zw-knabbel-wp' ),
