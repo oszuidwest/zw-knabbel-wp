@@ -2,7 +2,7 @@
  * Knabbel WP Admin Styles
  *
  * Styles for the settings page, the Debug Mode metabox and the block editor
- * Radio News row.
+ * Babbel sync warning.
  */
 
 /* ==========================================================================
@@ -82,19 +82,14 @@
 }
 
 /* ==========================================================================
-   Block editor - Radio News row
+   Block editor - Babbel sync error
    ========================================================================== */
 
-/* PluginPostStatusInfo wraps the row in a PanelRow, which adds its own margin
+/* PluginPostStatusInfo wraps the notice in a PanelRow, which adds its own margin
    and minimum height. */
 .knabbel-post-status.components-panel__row {
     margin: 0;
     min-height: 0;
-}
-
-.knabbel-post-status > .editor-post-panel__row {
-    display: flex;
-    gap: 8px;
 }
 
 .knabbel-post-status > .components-notice {

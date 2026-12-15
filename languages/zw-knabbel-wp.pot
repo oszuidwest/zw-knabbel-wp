@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T23:09:02+00:00\n"
+"POT-Creation-Date: 2026-12-15T11:24:20+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -41,23 +41,11 @@ msgstr ""
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
-#: includes/admin/block-editor.php:58
-msgid "Radio News"
-msgstr ""
-
-#: includes/admin/block-editor.php:59
-msgid "Yes"
-msgstr ""
-
-#: includes/admin/block-editor.php:60
-msgid "No"
-msgstr ""
-
-#: includes/admin/block-editor.php:61
+#: includes/admin/block-editor.php:54
 msgid "Babbel was not updated"
 msgstr ""
 
-#: includes/admin/block-editor.php:62
+#: includes/admin/block-editor.php:55
 msgid "Try again"
 msgstr ""
 
@@ -433,16 +421,28 @@ msgstr ""
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
-#: includes/post-hooks.php:101
+#: includes/post-hooks.php:106
 msgid "Last Babbel sync error of the post."
 msgstr ""
 
-#: includes/post-hooks.php:106
+#: includes/post-hooks.php:111
 msgid "Whether saving the post again can fix the error."
 msgstr ""
 
-#: includes/post-hooks.php:110
+#: includes/post-hooks.php:115
 msgid "Whether a run is running or due, so the outcome is not known yet."
+msgstr ""
+
+#: includes/post-hooks.php:232
+msgid "Radio News"
+msgstr ""
+
+#: includes/post-hooks.php:237
+msgid "Yes"
+msgstr ""
+
+#: includes/post-hooks.php:241
+msgid "No"
 msgstr ""
 
 #: includes/reconcile.php:157

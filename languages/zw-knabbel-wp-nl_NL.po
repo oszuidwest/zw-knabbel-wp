@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-05T08:47:12+00:00\n"
+"POT-Creation-Date: 2026-12-15T11:24:20+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -13,18 +13,18 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php includes/admin/settings.php:64
+#: zw-knabbel-wp.php:3 includes/admin/settings.php:64
 #: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr "ZuidWest Knabbel"
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:4
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr "https://github.com/oszuidwest/zw-knabbel-wp"
 
 #. Description of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:5
 msgid ""
 "WordPress plugin om berichten naar de Babbel API te sturen voor het "
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
@@ -33,32 +33,20 @@ msgstr ""
 "radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 
 #. Author of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:9
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:10
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
-#: includes/admin/block-editor.php:58
-msgid "Radio News"
-msgstr "Radionieuws"
-
-#: includes/admin/block-editor.php:59
-msgid "Yes"
-msgstr "Ja"
-
-#: includes/admin/block-editor.php:60
-msgid "No"
-msgstr "Nee"
-
-#: includes/admin/block-editor.php:61
+#: includes/admin/block-editor.php:54
 msgid "Babbel was not updated"
 msgstr "Babbel is niet bijgewerkt"
 
-#: includes/admin/block-editor.php:62
+#: includes/admin/block-editor.php:55
 msgid "Try again"
 msgstr "Opnieuw proberen"
 
@@ -452,17 +440,29 @@ msgstr ""
 "Babbel heeft een verhaal met dit bericht-ID, maar de link wijst niet naar "
 "dit bericht op deze site."
 
-#: includes/post-hooks.php:101
+#: includes/post-hooks.php:106
 msgid "Last Babbel sync error of the post."
 msgstr "Laatste Babbel-synchronisatiefout van het bericht."
 
-#: includes/post-hooks.php:106
+#: includes/post-hooks.php:111
 msgid "Whether saving the post again can fix the error."
 msgstr "Of opnieuw opslaan van het bericht de fout kan oplossen."
 
-#: includes/post-hooks.php:110
+#: includes/post-hooks.php:115
 msgid "Whether a run is running or due, so the outcome is not known yet."
 msgstr "Of een verwerking loopt of aan de beurt is, zodat de uitkomst nog niet bekend is."
+
+#: includes/post-hooks.php:232
+msgid "Radio News"
+msgstr "Radionieuws"
+
+#: includes/post-hooks.php:237
+msgid "Yes"
+msgstr "Ja"
+
+#: includes/post-hooks.php:241
+msgid "No"
+msgstr "Nee"
 
 #: includes/reconcile.php:157
 msgid ""
@@ -531,6 +531,6 @@ msgstr "Fout"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: zw-knabbel-wp.php:749
+#: zw-knabbel-wp.php:746
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"
