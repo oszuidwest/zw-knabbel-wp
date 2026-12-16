@@ -26,8 +26,8 @@ const originalContent =
 const generatedText = 'Deterministische E2E-radiospreektekst.';
 const tryAgain = { name: 'Try again' };
 const unsaved = 'The text has changes that are not saved.';
-// The radio text route, not its generate route.
-const radioPath = /radio-text(?:[?&]|$)/;
+// The route of the meta box, also when the path is in the rest_route parameter.
+const radioPath = /radio-text/;
 // A test that is refused a save on purpose; Chrome logs every 409.
 const refusedSave =
     /^console\.error: Failed to load resource: the server responded with a status of 409 \(Conflict\) \(.*knabbel%2Fv1%2Fposts%2F\d+%2Fradio-text/;
@@ -338,18 +338,14 @@ test.describe
             ).toBeVisible();
             await expect(radioNewsButton(page)).toHaveCount(0);
             await expect(radioNewsSwitch(box)).toBeChecked();
-            const textarea = box.getByLabel('Text for the newsreader');
-            await expect(textarea).toHaveValue(generatedText);
+            await expect(radioTextField(box)).toHaveValue(generatedText);
             await radioNewsSwitch(box).uncheck();
-            await expect(textarea).toHaveCount(0);
+            await expect(radioTextField(box)).toHaveCount(0);
             await savePost(page);
             expect((await controlStory(page, postID, 'run')).state.status).toBe(
                 'deleted',
             );
             await radioNewsSwitch(box).check();
-            await expect(box).toContainText(
-                'Save the post to enable Radio News.',
-            );
             await savePost(page);
             expect((await controlStory(page, postID, 'run')).state.status).toBe(
                 'sent',
@@ -378,176 +374,67 @@ test.describe
 
             await textarea.fill(editedText);
             await expect(textarea).toHaveAccessibleDescription(
-                /^Words: 66 \(guideline: 40\)/,
+                `Words: 66 (guideline: 40) ${unsaved}`,
             );
-            // Leaving with unsaved typing asks first.
-            await Promise.all([
-                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
-                page.evaluate(() => window.location.reload()),
-            ]);
-            // The flag goes to Babbel at once and keeps the typing.
-            const breaking = box.getByLabel('Breaking news');
-            await breaking.click();
-            await expect(breaking).toBeChecked();
-            await expect(textarea).toHaveValue(editedText);
-            expect((await getBabbelStory(storyID)).is_breaking).toBe(true);
-
             await box.getByRole('button', { name: 'Save text' }).click();
             await expect(box).not.toContainText(unsaved);
-            // Saving the text does not make the post itself dirty.
-            expect(
-                await page.evaluate(() =>
-                    window.wp.data.select('core/editor').isEditedPostDirty(),
-                ),
-            ).toBe(false);
-            await box.screenshot({
-                path: test.info().outputPath('meta-box.png'),
-            });
-
             // No run: Babbel has the text already.
             expect((await controlStory(page, postID, 'inspect')).pending).toBe(
                 0,
             );
-            const story = await getBabbelStory(storyID);
-            expect(story.text).toBe(editedText);
-            expect(story.metadata?.original_speech_text).toBe(generatedText);
+            expect((await getBabbelStory(storyID)).text).toBe(editedText);
         });
 
-        test('een collega slaat eerder op; de redacteur overschrijft of neemt de huidige tekst', async ({
+        test('een collega slaat eerder op; Reload toont de huidige tekst', async ({
             page,
             expectedBrowserErrors,
         }) => {
             expectedBrowserErrors.push(refusedSave);
             const box = await openRadioNewsBox(page, postID);
             const textarea = radioTextField(box);
-            const save = box.getByRole('button', { name: 'Save text' });
             const opened = await textarea.inputValue();
-            const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
             const colleague =
                 'Opgeslagen door een collega in een ander venster.';
 
+            const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
+
             await textarea.fill(mine);
             await saveAsColleague(page, postID, colleague, opened);
-            await save.click();
+            await box.getByRole('button', { name: 'Save text' }).click();
             await expect(box).toContainText(
-                'The text changed since you opened it.',
+                'The text was changed in the meantime.',
             );
-            await expect(box.locator('blockquote')).toHaveText(colleague);
+            // The typing stays, so the editor can copy it before reloading.
             await expect(textarea).toHaveValue(mine);
-            const [retry] = await Promise.all([
-                page.waitForRequest(radioPath),
-                box
-                    .getByRole('button', { name: 'Overwrite with my text' })
-                    .click(),
-            ]);
-            expect(retry.postDataJSON()).toEqual({
-                text: mine,
-                base_text: colleague,
-            });
-            await expect(box.locator('blockquote')).toHaveCount(0);
-            await expect(box).not.toContainText(unsaved);
-            expect((await getBabbelStory(storyID)).text).toBe(mine);
-
-            await textarea.fill('Nog een versie van mij.');
-            await saveAsColleague(page, postID, colleague, mine);
-            await save.click();
-            await expect(box.locator('blockquote')).toHaveText(colleague);
-            await box
-                .getByRole('button', { name: 'Use the current text' })
-                .click();
+            await box.getByRole('button', { name: 'Reload' }).click();
             await expect(textarea).toHaveValue(colleague);
             await expect(box).not.toContainText(unsaved);
-            expect((await getBabbelStory(storyID)).text).toBe(colleague);
         });
 
-        test('opslaan over een opgenomen verhaal vraagt eerst', async ({
+        test('een opgenomen verhaal heeft een vaste tekst, maar breaking werkt', async ({
             page,
-            expectedBrowserErrors,
         }) => {
-            expectedBrowserErrors.push(refusedSave);
+            // Suite E2E covers a real recording; here the read says the story has audio.
+            await page.route(radioPath, async (route) => {
+                if (route.request().method() !== 'GET') {
+                    return route.continue();
+                }
+                const response = await route.fetch();
+                const { story } = await response.json();
+                return route.fulfill({
+                    response,
+                    json: { story: { ...story, has_audio: true } },
+                });
+            });
             const box = await openRadioNewsBox(page, postID);
-            const textarea = radioTextField(box);
-            const save = box.getByRole('button', { name: 'Save text' });
-            const opened = await textarea.inputValue();
-            const changed = 'Tekst die afwijkt van de opname.';
-            await textarea.fill(changed);
-            // Suite E2E covers the real recorded check; here the server refuses
-            // as for a recorded story, so only the confirmed retry gets through.
-            await page.route(
-                radioPath,
-                (route) =>
-                    route.fulfill({
-                        status: 409,
-                        json: {
-                            code: 'knabbel_radio_text_recorded',
-                            message: 'The story has been recorded.',
-                            data: { status: 409 },
-                        },
-                    }),
-                { times: 2 },
+            await expect(box).toContainText(
+                'This story has been recorded. Change its text in Knabbel.',
             );
-
-            const [warning] = await Promise.all([
-                page.waitForEvent('dialog').then(async (dialog) => {
-                    await dialog.dismiss();
-                    return dialog.message();
-                }),
-                save.click(),
-            ]);
-            expect(warning).toContain('differ from the recording');
-            await expect(save).toBeEnabled();
-            await expect(textarea).toHaveValue(changed);
-
-            const [retry] = await Promise.all([
-                page.waitForRequest(
-                    (request) =>
-                        radioPath.test(request.url()) &&
-                        request.postDataJSON()?.confirm_recorded === true,
-                ),
-                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
-                save.click(),
-            ]);
-            expect(retry.postDataJSON()).toEqual({
-                text: changed,
-                base_text: opened,
-                confirm_recorded: true,
-            });
-            await expect(box).not.toContainText(unsaved);
-            expect((await getBabbelStory(storyID)).text).toBe(changed);
-        });
-
-        test('redacteur genereert een voorstel dat pas bij opslaan naar Babbel gaat', async ({
-            page,
-        }) => {
-            const box = await openRadioNewsBox(page, postID);
-            const textarea = radioTextField(box);
-            const opened = await textarea.inputValue();
-            const regenerate = box.getByRole('button', {
-                name: 'Generate again',
-            });
-
-            // Generating over typing asks first; declining keeps the typing.
-            const own = 'Eigen versie van de redactie.';
-            await textarea.fill(own);
-            await Promise.all([
-                page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
-                regenerate.click(),
-            ]);
-            await expect(textarea).toHaveValue(own);
-            await Promise.all([
-                page.waitForEvent('dialog').then((dialog) => dialog.accept()),
-                regenerate.click(),
-            ]);
-            await expect(textarea).toHaveValue(generatedText);
-            await expect(box).toContainText(unsaved);
-            // Only a suggestion: Babbel keeps the saved text.
-            expect((await getBabbelStory(storyID)).text).toBe(opened);
-
-            await box.getByRole('button', { name: 'Save text' }).click();
-            await expect(box).not.toContainText(unsaved);
-            const story = await getBabbelStory(storyID);
-            expect(story.text).toBe(generatedText);
-            expect(story.metadata?.original_speech_text).toBe(generatedText);
+            await expect(radioTextField(box)).not.toBeEditable();
+            const breaking = box.getByLabel('Breaking news');
+            await breaking.click();
+            await expect(breaking).toBeChecked();
+            expect((await getBabbelStory(storyID)).is_breaking).toBe(true);
         });
 
         test('een tekst op een concept gaat mee bij publicatie en de box toont daarna het verhaal', async ({
@@ -567,22 +454,20 @@ test.describe
                 { content: originalContent },
             );
             await radioNewsSwitch(box).check();
-            await savePost(page);
-            const draftID = await currentPostID(page);
             const own = 'Zelf geschreven voor de uitzending.';
             await radioTextField(box).fill(own);
-            await box.getByRole('button', { name: 'Save text' }).click();
-            await expect(box).not.toContainText(unsaved);
-
+            await box.getByLabel('Breaking news').check();
             await page.evaluate(() =>
                 window.wp.data
                     .dispatch('core/editor')
                     .editPost({ status: 'publish' }),
             );
             await savePost(page);
-            expect(
-                (await controlStory(page, draftID, 'run')).state.status,
-            ).toBe('sent');
+            const draftID = await currentPostID(page);
+            const result = await controlStory(page, draftID, 'run');
+            expect(result.state.status).toBe('sent');
+            const story = await getBabbelStory(result.state.story_id || '');
+            expect([story.text, story.is_breaking]).toEqual([own, true]);
             // The box reads the new story once the run is done, without a reload.
             await expect(box).toContainText('Babbel: Draft');
             await expect(radioTextField(box)).toHaveValue(own);

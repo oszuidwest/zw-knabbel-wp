@@ -239,7 +239,7 @@ function remove_story( int $post_id, ?\WP_Post $post, array $state, ?array $stor
  * Generates the speech text and creates the story of a post.
  *
  * @since 2.2.0
- * @since 2.4.0 Uses the radio text choices the editor saved before the story existed.
+ * @since 2.4.0 Uses the speech text and breaking flag the editor wrote before the story existed.
  * @param \WP_Post             $post  The post.
  * @param array<string, mixed> $state Story state.
  *
@@ -257,9 +257,9 @@ function create_story( \WP_Post $post, array $state ): void {
 	save_story_state( $post_id, $state );
 
 	$article = wp_strip_all_tags( $post->post_content );
-	// A text the editor saved before the story existed goes as it is; see radio_text_save().
-	$radio     = get_radio_pending( $post_id );
-	$generated = isset( $radio['text'] ) ? null : ai_generate_content( $article, $post_id );
+	// A text the editor wrote goes as it is; only without one is a text generated.
+	$text      = trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
+	$generated = '' === $text ? ai_generate_content( $article, $post_id ) : null;
 
 	// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
 	$post = fresh_post( $post_id );
@@ -267,8 +267,9 @@ function create_story( \WP_Post $post, array $state ): void {
 		delete_story_state( $post_id );
 		return;
 	}
-	if ( null !== $generated && wp_strip_all_tags( $post->post_content ) !== $article ) {
-		// The text was made from the old article; the next run makes it again.
+	$written = '' !== trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
+	if ( null !== $generated && ( $written || wp_strip_all_tags( $post->post_content ) !== $article ) ) {
+		// The text was made from the old article, or the editor wrote one meanwhile; the next run uses what is there now.
 		queue_reconcile( $post_id );
 		return;
 	}
@@ -280,27 +281,27 @@ function create_story( \WP_Post $post, array $state ): void {
 		record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
 		return;
 	}
+	// A text written by hand has no AI original to compare with.
+	$metadata = array( 'wordpress_id' => $post_id );
 	if ( null !== $generated ) {
-		$radio['text']     = $generated['text'];
-		$radio['metadata'] = array(
-			'original_speech_text' => $generated['text'],
+		$text     = $generated['text'];
+		$metadata = $metadata + array(
+			'original_speech_text' => $text,
 			'generation'           => $generated['generation'],
 		);
 	}
 
-	$story_data = array(
-		'title'        => $post->post_title,
-		'text'         => $radio['text'],
-		'status'       => get_plugin_settings()['default_status'],
-		// A text written by hand has no AI text to compare with.
-		'metadata'     => array( 'wordpress_id' => $post_id ) + ( $radio['metadata'] ?? array() ),
-		'external_id'  => (string) $post_id,
-		'external_url' => story_external_url( $post_id ),
-	) + story_window( $post );
-	if ( isset( $radio['is_breaking'] ) ) {
-		$story_data['is_breaking'] = $radio['is_breaking'];
-	}
-	$result = babbel_create_story( $story_data );
+	$result = babbel_create_story(
+		array(
+			'title'        => $post->post_title,
+			'text'         => $text,
+			'status'       => get_plugin_settings()['default_status'],
+			'metadata'     => $metadata,
+			'is_breaking'  => (bool) get_post_meta( $post_id, BREAKING_META, true ),
+			'external_id'  => (string) $post_id,
+			'external_url' => story_external_url( $post_id ),
+		) + story_window( $post )
+	);
 
 	if ( $result['success'] ) {
 		record_success(
@@ -310,12 +311,10 @@ function create_story( \WP_Post $post, array $state ): void {
 				'story_id'              => $result['story_id'],
 				'status'                => StoryStatus::Sent->value,
 				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-				'generated_speech_text' => $radio['metadata']['original_speech_text'] ?? '',
+				'generated_speech_text' => $metadata['original_speech_text'] ?? '',
 				'synced'                => synced_values( $post ),
 			)
 		);
-		// A save meanwhile was refused, as this run holds the post lock.
-		delete_post_meta( $post_id, RADIO_PENDING_META );
 		return;
 	}
 

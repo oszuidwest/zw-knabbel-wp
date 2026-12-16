@@ -24,7 +24,6 @@ export interface BabbelStory {
     is_breaking?: boolean;
     metadata?: {
         wordpress_id?: number;
-        original_speech_text?: string;
     };
 }
 

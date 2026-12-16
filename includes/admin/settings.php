@@ -464,7 +464,7 @@ function render_ai_card( array $settings ): void {
 					value="<?php echo esc_attr( (string) $settings['word_limit'] ); ?>"
 					min="10" max="500" class="small-text" required />
 				<p class="knabbel-field-description">
-					<?php esc_html_e( 'Maximum word count for the speech text. The editor shows it next to the count.', 'zw-knabbel-wp' ); ?>
+					<?php esc_html_e( 'Word guideline for the speech text, shown next to the count in the meta box.', 'zw-knabbel-wp' ); ?>
 				</p>
 			</div>
 		</div>

@@ -363,12 +363,10 @@ function babbel_create_story( array $story_data ): array {
 		'weekdays'     => $story_data['weekdays'] ?? WEEKDAY_ALL,
 		'external_id'  => $story_data['external_id'],
 		'external_url' => $story_data['external_url'],
+		'is_breaking'  => $story_data['is_breaking'] ?? false,
 	);
 	if ( isset( $story_data['metadata'] ) ) {
 		$payload['metadata'] = $story_data['metadata'];
-	}
-	if ( isset( $story_data['is_breaking'] ) ) {
-		$payload['is_breaking'] = $story_data['is_breaking'];
 	}
 
 	$context = array( 'post_id' => $story_data['external_id'] );
@@ -445,9 +443,9 @@ function babbel_test_connection(): array {
  * @since 0.8.0 Reports Problem Details errors.
  * @since 2.1.0 Reports a story deleted in Babbel.
  * @since 2.2.0 Reports whether trying again can help and the Babbel error code instead of a deleted flag.
- * @since 2.4.0 Also sends the speech text, breaking flag and metadata.
- * @param string               $story_id   The Babbel story ID.
- * @param array<string, mixed> $story_data The story data to update.
+ * @since 2.4.0 Also sends the speech text and breaking flag.
+ * @param string                                                                                                           $story_id   The Babbel story ID.
+ * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool} $story_data The story data to update.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
  *                                                                                trying again can help and the Babbel error code.
  *
@@ -660,7 +658,7 @@ function babbel_live_story_post_ids(): array {
  *
  * @since 1.0.0
  * @since 2.2.0 Returns null when Babbel has no story with the external ID.
- * @since 2.4.0 Also returns the text, breaking flag, status, metadata and whether it has audio.
+ * @since 2.4.0 Also returns the text, breaking flag, status and whether it has audio.
  * @param string $external_id  The external ID the story was created with.
  * @param string $external_url The link the story was created with.
  * @return array<string, mixed>|null|\WP_Error The story, null when there is no story, or WP_Error on failure.
@@ -700,7 +698,6 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 		'text'        => $story['text'],
 		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
 		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
-		'metadata'    => is_array( $story['metadata'] ?? null ) ? $story['metadata'] : array(),
 		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
 	);
 }

@@ -42,4 +42,4 @@ if ( function_exists( 'as_unschedule_all_actions' ) ) {
 // - Option: knabbel_settings (user configuration)
 // - Post meta: _zw_knabbel_story_state (story processing history)
 // - Post meta: _zw_knabbel_send_to_babbel (user selections)
-// - Post meta: _zw_knabbel_radio_pending (radio text choices not yet in Babbel).
+// - Post meta: _zw_knabbel_speech_text, _zw_knabbel_breaking (radio text written before the story existed).

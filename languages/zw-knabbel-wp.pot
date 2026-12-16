@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T13:33:39+00:00\n"
+"POT-Creation-Date: 2026-12-16T00:04:30+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -56,131 +56,78 @@ msgid "Try again"
 msgstr ""
 
 #. translators: %s: the state of the story in Babbel
-#: includes/admin/block-editor.php:89
+#: includes/admin/block-editor.php:91
 #, php-format
 msgid "Babbel: %s"
 msgstr ""
 
-#: includes/admin/block-editor.php:90
+#: includes/admin/block-editor.php:92
 msgid "Loading the radio text..."
 msgstr ""
 
-#: includes/admin/block-editor.php:91
+#: includes/admin/block-editor.php:93
 msgid "Text for the newsreader"
 msgstr ""
 
 #. translators: 1: number of words, 2: the guideline
-#: includes/admin/block-editor.php:93
+#: includes/admin/block-editor.php:95
 #, php-format
 msgid "Words: %1$d (guideline: %2$d)"
 msgstr ""
 
-#: includes/admin/block-editor.php:94
-msgid "Generate with AI"
-msgstr ""
-
-#: includes/admin/block-editor.php:95
-msgid "Generate again"
-msgstr ""
-
 #: includes/admin/block-editor.php:96
-msgid "Generating again replaces the text you changed. Continue?"
+msgid "Saved with the post and used when the story is made; left empty, the text is generated."
 msgstr ""
 
 #: includes/admin/block-editor.php:97
-msgid "Generating..."
+msgid "The story is being made in Babbel."
 msgstr ""
 
 #: includes/admin/block-editor.php:98
-msgid "Save the article first; the speech text is made from the saved article."
-msgstr ""
-
-#: includes/admin/block-editor.php:99
 msgid "Save text"
 msgstr ""
 
-#: includes/admin/block-editor.php:100
-msgid "Saving..."
-msgstr ""
-
-#: includes/admin/block-editor.php:101
+#: includes/admin/block-editor.php:99
 msgid "The text has changes that are not saved."
 msgstr ""
 
-#: includes/admin/block-editor.php:102
+#: includes/admin/block-editor.php:100
 msgid "Breaking news"
 msgstr ""
 
-#: includes/admin/block-editor.php:103
-msgid "Waiting to be sent to Babbel."
-msgstr ""
-
-#: includes/admin/block-editor.php:104
-msgid "Sent to Babbel once the article is published or scheduled."
-msgstr ""
-
-#: includes/admin/block-editor.php:105
-msgid "Save the post to enable Radio News."
-msgstr ""
-
-#: includes/admin/block-editor.php:106
-msgid "Not in Babbel yet."
-msgstr ""
-
-#: includes/admin/block-editor.php:108
+#: includes/admin/block-editor.php:102
 msgid "Draft"
 msgstr ""
 
-#: includes/admin/block-editor.php:109
+#: includes/admin/block-editor.php:103
 msgid "Recorded"
 msgstr ""
 
-#: includes/admin/block-editor.php:110
+#: includes/admin/block-editor.php:104
 #: includes/admin/settings.php:536
 msgid "Active"
 msgstr ""
 
-#: includes/admin/block-editor.php:111
+#: includes/admin/block-editor.php:105
 msgid "Expired"
 msgstr ""
 
-#: includes/admin/block-editor.php:112
+#: includes/admin/block-editor.php:106
 #: includes/story-status.php:45
 msgid "Deleted"
 msgstr ""
 
-#: includes/admin/block-editor.php:114
-msgid "The text changed since you opened it. This is the current text:"
-msgstr ""
-
-#: includes/admin/block-editor.php:115
-msgid "Use the current text"
-msgstr ""
-
-#: includes/admin/block-editor.php:116
-msgid "Overwrite with my text"
-msgstr ""
-
-#: includes/admin/block-editor.php:117
-#: includes/radio-text.php:284
+#: includes/admin/block-editor.php:108
 msgid "The story is deleted in Babbel. Editing resumes once it is restored."
 msgstr ""
 
-#: includes/admin/block-editor.php:118
-#: includes/radio-text.php:297
-msgid "This story has already been recorded."
+#: includes/admin/block-editor.php:109
+#: includes/radio-text.php:202
+msgid "This story has been recorded. Change its text in Knabbel."
 msgstr ""
 
-#: includes/admin/block-editor.php:119
-msgid "The text will then differ from the recording; have the story recorded again. Continue?"
-msgstr ""
-
-#: includes/admin/block-editor.php:120
+#: includes/admin/block-editor.php:110
 msgid "Reload"
-msgstr ""
-
-#: includes/admin/block-editor.php:121
-msgid "The radio text was not saved"
 msgstr ""
 
 #: includes/admin/metabox.php:63
@@ -364,7 +311,7 @@ msgid "Words"
 msgstr ""
 
 #: includes/admin/settings.php:467
-msgid "Maximum word count for the speech text. The editor shows it next to the count."
+msgid "Word guideline for the speech text, shown next to the count in the meta box."
 msgstr ""
 
 #: includes/admin/settings.php:483
@@ -502,7 +449,7 @@ msgid "Could not generate speech text"
 msgstr ""
 
 #: includes/babbel-api.php:51
-#: includes/babbel-api.php:412
+#: includes/babbel-api.php:410
 msgid "Username and password are required"
 msgstr ""
 
@@ -515,10 +462,10 @@ msgid "No session cookies received"
 msgstr ""
 
 #: includes/babbel-api.php:156
-#: includes/babbel-api.php:573
-#: includes/babbel-api.php:579
-#: includes/babbel-api.php:689
-#: includes/babbel-api.php:737
+#: includes/babbel-api.php:571
+#: includes/babbel-api.php:577
+#: includes/babbel-api.php:687
+#: includes/babbel-api.php:734
 msgid "Invalid API response"
 msgstr ""
 
@@ -536,42 +483,42 @@ msgstr ""
 msgid "API connection failed: "
 msgstr ""
 
-#: includes/babbel-api.php:375
-#: includes/reconcile.php:318
+#: includes/babbel-api.php:373
+#: includes/reconcile.php:313
 msgid "Story created successfully"
 msgstr ""
 
-#: includes/babbel-api.php:385
+#: includes/babbel-api.php:383
 msgid "No story ID received from API"
 msgstr ""
 
-#: includes/babbel-api.php:430
+#: includes/babbel-api.php:428
 msgid "Session verification failed: "
 msgstr ""
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:437
+#: includes/babbel-api.php:435
 #, php-format
 msgid "Connected as: %s"
 msgstr ""
 
-#: includes/babbel-api.php:459
+#: includes/babbel-api.php:457
 msgid "Story updated successfully"
 msgstr ""
 
-#: includes/babbel-api.php:475
+#: includes/babbel-api.php:473
 msgid "Story deleted successfully"
 msgstr ""
 
-#: includes/babbel-api.php:501
+#: includes/babbel-api.php:499
 msgid "Story restored successfully"
 msgstr ""
 
-#: includes/babbel-api.php:517
+#: includes/babbel-api.php:515
 msgid "Babbel API base URL not configured"
 msgstr ""
 
-#: includes/babbel-api.php:693
+#: includes/babbel-api.php:691
 msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
 msgstr ""
 
@@ -595,41 +542,24 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: includes/radio-text.php:147
-msgid "This is not a post."
+#: includes/radio-text.php:151
+msgid "WordPress could not look up the story in Babbel. Try again in a moment."
 msgstr ""
 
-#: includes/radio-text.php:210
-msgid "Babbel could not be reached. Try again in a moment."
+#: includes/radio-text.php:195
+msgid "This post has no story in Babbel to change. Reload the box."
 msgstr ""
 
-#: includes/radio-text.php:215
+#: includes/radio-text.php:206
+msgid "The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save."
+msgstr ""
+
+#: includes/radio-text.php:218
+msgid "WordPress could not confirm that Babbel saved the change. Try again in a moment."
+msgstr ""
+
 #: includes/reconcile.php:157
 msgid "Babbel has no story linked to this post, so its old story cannot be updated."
-msgstr ""
-
-#: includes/radio-text.php:235
-msgid "The text changed since you opened it."
-msgstr ""
-
-#: includes/radio-text.php:315
-msgid "Babbel did not take the change. Try again in a moment."
-msgstr ""
-
-#: includes/radio-text.php:358
-msgid "WordPress could not store your radio choices. Try again."
-msgstr ""
-
-#: includes/radio-text.php:369
-msgid "The story is being made in Babbel. Try again in a moment."
-msgstr ""
-
-#: includes/radio-text.php:395
-msgid "Save the article first; there is no text to make a speech text from."
-msgstr ""
-
-#: includes/radio-text.php:405
-msgid "You generated this text several times in a row. Wait a minute and try again."
 msgstr ""
 
 #: includes/reconcile.php:222
@@ -644,19 +574,19 @@ msgstr ""
 msgid "Story deleted (post unpublished)"
 msgstr ""
 
-#: includes/reconcile.php:381
+#: includes/reconcile.php:374
 msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/reconcile.php:407
+#: includes/reconcile.php:400
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:427
+#: includes/reconcile.php:420
 msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/reconcile.php:440
+#: includes/reconcile.php:433
 msgid "Story updated in Babbel"
 msgstr ""
 
@@ -684,6 +614,6 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: zw-knabbel-wp.php:751
+#: zw-knabbel-wp.php:752
 msgid "Insufficient permissions"
 msgstr ""

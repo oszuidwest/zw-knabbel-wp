@@ -84,41 +84,30 @@ function block_editor_enqueue_assets(): void {
 		// The post editor collects its meta boxes after enqueue_block_editor_assets.
 		add_action( 'add_meta_boxes_post', __NAMESPACE__ . '\\block_editor_add_meta_box' );
 		$strings['label']     = __( 'Radio News', 'zw-knabbel-wp' );
+		$strings['wordLimit'] = get_plugin_settings()['word_limit'];
+		$strings['maxLength'] = RADIO_TEXT_MAX_LENGTH;
 		$strings['radioText'] = array(
 			/* translators: %s: the state of the story in Babbel */
-			'babbelStatus'    => __( 'Babbel: %s', 'zw-knabbel-wp' ),
-			'loading'         => __( 'Loading the radio text...', 'zw-knabbel-wp' ),
-			'textLabel'       => __( 'Text for the newsreader', 'zw-knabbel-wp' ),
+			'babbelStatus' => __( 'Babbel: %s', 'zw-knabbel-wp' ),
+			'loading'      => __( 'Loading the radio text...', 'zw-knabbel-wp' ),
+			'textLabel'    => __( 'Text for the newsreader', 'zw-knabbel-wp' ),
 			/* translators: 1: number of words, 2: the guideline */
-			'words'           => __( 'Words: %1$d (guideline: %2$d)', 'zw-knabbel-wp' ),
-			'generate'        => __( 'Generate with AI', 'zw-knabbel-wp' ),
-			'regenerate'      => __( 'Generate again', 'zw-knabbel-wp' ),
-			'confirmGenerate' => __( 'Generating again replaces the text you changed. Continue?', 'zw-knabbel-wp' ),
-			'generating'      => __( 'Generating...', 'zw-knabbel-wp' ),
-			'saveFirst'       => __( 'Save the article first; the speech text is made from the saved article.', 'zw-knabbel-wp' ),
-			'save'            => __( 'Save text', 'zw-knabbel-wp' ),
-			'saving'          => __( 'Saving...', 'zw-knabbel-wp' ),
-			'unsaved'         => __( 'The text has changes that are not saved.', 'zw-knabbel-wp' ),
-			'breaking'        => __( 'Breaking news', 'zw-knabbel-wp' ),
-			'pending'         => __( 'Waiting to be sent to Babbel.', 'zw-knabbel-wp' ),
-			'unpublished'     => __( 'Sent to Babbel once the article is published or scheduled.', 'zw-knabbel-wp' ),
-			'saveSwitch'      => __( 'Save the post to enable Radio News.', 'zw-knabbel-wp' ),
-			'notInBabbel'     => __( 'Not in Babbel yet.', 'zw-knabbel-wp' ),
-			'statusLabels'    => array(
+			'words'        => __( 'Words: %1$d (guideline: %2$d)', 'zw-knabbel-wp' ),
+			'prepared'     => __( 'Saved with the post and used when the story is made; left empty, the text is generated.', 'zw-knabbel-wp' ),
+			'creating'     => __( 'The story is being made in Babbel.', 'zw-knabbel-wp' ),
+			'save'         => __( 'Save text', 'zw-knabbel-wp' ),
+			'unsaved'      => __( 'The text has changes that are not saved.', 'zw-knabbel-wp' ),
+			'breaking'     => __( 'Breaking news', 'zw-knabbel-wp' ),
+			'statusLabels' => array(
 				'draft'    => __( 'Draft', 'zw-knabbel-wp' ),
 				'recorded' => __( 'Recorded', 'zw-knabbel-wp' ),
 				'active'   => __( 'Active', 'zw-knabbel-wp' ),
 				'expired'  => __( 'Expired', 'zw-knabbel-wp' ),
 				'deleted'  => __( 'Deleted', 'zw-knabbel-wp' ),
 			),
-			'conflict'        => __( 'The text changed since you opened it. This is the current text:', 'zw-knabbel-wp' ),
-			'useCurrent'      => __( 'Use the current text', 'zw-knabbel-wp' ),
-			'overwrite'       => __( 'Overwrite with my text', 'zw-knabbel-wp' ),
-			'deleted'         => __( 'The story is deleted in Babbel. Editing resumes once it is restored.', 'zw-knabbel-wp' ),
-			'recorded'        => __( 'This story has already been recorded.', 'zw-knabbel-wp' ),
-			'audioWarning'    => __( 'The text will then differ from the recording; have the story recorded again. Continue?', 'zw-knabbel-wp' ),
-			'reload'          => __( 'Reload', 'zw-knabbel-wp' ),
-			'failed'          => __( 'The radio text was not saved', 'zw-knabbel-wp' ),
+			'deleted'      => __( 'The story is deleted in Babbel. Editing resumes once it is restored.', 'zw-knabbel-wp' ),
+			'recorded'     => __( 'This story has been recorded. Change its text in Knabbel.', 'zw-knabbel-wp' ),
+			'reload'       => __( 'Reload', 'zw-knabbel-wp' ),
 		);
 	}
 	wp_localize_script( 'zw-knabbel-wp-block-editor', 'knabbelBlockEditor', $strings );

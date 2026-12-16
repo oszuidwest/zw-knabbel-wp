@@ -1,29 +1,22 @@
 /**
- * Radio News in the block editor. Core draws the Radio News row in the Summary
- * panel (includes/post-hooks.php). This script adds the last Babbel sync error
- * and fills the Radio News meta box, when there is one. Strings come from
- * includes/admin/block-editor.php.
+ * The last Babbel sync error, under the Radio News row and as an editor notice,
+ * and the Radio News meta box when the speech text setting adds one. Strings
+ * come from includes/admin/block-editor.php.
  */
-(({ apiFetch, components, data, editor, element, plugins }) => {
+(({ apiFetch, components, coreData, data, editor, element, plugins }) => {
     const {
         createElement: el,
         createPortal,
-        Fragment,
         useCallback,
         useEffect,
         useMemo,
         useState,
     } = element;
     const text = window.knabbelBlockEditor;
-    const META_KEY = '_zw_knabbel_send_to_babbel';
     const NOTICE_ID = 'knabbel-sync-warning';
-    const BOX_ID = 'knabbel-radionieuws';
-    // Save errors after which the box's view of the story no longer holds.
-    const STALE_VIEW = [
-        'knabbel_radio_text_deleted',
-        'knabbel_radio_text_unlinked',
-        'other_link',
-    ];
+    const SWITCH_META = '_zw_knabbel_send_to_babbel';
+    const TEXT_META = '_zw_knabbel_speech_text';
+    const BREAKING_META = '_zw_knabbel_breaking';
     // The wait doubles after each check, up to half a minute.
     const POLL_FIRST = 5000;
     const POLL_MAX = 30000;
@@ -33,40 +26,6 @@
     function words(value) {
         const trimmed = value.trim();
         return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
-    }
-
-    // Fetches while active, waiting twice as long each round, until the limit,
-    // and hands each answer to deliver unless the poll stopped meanwhile. A
-    // failed fetch is tried again in the next round.
-    function usePoll(active, fetch, deliver) {
-        useEffect(() => {
-            if (!active) {
-                return undefined;
-            }
-            const until = Date.now() + POLL_LIMIT;
-            let stopped = false;
-            let timer;
-            const poll = (delay) => {
-                timer = setTimeout(async () => {
-                    const answer = await fetch().catch(() => null);
-                    if (stopped) {
-                        return;
-                    }
-                    if (answer) {
-                        deliver(answer);
-                    }
-                    const next = Math.min(delay * 2, POLL_MAX);
-                    if (Date.now() + next <= until) {
-                        poll(next);
-                    }
-                }, delay);
-            };
-            poll(POLL_FIRST);
-            return () => {
-                stopped = true;
-                clearTimeout(timer);
-            };
-        }, [active, fetch, deliver]);
     }
 
     // The state of the story in Babbel. A draft with audio is recorded and
@@ -83,348 +42,214 @@
     }
 
     /**
-     * The speech text and breaking flag of the post's story. A save goes to
-     * Babbel at once; before the story exists, the choices wait for the run
-     * that creates it.
+     * The speech text and breaking flag. Before the story exists they are post
+     * meta, saved with the post, and the run that makes the story uses them.
+     * Once it exists they are Babbel's, and the box saves them there at once.
      */
-    function RadioText({ postId, enabled, refreshSync, syncPending }) {
+    function RadioText({ postId, syncPending, postSaving, meta, setMeta }) {
         const t = text.radioText;
         const path = `/knabbel/v1/posts/${postId}/radio-text`;
-        const [info, setInfo] = useState(null);
-        // The text as typed with the text it started from, or null while it is
-        // the saved one. A newer text from someone else, read meanwhile, does not
-        // move that base, so it cannot pass the conflict check.
+        const [story, setStory] = useState(undefined);
+        // What the editor typed over the story's text, and the text it started from.
         const [draft, setDraft] = useState(null);
-        const [busy, setBusy] = useState(null);
-        const [conflict, setConflict] = useState(null);
+        const [busy, setBusy] = useState(false);
         const [failure, setFailure] = useState(null);
-        const { isDirty, published, switchSaved } = data.useSelect((select) => {
-            const editor = select('core/editor');
-            return {
-                isDirty: editor.isEditedPostDirty(),
-                published: ['publish', 'future'].includes(
-                    editor.getCurrentPostAttribute('status'),
-                ),
-                switchSaved: Boolean(
-                    editor.getCurrentPostAttribute('meta')?.[META_KEY],
-                ),
-            };
-        }, []);
 
-        const hasDraft = draft !== null;
         useEffect(() => {
-            if (!hasDraft) {
+            if (!draft) {
                 return undefined;
             }
             const warn = (event) => event.preventDefault();
             window.addEventListener('beforeunload', warn);
             return () => window.removeEventListener('beforeunload', warn);
-        }, [hasDraft]);
+        }, [draft]);
 
         const load = useCallback(async () => {
             setFailure(null);
             try {
-                const response = await apiFetch({ path });
-                setInfo(response);
-                return !response.story_error;
+                setStory((await apiFetch({ path })).story);
             } catch (err) {
-                setFailure(err.message);
-                return false;
+                setFailure({ message: err.message });
             }
         }, [path]);
-
-        // A run ends the sync poll; when the box knows no story yet, read the one the run may have made.
-        const waiting = Boolean(info && !info.story && !info.story_error);
-        useEffect(() => {
-            if (!syncPending && waiting) {
-                load();
-            }
-        }, [syncPending]);
-
-        useEffect(() => {
-            if (enabled) {
-                load();
-            } else {
-                setInfo(null);
-                setConflict(null);
-            }
-        }, [enabled, load]);
-
-        if (!enabled) {
-            return null;
-        }
-
-        // A reload holds the box, so an answer it gets cannot replace a later save.
-        const reloadNow = async () => {
-            setBusy('load');
-            const ok = await load();
-            setBusy(null);
-            return ok;
-        };
-        const reload =
-            busy === null &&
-            el(
-                components.Button,
-                { variant: 'link', onClick: reloadNow },
-                t.reload,
-            );
-        if (!info) {
-            return el(
-                'p',
-                null,
-                failure || t.loading,
-                failure && ' ',
-                failure && reload,
-            );
-        }
-
-        const story = info.story;
-        // Babbel's text, or the one waiting for the story to be made.
-        const choices = story ?? info.pending;
-        const current = choices.text ?? null;
-        const saved = current ?? '';
-        const value = draft?.value ?? saved;
-        const baseText = hasDraft ? draft.base : current;
-        const gone = Boolean(info.story_error || story?.deleted);
-        const textLocked = gone || busy !== null;
-        const count = words(value);
-
-        const save = async (kind, fields) => {
-            setBusy(kind);
-            try {
-                const response = await apiFetch({
-                    path,
-                    method: 'PUT',
-                    data: fields,
-                });
-                setInfo(response);
-                if (kind === 'save') {
-                    setDraft(null);
-                }
-                setConflict(null);
-                setFailure(null);
-                if (response.awaiting_run) {
-                    refreshSync();
-                }
-            } catch (err) {
-                if (err.code === 'knabbel_radio_text_recorded') {
-                    if (window.confirm(t.audioWarning)) {
-                        await save(kind, { ...fields, confirm_recorded: true });
-                    }
-                } else if (err.code === 'knabbel_radio_text_conflict') {
-                    setConflict(err.data.text);
-                } else if (STALE_VIEW.includes(err.code)) {
-                    // The view is stale: show the loading state until the box knows the story is deleted; the typing stays.
-                    setConflict(null);
-                    setInfo(null);
-                    load();
-                } else {
-                    setFailure(`${t.failed}: ${err.message}`);
-                }
-            } finally {
-                setBusy(null);
-            }
+        // The box shows the loading state until the story is read again, so nothing is typed over the old one.
+        const reload = () => {
+            setDraft(null);
+            setStory(undefined);
+            load();
         };
 
-        const saveText = (base) =>
-            save('save', { text: value, base_text: base });
-
-        // The AI text is a suggestion in the text field; Save sends it.
-        const generate = async () => {
-            if (
-                hasDraft &&
-                draft.value !== draft.generated &&
-                !window.confirm(t.confirmGenerate)
-            ) {
+        // Read the story when the box opens and each time a run ends, as the run may have made, removed or restored it.
+        useEffect(() => {
+            if (syncPending && story !== undefined) {
                 return;
             }
-            setBusy('generate');
+            // The draft fields wait for the answer: once the story exists, they no longer reach it.
+            if (story === null) {
+                setStory(undefined);
+            }
+            load();
+        }, [syncPending, load]);
+
+        const save = async (fields) => {
+            setBusy(true);
             try {
-                const response = await apiFetch({
-                    path: `${path}/generate`,
-                    method: 'POST',
-                });
-                setDraft({
-                    value: response.text,
-                    base: baseText,
-                    generated: response.text,
-                });
-                setConflict(null);
+                setStory(
+                    (await apiFetch({ path, method: 'PUT', data: fields }))
+                        .story,
+                );
+                if ('text' in fields) {
+                    setDraft(null);
+                }
                 setFailure(null);
             } catch (err) {
-                setFailure(err.message);
+                // A recording made meanwhile: the recorded notice says so and offers Reload.
+                if (err.code === 'knabbel_radio_text_recorded') {
+                    setStory({ ...story, has_audio: true });
+                } else {
+                    setFailure({
+                        message: err.message,
+                        refused: err.data?.status === 409,
+                    });
+                }
             } finally {
-                setBusy(null);
+                setBusy(false);
             }
         };
 
-        let state = null;
-        if (!published) {
-            state = t.unpublished;
-        } else if (!switchSaved) {
-            state = t.saveSwitch;
-        } else if (!info.story_error && (!story || !info.wants_story)) {
-            state = el(
-                Fragment,
-                null,
-                info.awaiting_run
-                    ? t.pending
-                    : info.wants_story && t.notInBabbel,
-                ' ',
-                reload,
-            );
-        }
-
-        const notice = (status, body, actions = []) =>
+        const failureNotice =
+            failure &&
             el(
                 components.Notice,
                 {
-                    status,
+                    status: 'error',
                     isDismissible: false,
-                    actions: busy === null ? actions : [],
+                    // Reloading drops the typing, so it is offered only when the typing cannot be saved as it is.
+                    actions:
+                        draft && !failure.refused
+                            ? []
+                            : [{ label: t.reload, onClick: reload }],
                 },
-                ...body,
+                failure.message,
             );
+        if (story === undefined) {
+            return failureNotice || el('p', null, t.loading);
+        }
 
-        const countLabel = t.words
-            .replace('%1$d', String(count))
-            .replace('%2$d', String(info.word_limit));
+        const live = story && !story.deleted;
+        const value = story
+            ? (draft?.value ?? story.text)
+            : (meta?.[TEXT_META] ?? '');
+        // The draft fields wait while the post saves or a run runs: either can make the story.
+        const waiting = syncPending || postSaving;
+        const locked = busy || (story ? !live : waiting);
+        // Read-only, not disabled, so the typing can still be selected and copied.
+        const recorded = live && story.has_audio;
+        const textarea = el(components.TextareaControl, {
+            label: t.textLabel,
+            value,
+            rows: 6,
+            maxLength: text.maxLength,
+            disabled: locked,
+            readOnly: recorded,
+            help: [
+                t.words
+                    .replace('%1$d', String(words(value)))
+                    .replace('%2$d', String(text.wordLimit)),
+                !story && (syncPending ? t.creating : t.prepared),
+                draft && t.unsaved,
+            ]
+                .filter(Boolean)
+                .join(' '),
+            onChange: (next) => {
+                if (!story) {
+                    setMeta({ ...meta, [TEXT_META]: next });
+                } else {
+                    setDraft(
+                        next === story.text
+                            ? null
+                            : { value: next, base: draft?.base ?? story.text },
+                    );
+                }
+            },
+        });
 
         return el(
-            Fragment,
-            null,
+            components.Flex,
+            { direction: 'column', gap: 4 },
             story &&
                 el('p', null, t.babbelStatus.replace('%s', storyLabel(story))),
-            el(
-                components.Flex,
-                { direction: 'column', gap: 4 },
-                info.story_error &&
-                    notice(
-                        'warning',
-                        [info.story_error],
-                        [{ label: t.reload, onClick: reloadNow }],
-                    ),
-                failure &&
-                    el(
-                        components.Notice,
-                        { status: 'error', onRemove: () => setFailure(null) },
-                        failure,
-                    ),
-                conflict !== null &&
-                    !gone &&
-                    notice(
-                        'warning',
-                        [
-                            el('p', { key: 'p' }, t.conflict),
-                            el('blockquote', { key: 'q' }, conflict),
-                        ],
-                        [
-                            {
-                                label: t.useCurrent,
-                                onClick: async () => {
-                                    if (await reloadNow()) {
-                                        setDraft(null);
-                                        setConflict(null);
-                                    }
-                                },
-                            },
-                            {
-                                label: t.overwrite,
-                                onClick: () => saveText(conflict),
-                            },
-                        ],
-                    ),
-                story?.deleted &&
-                    notice(
-                        'info',
-                        [t.deleted],
-                        [{ label: t.reload, onClick: reloadNow }],
-                    ),
-                story?.has_audio && notice('info', [t.recorded]),
-                el(components.TextareaControl, {
-                    label: t.textLabel,
-                    value,
-                    rows: 6,
-                    maxLength: info.max_length,
-                    disabled: textLocked,
-                    help: hasDraft ? `${countLabel} ${t.unsaved}` : countLabel,
-                    onChange: (next) => {
-                        setConflict(null);
-                        setDraft(
-                            next === saved
-                                ? null
-                                : { ...draft, value: next, base: baseText },
-                        );
-                    },
-                }),
+            failureNotice,
+            story?.deleted &&
                 el(
-                    components.Flex,
-                    { justify: 'flex-start', wrap: true },
-                    el(
-                        components.Button,
-                        {
-                            __next40pxDefaultSize: true,
-                            variant: 'primary',
-                            disabled: textLocked || count === 0 || !hasDraft,
-                            isBusy: busy === 'save',
-                            onClick: () => saveText(baseText),
-                        },
-                        busy === 'save' ? t.saving : t.save,
-                    ),
-                    el(
-                        components.Button,
-                        {
-                            __next40pxDefaultSize: true,
-                            variant: 'secondary',
-                            disabled: textLocked || isDirty,
-                            isBusy: busy === 'generate',
-                            onClick: generate,
-                        },
-                        // isBusy is only a style, so the label says it too.
-                        busy === 'generate'
-                            ? t.generating
-                            : value === ''
-                              ? t.generate
-                              : t.regenerate,
-                    ),
+                    components.Notice,
+                    { status: 'info', isDismissible: false },
+                    t.deleted,
                 ),
-                isDirty && el('p', null, t.saveFirst),
-                el(components.ToggleControl, {
-                    label: t.breaking,
-                    checked: Boolean(choices.is_breaking),
-                    disabled: textLocked,
-                    onChange: (next) => save('breaking', { is_breaking: next }),
-                }),
-                state && el('p', null, state),
-            ),
+            recorded &&
+                el(
+                    components.Notice,
+                    {
+                        status: 'info',
+                        isDismissible: false,
+                        actions: draft
+                            ? [{ label: t.reload, onClick: reload }]
+                            : [],
+                    },
+                    t.recorded,
+                ),
+            textarea,
+            live &&
+                el(
+                    components.Button,
+                    {
+                        __next40pxDefaultSize: true,
+                        variant: 'primary',
+                        disabled:
+                            busy ||
+                            recorded ||
+                            !draft ||
+                            words(draft.value) === 0,
+                        onClick: () =>
+                            save({ text: draft.value, base_text: draft.base }),
+                    },
+                    t.save,
+                ),
+            el(components.ToggleControl, {
+                label: t.breaking,
+                checked: Boolean(
+                    story ? story.is_breaking : meta?.[BREAKING_META],
+                ),
+                disabled: locked,
+                onChange: (next) =>
+                    story
+                        ? save({ is_breaking: next })
+                        : setMeta({ ...meta, [BREAKING_META]: next }),
+            }),
         );
     }
 
     function RadioNews() {
-        const { postId, enabled, syncWarning, isSaving } = data.useSelect(
-            (select) => {
-                const editorStore = select('core/editor');
-                return {
-                    postId: editorStore.getCurrentPostId(),
-                    enabled: Boolean(
-                        editorStore.getEditedPostAttribute('meta')?.[META_KEY],
-                    ),
-                    // Every save response carries this field. While a run is
-                    // running or due it only says so, and the editor checks back below.
-                    syncWarning:
-                        editorStore.getEditedPostAttribute(
-                            'knabbel_sync_error',
-                        ),
-                    isSaving:
-                        editorStore.isSavingPost() &&
-                        !editorStore.isAutosavingPost(),
-                };
-            },
-            [],
+        // Every save response carries this field. While a run is running or
+        // due it only says so, and the editor checks back below.
+        const [syncWarning] = coreData.useEntityProp(
+            'postType',
+            'post',
+            'knabbel_sync_error',
         );
+        const [meta, setMeta] = coreData.useEntityProp(
+            'postType',
+            'post',
+            'meta',
+        );
+        const postId = coreData.useEntityId('postType', 'post');
+        const isSaving = data.useSelect((select) => {
+            const { isAutosavingPost, isSavingPost } = select('core/editor');
+            return isSavingPost() && !isAutosavingPost();
+        }, []);
         const { createWarningNotice, removeNotice } =
             data.useDispatch('core/notices');
-        const { editPost, savePost } = data.useDispatch('core/editor');
+        const { savePost } = data.useDispatch('core/editor');
         const { receiveEntityRecords } = data.useDispatch('core');
         const pending = Boolean(syncWarning?.pending);
         const message = syncWarning?.message;
@@ -442,26 +267,41 @@
 
         // Fetches the field again until the run is done, so its error shows
         // without a reload. A save stops it: its response brings a new value.
-        // Received, not edited, so the post does not count as changed.
-        const syncPath = `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`;
-        const fetchSync = useCallback(
-            () => apiFetch({ path: syncPath }),
-            [syncPath],
-        );
-        const receiveSync = useCallback(
-            (record) => receiveEntityRecords('postType', 'post', record),
-            [receiveEntityRecords],
-        );
-        const refreshSync = () =>
-            fetchSync()
-                .then(receiveSync)
-                .catch(() => null);
-        usePoll(
-            pending && !isSaving && Boolean(postId),
-            fetchSync,
-            receiveSync,
-        );
+        useEffect(() => {
+            if (!pending || isSaving) {
+                return undefined;
+            }
+            const until = Date.now() + POLL_LIMIT;
+            let stopped = false;
+            let timer;
+            const poll = (delay) => {
+                timer = setTimeout(async () => {
+                    const record = await apiFetch({
+                        path: `/wp/v2/posts/${postId}?context=edit&_fields=id,knabbel_sync_error`,
+                    }).catch(() => null);
+                    if (stopped) {
+                        return;
+                    }
+                    // Received, not edited, so the post does not count as changed.
+                    if (record) {
+                        receiveEntityRecords('postType', 'post', record);
+                    }
+                    // A failed request is tried again in the next round.
+                    const next = Math.min(delay * 2, POLL_MAX);
+                    if (Date.now() + next <= until) {
+                        poll(next);
+                    }
+                }, delay);
+            };
+            poll(POLL_FIRST);
+            return () => {
+                stopped = true;
+                clearTimeout(timer);
+            };
+        }, [pending, isSaving, postId, receiveEntityRecords]);
 
+        // The sidebar can be closed or covered by the post-publish panel, so
+        // the error also shows at the top of the editor.
         useEffect(() => {
             if (message) {
                 // Not dismissible: a repeat of the same error would not bring it back.
@@ -475,14 +315,12 @@
             }
         }, [message, actions, createWarningNotice, removeNotice]);
 
-        if (!postId) {
-            return null;
-        }
         // The meta box of the speech text setting, with the Radio News switch.
-        const box = document.getElementById(BOX_ID);
+        const box = document.getElementById('knabbel-radionieuws');
+        const enabled = Boolean(meta?.[SWITCH_META]);
 
         return el(
-            Fragment,
+            element.Fragment,
             null,
             message &&
                 el(
@@ -501,23 +339,26 @@
                     ),
                 ),
             box &&
+                postId &&
                 createPortal(
                     el(
-                        Fragment,
+                        element.Fragment,
                         null,
                         el(components.ToggleControl, {
                             label: text.label,
                             checked: enabled,
                             onChange: (next) =>
-                                editPost({ meta: { [META_KEY]: next } }),
+                                setMeta({ ...meta, [SWITCH_META]: next }),
                         }),
-                        el(RadioText, {
-                            key: postId,
-                            postId,
-                            enabled,
-                            refreshSync,
-                            syncPending: pending,
-                        }),
+                        enabled &&
+                            el(RadioText, {
+                                key: postId,
+                                postId,
+                                syncPending: pending,
+                                postSaving: isSaving,
+                                meta,
+                                setMeta,
+                            }),
                     ),
                     box,
                 ),

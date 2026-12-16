@@ -519,6 +519,7 @@ function init(): void {
 
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\speech_prompt_register_routes' );
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\radio_text_register_routes' );
+	register_radio_text_meta();
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.
