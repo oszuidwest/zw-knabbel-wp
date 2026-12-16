@@ -1847,23 +1847,40 @@ final class Knabbel_E2E_Suite {
 			'Only the changed breaking flag must go to Babbel.'
 		);
 
-		// The block editor sends every registered meta value with any meta change.
-		$route                 = '/wp/v2/posts/' . $post_id;
-		list( , $post )        = $this->rest_request_as( $author, 'GET', $route, array( 'context' => 'edit' ) );
-		$meta                  = (array) ( $post['meta'] ?? array() );
-		list( $code )          = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => $meta ) );
-		list( $public, $view ) = $this->rest_request_as( 0, 'GET', $route, array() );
+		// The block editor sends every meta value it got, from a read or an autosave, with any meta change.
+		$draft      = $this->create_enabled_draft( 'E2E concept van een auteur', 'Een auteur bewaart zijn eigen concept.' );
+		$route      = '/wp/v2/posts/' . $draft;
+		$radio_meta = array_flip( array( KnabbelWP\SPEECH_TEXT_META, KnabbelWP\BREAKING_META ) );
+		$this->update_post( $draft, array( 'post_author' => $author ) );
+		list( $read, $post )                   = $this->rest_request_as( $author, 'GET', $route, array( 'context' => 'edit' ) );
+		$autosave                              = $this->own_draft_autosave_as( $author, $draft );
+		$meta                                  = (array) ( $autosave['meta'] ?? array() );
+		$switches                              = array_column( array( (array) ( $post['meta'] ?? array() ), $meta ), self::SEND_TO_BABBEL_META_KEY );
+		$meta[ self::SEND_TO_BABBEL_META_KEY ] = false;
+		list( $code )                          = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => $meta ) );
+		$author_text                           = array( 'meta' => array( KnabbelWP\SPEECH_TEXT_META => 'Van de auteur.' ) );
+		list( $text_refused )                  = $this->rest_request_as( $author, 'POST', $route, $author_text );
+		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => array( KnabbelWP\BREAKING_META => true ) ) );
+		list( , $edit )                        = $this->rest_request_as( $admin, 'GET', $route, array( 'context' => 'edit' ) );
+		list( $public, $view )                 = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
 		$this->assert_same(
-			array( '', false, 200, 200, array() ),
+			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, 200, array() ),
 			array(
-				$meta[ KnabbelWP\SPEECH_TEXT_META ] ?? null,
-				$meta[ KnabbelWP\BREAKING_META ] ?? null,
+				$read,
+				$switches,
+				array_intersect_key( (array) ( $post['meta'] ?? array() ), $radio_meta ),
+				array_intersect_key( $meta, $radio_meta ),
 				$code,
+				get_post_meta( $draft, self::SEND_TO_BABBEL_META_KEY, true ),
+				$text_refused,
+				$flag_refused,
+				count( array_intersect_key( (array) ( $edit['meta'] ?? array() ), $radio_meta ) ),
 				$public,
-				array_intersect_key( (array) ( $view['meta'] ?? array() ), array_flip( array( KnabbelWP\SPEECH_TEXT_META, KnabbelWP\BREAKING_META ) ) ),
+				array_intersect_key( (array) ( $view['meta'] ?? array() ), $radio_meta ),
 			),
-			'An author must still save the post with the radio meta at their defaults, and readers do not see them.'
+			'Only editors must get and write the radio meta, an author must still save the switch after an autosave, and readers do not see them.'
 		);
+		wp_delete_post( $draft, true );
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		// Handed back, as deleting the author would delete the post too.
@@ -2003,6 +2020,28 @@ final class Knabbel_E2E_Suite {
 	 */
 	private function radio_text_request( int $user_id, string $method, int $post_id, array $body = array() ): array {
 		return $this->rest_request_as( $user_id, $method, "/knabbel/v1/posts/{$post_id}/radio-text", $body );
+	}
+
+	/**
+	 * Returns what an autosave of a user's own draft answers: the post itself.
+	 *
+	 * The autosave request is not dispatched, as it marks the rest of the suite as an autosave.
+	 *
+	 * @param int $user_id User ID.
+	 * @param int $post_id Post ID.
+	 * @return array<string, mixed> Response data.
+	 */
+	private function own_draft_autosave_as( int $user_id, int $post_id ): array {
+		$request = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $post_id . '/autosaves' );
+		$request->set_param( 'context', 'edit' );
+		$previous_user = get_current_user_id();
+		wp_set_current_user( $user_id );
+		try {
+			$response = ( new WP_REST_Autosaves_Controller( 'post' ) )->prepare_item_for_response( get_post( $post_id ), $request );
+		} finally {
+			wp_set_current_user( $previous_user );
+		}
+		return (array) $response->get_data();
 	}
 
 	/**

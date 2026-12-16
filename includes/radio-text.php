@@ -40,15 +40,15 @@ function speech_text_box_enabled(): bool {
 /**
  * Registers the speech text and breaking flag a post keeps until its story exists.
  *
- * Anyone who may edit the post may write them: the block editor sends every
- * registered meta value with any meta change, so a stricter check would stop
- * authors from saving. The meta box that edits them is for editors only. Only
- * the edit context shows them, so readers of a published post do not.
+ * Only editors who may edit the post write them, as with the meta box. The
+ * block editor sends every meta value it got back with any meta change, so
+ * anyone else does not get them, and their saves leave them alone. Only the
+ * edit context shows them, so readers of a published post do not.
  *
  * @since 2.4.0
  */
 function register_radio_text_meta(): void {
-	$auth = static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( 'edit_post', $post_id );
+	$auth = static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( RADIO_TEXT_CAP ) && current_user_can( 'edit_post', $post_id );
 	register_post_meta(
 		'post',
 		SPEECH_TEXT_META,
@@ -76,6 +76,17 @@ function register_radio_text_meta(): void {
 			'auth_callback' => $auth,
 		)
 	);
+	$hide = static function ( \WP_REST_Response $response ): \WP_REST_Response {
+		$data = $response->get_data();
+		if ( ! current_user_can( RADIO_TEXT_CAP ) && is_array( $data['meta'] ?? null ) ) {
+			unset( $data['meta'][ SPEECH_TEXT_META ], $data['meta'][ BREAKING_META ] );
+			$response->set_data( $data );
+		}
+		return $response;
+	};
+	// An autosave answers with the post's meta too, and the block editor takes it over.
+	add_filter( 'rest_prepare_post', $hide );
+	add_filter( 'rest_prepare_autosave', $hide );
 }
 
 /**
