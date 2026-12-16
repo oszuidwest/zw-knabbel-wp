@@ -40,15 +40,15 @@ function speech_text_box_enabled(): bool {
 /**
  * Registers the speech text and breaking flag a post keeps until its story exists.
  *
- * Only editors who may edit the post write them, as with the meta box. The
- * block editor sends every meta value it got back with any meta change, so
- * anyone else does not get them, and their saves leave them alone. Only the
- * edit context shows them, so readers of a published post do not.
+ * Only those who get the meta box write them. The block editor sends every
+ * meta value it got back with any meta change, so anyone else does not get
+ * them, and their saves leave them alone. Only the edit context shows them,
+ * so readers of a published post do not.
  *
  * @since 2.4.0
  */
 function register_radio_text_meta(): void {
-	$auth = static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( RADIO_TEXT_CAP ) && current_user_can( 'edit_post', $post_id );
+	$auth = static fn( $allowed, $meta_key, $post_id ): bool => speech_text_box_enabled() && current_user_can( 'edit_post', $post_id );
 	register_post_meta(
 		'post',
 		SPEECH_TEXT_META,
@@ -78,7 +78,7 @@ function register_radio_text_meta(): void {
 	);
 	$hide = static function ( \WP_REST_Response $response ): \WP_REST_Response {
 		$data = $response->get_data();
-		if ( ! current_user_can( RADIO_TEXT_CAP ) && is_array( $data['meta'] ?? null ) ) {
+		if ( ! speech_text_box_enabled() && is_array( $data['meta'] ?? null ) ) {
 			unset( $data['meta'][ SPEECH_TEXT_META ], $data['meta'][ BREAKING_META ] );
 			$response->set_data( $data );
 		}

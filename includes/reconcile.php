@@ -267,9 +267,9 @@ function create_story( \WP_Post $post, array $state ): void {
 		delete_story_state( $post_id );
 		return;
 	}
-	$written = '' !== trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
-	if ( null !== $generated && ( $written || wp_strip_all_tags( $post->post_content ) !== $article ) ) {
-		// The text was made from the old article, or the editor wrote one meanwhile; the next run uses what is there now.
+	$fresh = trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
+	if ( $fresh !== $text || ( null !== $generated && wp_strip_all_tags( $post->post_content ) !== $article ) ) {
+		// The editor changed the text meanwhile, or it was made from the old article; the next run uses what is there now.
 		queue_reconcile( $post_id );
 		return;
 	}

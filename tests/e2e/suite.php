@@ -1862,9 +1862,14 @@ final class Knabbel_E2E_Suite {
 		list( $text_refused )                  = $this->rest_request_as( $author, 'POST', $route, $author_text );
 		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => array( KnabbelWP\BREAKING_META => true ) ) );
 		list( , $edit )                        = $this->rest_request_as( $admin, 'GET', $route, array( 'context' => 'edit' ) );
-		list( $public, $view )                 = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
+		$breaking                              = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
+		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
+		list( , $off )       = $this->rest_request_as( $admin, 'GET', $route, array( 'context' => 'edit' ) );
+		list( $off_refused ) = $this->rest_request_as( $admin, 'POST', $route, $breaking );
+		update_option( 'knabbel_settings', $settings );
+		list( $public, $view ) = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
 		$this->assert_same(
-			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, 200, array() ),
+			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, array(), 403, 200, array() ),
 			array(
 				$read,
 				$switches,
@@ -1875,10 +1880,12 @@ final class Knabbel_E2E_Suite {
 				$text_refused,
 				$flag_refused,
 				count( array_intersect_key( (array) ( $edit['meta'] ?? array() ), $radio_meta ) ),
+				array_intersect_key( (array) ( $off['meta'] ?? array() ), $radio_meta ),
+				$off_refused,
 				$public,
 				array_intersect_key( (array) ( $view['meta'] ?? array() ), $radio_meta ),
 			),
-			'Only editors must get and write the radio meta, an author must still save the switch after an autosave, and readers do not see them.'
+			'Only editors with the setting on must get and write the radio meta; authors still save, and readers see none.'
 		);
 		wp_delete_post( $draft, true );
 
@@ -1949,6 +1956,27 @@ final class Knabbel_E2E_Suite {
 				KnabbelWP\get_story_state( $post_id )['generated_speech_text'] ?? null,
 			),
 			'The story must be created from the draft text and flag, without an AI call or AI metadata.'
+		);
+
+		// A text changed after the run read it goes in the next run, not the old text in this one.
+		$post_id = $this->create_enabled_draft( 'E2E radiotekst tijdens de run gewijzigd', 'De redactie past de tekst aan terwijl de run loopt.' );
+		update_post_meta( $post_id, KnabbelWP\SPEECH_TEXT_META, 'De eerste tekst.' );
+		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
+		$reads  = 0;
+		$change = static function ( mixed $value, int $object_id, string $key ) use ( &$reads, $post_id ): mixed {
+			$later = $object_id === $post_id && KnabbelWP\SPEECH_TEXT_META === $key && ++$reads > 1;
+			return $later ? array( 'De tweede tekst.' ) : $value;
+		};
+		add_filter( 'get_post_metadata', $change, 10, 3 );
+		try {
+			$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
+		} finally {
+			remove_filter( 'get_post_metadata', $change, 10 );
+		}
+		$this->assert_same(
+			array( array(), 1 ),
+			array( $writes, $this->story_action_count( $post_id ) ),
+			'A run whose text changed after it read it must make no story and queue another run.'
 		);
 	}
 
