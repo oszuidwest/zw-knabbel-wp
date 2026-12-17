@@ -9,7 +9,7 @@ msgstr ""
 "PO-Revision-Date: 2026-12-17T12:41:38+00:00\n"
 "POT-Creation-Date: 2026-12-04T00:42:22+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
+"Project-Id-Version: ZuidWest Knabbel 2.3.1\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 
 #. Plugin Name of the plugin
