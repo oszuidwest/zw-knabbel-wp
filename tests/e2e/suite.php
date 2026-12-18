@@ -1862,11 +1862,11 @@ final class Knabbel_E2E_Suite {
 		list( $code )                          = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => $meta ) );
 		$author_text                           = array( 'meta' => array( KnabbelWP\SPEECH_TEXT_META => 'Van de auteur.' ) );
 		list( $text_refused )                  = $this->rest_request_as( $author, 'POST', $route, $author_text );
-		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => array( KnabbelWP\BREAKING_META => true ) ) );
-		list( , $edit )                        = $this->rest_request_as( $admin, 'GET', $route, array( 'context' => 'edit' ) );
 		$breaking                              = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
+		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, $breaking );
+		$edit                                  = $this->rest_post_data( $draft, 'edit' );
 		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
-		list( , $off )       = $this->rest_request_as( $admin, 'GET', $route, array( 'context' => 'edit' ) );
+		$off                 = $this->rest_post_data( $draft, 'edit' );
 		list( $off_refused ) = $this->rest_request_as( $admin, 'POST', $route, $breaking );
 		update_option( 'knabbel_settings', $settings );
 		list( $public, $view ) = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
