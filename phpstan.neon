@@ -14,7 +14,7 @@ parameters:
     # Babbel API types
     BabbelCredentials: 'array{base_url: string, username: string, password: string}'
     BabbelApiResponse: 'array{success: bool, message: string, story_id?: string, transient?: bool, code?: string, body?: string}'
-    BabbelStory: 'array{story_id: string, deleted: bool, text: string, is_breaking: bool, status: string, has_audio: bool}'
+    BabbelStory: 'array{story_id: string, deleted: bool, text: string, is_breaking: bool, status: string, has_audio: bool, revision: int|null}'
     StoryData: 'array{title: string, text: string, start_date: string, end_date: string, status?: string, weekdays?: int, metadata?: array<string, mixed>, external_id: string, external_url: string, is_breaking?: bool}'
     StoryUpdateData: 'array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool}'
     LastSyncError: 'array{message: string, occurred_at: string, operation: string, retry?: bool}'

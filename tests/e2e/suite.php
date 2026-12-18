@@ -142,7 +142,7 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case(
 			'E2E-024',
-			'a save over a newer Babbel text or a new text for a recording is refused; an outage refuses every read and save',
+			'a save over a newer Babbel text, also one written while it saves, or a new text for a recording is refused; an outage refuses all reads and saves',
 			$this->test_radio_text_conflict( ... )
 		);
 		$this->run_case(
@@ -1810,6 +1810,8 @@ final class Knabbel_E2E_Suite {
 					'is_breaking' => false,
 					'status'      => 'draft',
 					'has_audio'   => false,
+					// Null from a Babbel before story revisions.
+					'revision'    => $this->get_babbel_story( $story_id )['revision'] ?? null,
 				),
 			),
 			array( $code, $data['story'] ?? null ),
@@ -1910,6 +1912,31 @@ final class Knabbel_E2E_Suite {
 			array( $code, $data['code'] ?? null, $this->get_babbel_story( $story_id )['text'] ?? null ),
 			'A save from an older text must be refused and leave Babbel alone.'
 		);
+
+		// Knabbel changes the text between the save's read and its write.
+		$url     = self::BABBEL_BASE_URL . '/stories/' . $story_id;
+		$later   = 'Tijdens het opslaan in Knabbel aangepast.';
+		$between = function ( false|array|WP_Error $pre, array $args, string $request_url ) use ( &$between, $url, $story_id, $later ): false|array|WP_Error {
+			if ( $url === $request_url && 'PUT' === ( $args['method'] ?? '' ) && empty( $args['headers'][ self::CLIENT_HEADER ] ) ) {
+				remove_filter( 'pre_http_request', $between, 5 );
+				$this->update_in_babbel( $story_id, array( 'text' => $later ) );
+			}
+			return $pre;
+		};
+		add_filter( 'pre_http_request', $between, 5, 3 );
+		try {
+			list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel );
+		} finally {
+			remove_filter( 'pre_http_request', $between, 5 );
+		}
+		$story = $this->get_babbel_story( $story_id );
+		// A Babbel before story revisions takes the write regardless.
+		$this->assert_same(
+			isset( $story['revision'] ) ? array( 409, 'knabbel_radio_text_conflict', $later ) : array( 200, null, 'Mijn versie over de Knabbel-tekst.' ),
+			array( $code, $data['code'] ?? null, $story['text'] ?? null ),
+			'A save must be refused when Knabbel changed the story between its read and its write.'
+		);
+		$knabbel = $story['text'];
 
 		$this->record_in_babbel( $story_id );
 		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Een nieuwe tekst na de opname.', $knabbel );

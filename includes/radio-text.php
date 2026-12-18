@@ -187,9 +187,9 @@ function radio_text_get( \WP_REST_Request $request ): array|\WP_Error {
  *
  * A text is refused when Babbel's text is no longer the one the editor started
  * from, and when the story has been recorded: the newsreader changes that text
- * in Knabbel and records it again. Babbel takes no condition with an update,
- * so a Knabbel change to the same field between the read and the write here
- * is overwritten.
+ * in Knabbel and records it again. The write sends the revision of the read,
+ * so Babbel refuses it when Knabbel changed the story in between; a Babbel
+ * without revisions writes regardless.
  *
  * @since 2.4.0
  * @param \WP_REST_Request $request The request.
@@ -214,8 +214,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 			return new \WP_Error( 'knabbel_radio_text_recorded', $message, array( 'status' => 409 ) );
 		}
 		if ( $request['base_text'] !== $story['text'] ) {
-			$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
-			return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
+			return radio_text_conflict();
 		}
 		$fields['text'] = $request['text'];
 	}
@@ -224,11 +223,25 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	}
 
 	if ( array() !== $fields ) {
-		$result = babbel_update_story( $story['story_id'], $fields );
+		$result = babbel_update_story( $story['story_id'], $fields, $story['revision'] );
+		if ( 'story.modified' === ( $result['code'] ?? '' ) ) {
+			return radio_text_conflict();
+		}
 		if ( ! $result['success'] ) {
 			$message = __( 'WordPress could not confirm that Babbel saved the change. Try again in a moment.', 'zw-knabbel-wp' );
 			return new \WP_Error( 'knabbel_radio_text_not_saved', $message, array( 'status' => 502 ) );
 		}
 	}
 	return array( 'story' => array_merge( $story, $fields ) );
+}
+
+/**
+ * Refuses a save made over a story that changed since the editor read it.
+ *
+ * @since 2.4.0
+ * @return \WP_Error The refusal; the box keeps the typing and offers a reload.
+ */
+function radio_text_conflict(): \WP_Error {
+	$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
+	return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
 }
