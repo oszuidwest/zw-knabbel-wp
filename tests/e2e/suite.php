@@ -1823,19 +1823,16 @@ final class Knabbel_E2E_Suite {
 
 		$edited                = 'De redactie leest het pad C:\\radio voor.';
 		$data['story']['text'] = $edited;
-		$saved                 = array();
+		$writes                = $this->babbel_writes(
+			function () use ( $admin, $post_id, $edited, $data ): void {
+				$saved = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
+				$this->assert_same( array( 200, $data ), $saved, 'A save must answer with the story as it is now.' );
+			}
+		);
 		$this->assert_same(
-			array( array( array( 'PUT /stories/' . $story_id, array( 'text' => $edited ) ) ), array( 200, $data ), 0 ),
-			array(
-				$this->babbel_writes(
-					function () use ( $admin, $post_id, $edited, &$saved ): void {
-						$saved = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
-					}
-				),
-				$saved,
-				$this->story_action_count( $post_id ),
-			),
-			'A save must send only the edited text to Babbel at once, without a run, and answer with the story as it is now.'
+			array( array( array( 'PUT /stories/' . $story_id, array( 'text' => $edited ) ) ), 0 ),
+			array( $writes, $this->story_action_count( $post_id ) ),
+			'A save must send only the edited text to Babbel at once, without a run.'
 		);
 
 		$breaking = array(
