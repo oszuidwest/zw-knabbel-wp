@@ -1810,8 +1810,6 @@ final class Knabbel_E2E_Suite {
 					'is_breaking' => false,
 					'status'      => 'draft',
 					'has_audio'   => false,
-					// Null from a Babbel before story revisions.
-					'revision'    => $this->get_babbel_story( $story_id )['revision'] ?? null,
 				),
 			),
 			array( $code, $data['story'] ?? null ),

@@ -178,6 +178,8 @@ function radio_text_get( \WP_REST_Request $request ): array|\WP_Error {
 	if ( is_wp_error( $story ) ) {
 		return $story;
 	}
+	// Only a save uses the revision, the one of its own read; the box never sends it back.
+	unset( $story['revision'] );
 	return array( 'story' => $story );
 }
 
@@ -231,6 +233,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 			return new \WP_Error( 'knabbel_radio_text_not_saved', $message, array( 'status' => 502 ) );
 		}
 	}
+	unset( $story['revision'] );
 	return array( 'story' => array_merge( $story, $fields ) );
 }
 
