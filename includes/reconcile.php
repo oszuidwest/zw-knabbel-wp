@@ -236,9 +236,10 @@ function remove_story( int $post_id, ?\WP_Post $post, array $state, ?array $stor
 }
 
 /**
- * Generates the speech text and creates the story of a post.
+ * Creates the story of a post, from the editor's speech text or a generated one.
  *
  * @since 2.2.0
+ * @since 2.4.0 Uses the speech text and breaking flag the editor wrote before the story existed.
  * @param \WP_Post             $post  The post.
  * @param array<string, mixed> $state Story state.
  *
@@ -256,7 +257,8 @@ function create_story( \WP_Post $post, array $state ): void {
 	save_story_state( $post_id, $state );
 
 	$article   = wp_strip_all_tags( $post->post_content );
-	$generated = ai_generate_content( $article, $post_id );
+	$text      = trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
+	$generated = '' === $text ? ai_generate_content( $article, $post_id ) : null;
 
 	// Generating takes a while. A change meanwhile queued another run, which waits for this one; read the post again.
 	$post = fresh_post( $post_id );
@@ -264,8 +266,9 @@ function create_story( \WP_Post $post, array $state ): void {
 		delete_story_state( $post_id );
 		return;
 	}
-	if ( wp_strip_all_tags( $post->post_content ) !== $article ) {
-		// The text was made from the old article; the next run makes it again.
+	$fresh = trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
+	if ( $fresh !== $text || ( null !== $generated && wp_strip_all_tags( $post->post_content ) !== $article ) ) {
+		// The editor changed the text meanwhile, or it was made from the old article; the next run uses what is there now.
 		queue_reconcile( $post_id );
 		return;
 	}
@@ -277,24 +280,26 @@ function create_story( \WP_Post $post, array $state ): void {
 		record_failure( $post_id, $state, $generated->get_error_message(), 'create', $available, $available );
 		return;
 	}
+	// A text written by hand has no AI original to compare with.
+	$metadata = array( 'wordpress_id' => $post_id );
+	if ( null !== $generated ) {
+		$text      = $generated['text'];
+		$metadata += array(
+			'original_speech_text' => $text,
+			'generation'           => $generated['generation'],
+		);
+	}
 
-	$window = story_window( $post );
 	$result = babbel_create_story(
 		array(
 			'title'        => $post->post_title,
-			'text'         => $generated['text'],
-			'start_date'   => $window['start_date'],
-			'end_date'     => $window['end_date'],
+			'text'         => $text,
 			'status'       => get_plugin_settings()['default_status'],
-			'weekdays'     => $window['weekdays'],
-			'metadata'     => array(
-				'wordpress_id'         => $post_id,
-				'original_speech_text' => $generated['text'],
-				'generation'           => $generated['generation'],
-			),
+			'metadata'     => $metadata,
+			'is_breaking'  => (bool) get_post_meta( $post_id, BREAKING_META, true ),
 			'external_id'  => (string) $post_id,
 			'external_url' => story_external_url( $post_id ),
-		)
+		) + story_window( $post )
 	);
 
 	if ( $result['success'] ) {
@@ -305,7 +310,7 @@ function create_story( \WP_Post $post, array $state ): void {
 				'story_id'              => $result['story_id'],
 				'status'                => StoryStatus::Sent->value,
 				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-				'generated_speech_text' => $generated['text'],
+				'generated_speech_text' => $metadata['original_speech_text'] ?? '',
 				'synced'                => synced_values( $post ),
 			)
 		);

@@ -21,6 +21,7 @@ export interface BabbelStory {
     title: string;
     text: string;
     status?: string;
+    is_breaking?: boolean;
     metadata?: {
         wordpress_id?: number;
     };
@@ -86,14 +87,18 @@ declare global {
 }
 
 /**
- * Open a post, or a new one without an ID, in the block editor and wait until
- * it is ready.
+ * Open a post, or a new one of a post type without an ID, in the block editor
+ * and wait until it is ready.
  */
-export async function openEditor(page: Page, postID?: number): Promise<void> {
+export async function openEditor(
+    page: Page,
+    postID?: number,
+    postType = 'post',
+): Promise<void> {
     await page.goto(
         postID
             ? `/wp-admin/post.php?post=${postID}&action=edit`
-            : '/wp-admin/post-new.php',
+            : `/wp-admin/post-new.php?post_type=${postType}`,
     );
     await page.waitForFunction(() =>
         window.wp?.data?.select('core/editor')?.getCurrentPostId(),
@@ -104,6 +109,25 @@ export async function openEditor(page: Page, postID?: number): Promise<void> {
             .dispatch('core/preferences')
             .set('core/edit-post', 'welcomeGuide', false),
     );
+}
+
+/** Open the speech text box, including the pane core folds by default. */
+export async function openRadioNewsBox(
+    page: Page,
+    postID?: number,
+): Promise<Locator> {
+    await openEditor(page, postID);
+    const metaBoxes = page.getByRole('button', {
+        name: 'Meta Boxes',
+        exact: true,
+    });
+    if ((await metaBoxes.getAttribute('aria-expanded')) === 'false') {
+        // The resize handle lies over the middle of the button.
+        await metaBoxes.press('Enter');
+    }
+    const box = radioNewsBox(page);
+    await expect(box).toBeVisible();
+    return box;
 }
 
 /**
@@ -170,8 +194,20 @@ export async function openSidebar(page: Page): Promise<void> {
     });
 }
 
-function radioNewsButton(page: Page): Locator {
+export function radioNewsButton(page: Page): Locator {
     return page.getByRole('button', { name: 'Edit Radio News', exact: true });
+}
+
+/** The meta box the speech text setting adds under the editor. */
+export function radioNewsBox(page: Page): Locator {
+    return page.locator('#knabbel-radionieuws-box');
+}
+
+export function radioNewsSwitch(box: Locator): Locator {
+    return box.getByRole('checkbox', {
+        name: 'Radio News',
+        exact: true,
+    });
 }
 
 export async function controlStory(

@@ -247,7 +247,8 @@ function register_radio_news_field(): void {
 }
 
 /**
- * Adds the Radio News field to the Summary panel (1 is the config version).
+ * Adds the Radio News field to the Summary panel (1 is the config version),
+ * unless the speech text meta box holds the switch.
  *
  * @since 2.4.0
  *
@@ -255,5 +256,8 @@ function register_radio_news_field(): void {
  * @return \WP_View_Config_Data The configuration with the field.
  */
 function add_radio_news_to_summary( \WP_View_Config_Data $data ): \WP_View_Config_Data {
+	if ( speech_text_box_enabled() ) {
+		return $data;
+	}
 	return $data->merge( array( 'form' => array( 'fields' => array( 'meta._zw_knabbel_send_to_babbel' ) ) ), 1 );
 }

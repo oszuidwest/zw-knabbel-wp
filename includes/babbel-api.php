@@ -290,16 +290,18 @@ function babbel_make_authenticated_request( string $url, array $args = array() )
  * @param int                       $expected HTTP status of a success.
  * @param array<string, mixed>      $context  Log context, such as the post or story ID.
  * @param string                    $done     Message of a success.
+ * @param array<string, string>     $headers  Request headers, such as a condition.
  * @return array{success: bool, message: string, transient?: bool, code?: string, body?: string} The result, with the answer
  *                                                                                              body on success.
  *
  * @phpstan-return BabbelApiResponse
  */
-function babbel_write( string $method, string $path, ?array $payload, int $expected, array $context, string $done ): array {
+function babbel_write( string $method, string $path, ?array $payload, int $expected, array $context, string $done, array $headers = array() ): array {
 	$context['endpoint'] = babbel_get_credentials()['base_url'] . $path;
 	$args                = array(
 		'method'  => $method,
 		'timeout' => 30,
+		'headers' => $headers,
 	);
 	if ( null !== $payload ) {
 		$json = wp_json_encode( $payload );
@@ -310,8 +312,8 @@ function babbel_write( string $method, string $path, ?array $payload, int $expec
 				'message' => __( 'Could not encode story data', 'zw-knabbel-wp' ),
 			);
 		}
-		$args['headers'] = array( 'Content-Type' => 'application/json' );
-		$args['body']    = $json;
+		$args['headers']['Content-Type'] = 'application/json';
+		$args['body']                    = $json;
 	}
 
 	$response = babbel_make_authenticated_request( $context['endpoint'], $args );
@@ -363,6 +365,7 @@ function babbel_create_story( array $story_data ): array {
 		'weekdays'     => $story_data['weekdays'] ?? WEEKDAY_ALL,
 		'external_id'  => $story_data['external_id'],
 		'external_url' => $story_data['external_url'],
+		'is_breaking'  => $story_data['is_breaking'] ?? false,
 	);
 	if ( isset( $story_data['metadata'] ) ) {
 		$payload['metadata'] = $story_data['metadata'];
@@ -442,17 +445,21 @@ function babbel_test_connection(): array {
  * @since 0.8.0 Reports Problem Details errors.
  * @since 2.1.0 Reports a story deleted in Babbel.
  * @since 2.2.0 Reports whether trying again can help and the Babbel error code instead of a deleted flag.
- * @param string                                                                        $story_id   The Babbel story ID.
- * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int} $story_data The story data to update.
+ * @since 2.4.0 Also sends the speech text and breaking flag, and writes only over a given revision.
+ * @param string               $story_id   The Babbel story ID.
+ * @param array<string, mixed> $story_data The story data to update.
+ * @param int|null             $revision   The revision the story must still have, or null to write regardless.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
  *                                                                                trying again can help and the Babbel error code.
  *
  * @phpstan-param StoryUpdateData $story_data
  * @phpstan-return BabbelApiResponse
  */
-function babbel_update_story( string $story_id, array $story_data ): array {
+function babbel_update_story( string $story_id, array $story_data, ?int $revision = null ): array {
 	$context = array( 'story_id' => $story_id );
-	return babbel_write( 'PUT', '/stories/' . $story_id, $story_data, 200, $context, __( 'Story updated successfully', 'zw-knabbel-wp' ) );
+	// Babbel answers 412 with code story.modified when the story has another revision, and writes nothing.
+	$headers = null === $revision ? array() : array( 'If-Match' => '"' . $revision . '"' );
+	return babbel_write( 'PUT', '/stories/' . $story_id, $story_data, 200, $context, __( 'Story updated successfully', 'zw-knabbel-wp' ), $headers );
 }
 
 /**
@@ -656,10 +663,12 @@ function babbel_live_story_post_ids(): array {
  *
  * @since 1.0.0
  * @since 2.2.0 Returns null when Babbel has no story with the external ID.
+ * @since 2.4.0 Also returns the text, breaking flag, status, whether it has audio and its revision.
  * @param string $external_id  The external ID the story was created with.
  * @param string $external_url The link the story was created with.
- * @return array{story_id: string, deleted: bool}|null|\WP_Error The story ID and whether it is deleted, null when there is
- *                                                               no story, or WP_Error on failure.
+ * @return array<string, mixed>|null|\WP_Error The story, null when there is no story, or WP_Error on failure.
+ *
+ * @phpstan-return BabbelStory|null|\WP_Error
  */
 function babbel_find_story_by_external_id( string $external_id, string $external_url ): array|null|\WP_Error {
 	$stories = babbel_list(
@@ -678,19 +687,25 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 
 	// The external ID is unique in Babbel, so there is at most one story.
 	$story = $stories[0];
-	if ( ! is_int( $story['id'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
+	if ( ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
 		log( 'error', 'BabbelApi', 'Invalid story for an external ID', array( 'post_id' => $external_id ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
 	}
 	// A bare post ID is not unique across sites, but the link includes this site's address.
 	if ( ( $story['external_url'] ?? null ) !== $external_url ) {
 		$message = __( 'Babbel has a story with this post ID, but its link does not point to this post on this site.', 'zw-knabbel-wp' );
-		return new \WP_Error( 'other_link', $message );
+		return new \WP_Error( 'other_link', $message, array( 'status' => 409 ) );
 	}
 
 	return array(
-		'story_id' => (string) $story['id'],
-		'deleted'  => null !== $story['deleted_at'],
+		'story_id'    => (string) $story['id'],
+		'deleted'     => null !== $story['deleted_at'],
+		'text'        => $story['text'],
+		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
+		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
+		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
+		// Null from a Babbel before story revisions.
+		'revision'    => is_int( $story['revision'] ?? null ) ? $story['revision'] : null,
 	);
 }
 

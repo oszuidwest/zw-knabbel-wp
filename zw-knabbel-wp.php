@@ -46,6 +46,7 @@ require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-selection.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-cache.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/reconcile.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/speech-prompt-rest.php';
+require_once KNABBEL_PLUGIN_DIR . 'includes/radio-text.php';
 
 // Register plugin lifecycle hooks.
 add_action( 'init', __NAMESPACE__ . '\\init' );
@@ -517,6 +518,8 @@ function init(): void {
 	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
 
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\speech_prompt_register_routes' );
+	add_action( 'rest_api_init', __NAMESPACE__ . '\\radio_text_register_routes' );
+	register_radio_text_meta();
 
 	// Register global post hooks for REST API, CLI, and cron support.
 	// This file contains only sync logic, no admin UI code.
@@ -553,6 +556,7 @@ function admin_init(): void {
  * @since 0.6.0
  * @since 0.7.0 Removed the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` settings.
+ * @since 2.4.0 Added the `speech_text_box` and `word_limit` settings.
  * @return array<string, mixed> The default settings.
  */
 function default_settings(): array {
@@ -562,6 +566,7 @@ function default_settings(): array {
 		'api_password'      => '',
 		'ai_model'          => '',
 		'speech_prompt'     => '',
+		'word_limit'        => 65,
 		'debug_mode'        => false,
 		// Story defaults.
 		'start_days_offset' => 1,
@@ -576,6 +581,7 @@ function default_settings(): array {
 		'weekday_saturday'  => true,
 		'update_title'      => true,
 		'update_dates'      => true,
+		'speech_text_box'   => false,
 	);
 }
 
