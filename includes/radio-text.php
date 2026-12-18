@@ -77,7 +77,7 @@ function register_radio_text_meta(): void {
 	);
 	$hide = static function ( \WP_REST_Response $response ): \WP_REST_Response {
 		$data = $response->get_data();
-		if ( ! speech_text_box_enabled() && is_array( $data['meta'] ?? null ) ) {
+		if ( isset( $data['meta'][ SPEECH_TEXT_META ] ) && ! speech_text_box_enabled() ) {
 			unset( $data['meta'][ SPEECH_TEXT_META ], $data['meta'][ BREAKING_META ] );
 			$response->set_data( $data );
 		}
@@ -188,9 +188,9 @@ function radio_text_get( \WP_REST_Request $request ): array|\WP_Error {
  *
  * A text is refused when Babbel's text is no longer the one the editor started
  * from, and when the story has been recorded: the newsreader changes that text
- * in Knabbel and records it again. The write sends the revision of the read,
- * so Babbel refuses it when Knabbel changed the story in between; a Babbel
- * without revisions writes regardless.
+ * in Knabbel and records it again. A text write sends the revision of the
+ * read, so Babbel refuses it when Knabbel changed the story in between; a
+ * Babbel without revisions writes regardless. A breaking-only write sends no revision.
  *
  * @since 2.4.0
  * @param \WP_REST_Request $request The request.
@@ -224,7 +224,7 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	}
 
 	if ( array() !== $fields ) {
-		$result = babbel_update_story( $story['story_id'], $fields, $story['revision'] );
+		$result = babbel_update_story( $story['story_id'], $fields, isset( $fields['text'] ) ? $story['revision'] : null );
 		if ( 'story.modified' === ( $result['code'] ?? '' ) ) {
 			return radio_text_conflict();
 		}

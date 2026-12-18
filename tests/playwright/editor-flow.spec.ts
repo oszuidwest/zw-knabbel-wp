@@ -55,24 +55,6 @@ function radioTextField(box: Locator): Locator {
     return box.getByLabel('Text for the newsreader');
 }
 
-/** Save the text as a colleague in another window would, straight to the API. */
-async function saveAsColleague(
-    page: Page,
-    postID: number,
-    text: string,
-    base: string,
-): Promise<void> {
-    await page.evaluate(
-        ({ id, text, base }) =>
-            window.wp.apiFetch({
-                path: `/knabbel/v1/posts/${id}/radio-text`,
-                method: 'PUT',
-                data: { text, base_text: base },
-            }),
-        { id: postID, text, base },
-    );
-}
-
 function syncNotices(page: Page): { inline: Locator; top: Locator } {
     return {
         inline: page.locator('.knabbel-sync-notice'),
@@ -298,14 +280,9 @@ test.describe
         test('de Radionieuws-regel staat alleen bij berichten', async ({
             page,
         }) => {
-            await page.goto('/wp-admin/post-new.php?post_type=page');
-            await page.waitForFunction(() =>
-                window.wp?.data?.select('core/editor')?.getCurrentPostId(),
-            );
+            await openEditor(page, undefined, 'page');
             await openSidebar(page);
             // Wait for core's Summary rows first.
-            // Not by role: a welcome guide can hide the sidebar from the
-            // accessibility tree, which would make this pass without checking.
             const summary = page.locator('.editor-post-summary');
             await expect(
                 summary.getByText('Status', { exact: true }),
@@ -352,10 +329,7 @@ test.describe
             );
 
             // Only posts get the box.
-            await page.goto('/wp-admin/post-new.php?post_type=page');
-            await page.waitForFunction(() =>
-                window.wp?.data?.select('core/editor')?.getCurrentPostId(),
-            );
+            await openEditor(page, undefined, 'page');
             await expect(radioNewsBox(page)).toHaveCount(0);
         });
 
@@ -399,7 +373,16 @@ test.describe
             const mine = 'Mijn versie, getypt terwijl een collega opslaat.';
 
             await textarea.fill(mine);
-            await saveAsColleague(page, postID, colleague, opened);
+            // A colleague in another window saves straight to the API.
+            await page.evaluate(
+                ({ id, text, base }) =>
+                    window.wp.apiFetch({
+                        path: `/knabbel/v1/posts/${id}/radio-text`,
+                        method: 'PUT',
+                        data: { text, base_text: base },
+                    }),
+                { id: postID, text: colleague, base: opened },
+            );
             await box.getByRole('button', { name: 'Save text' }).click();
             await expect(box).toContainText(
                 'The text was changed in the meantime.',

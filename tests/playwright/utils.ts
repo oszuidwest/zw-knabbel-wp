@@ -87,14 +87,18 @@ declare global {
 }
 
 /**
- * Open a post, or a new one without an ID, in the block editor and wait until
- * it is ready.
+ * Open a post, or a new one of a post type without an ID, in the block editor
+ * and wait until it is ready.
  */
-export async function openEditor(page: Page, postID?: number): Promise<void> {
+export async function openEditor(
+    page: Page,
+    postID?: number,
+    postType = 'post',
+): Promise<void> {
     await page.goto(
         postID
             ? `/wp-admin/post.php?post=${postID}&action=edit`
-            : '/wp-admin/post-new.php',
+            : `/wp-admin/post-new.php?post_type=${postType}`,
     );
     await page.waitForFunction(() =>
         window.wp?.data?.select('core/editor')?.getCurrentPostId(),

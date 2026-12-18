@@ -7,7 +7,6 @@
     const {
         createElement: el,
         createPortal,
-        useCallback,
         useEffect,
         useMemo,
         useState,
@@ -65,14 +64,14 @@
             return () => window.removeEventListener('beforeunload', warn);
         }, [dirty]);
 
-        const load = useCallback(async () => {
+        const load = async () => {
             setFailure(null);
             try {
                 setStory((await apiFetch({ path })).story);
             } catch (err) {
-                setFailure({ message: err.message });
+                setFailure(err);
             }
-        }, [path]);
+        };
         // The box shows the loading state until the story is read again, so nothing is typed over the old one.
         const reload = () => {
             setDraft(null);
@@ -90,7 +89,7 @@
                 setStory(undefined);
             }
             load();
-        }, [syncPending, load]);
+        }, [syncPending]);
 
         const save = async (fields) => {
             setBusy(true);
@@ -108,10 +107,7 @@
                 if (err.code === 'knabbel_radio_text_recorded') {
                     setStory({ ...story, has_audio: true });
                 } else {
-                    setFailure({
-                        message: err.message,
-                        refused: err.data?.status === 409,
-                    });
+                    setFailure(err);
                 }
             } finally {
                 setBusy(false);
@@ -127,7 +123,7 @@
                     isDismissible: false,
                     // Reloading drops the typing, so it is offered only when the typing cannot be saved as it is.
                     actions:
-                        draft && !failure.refused
+                        draft && failure.data?.status !== 409
                             ? []
                             : [{ label: t.reload, onClick: reload }],
                 },

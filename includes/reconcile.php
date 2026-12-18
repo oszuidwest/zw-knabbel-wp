@@ -236,7 +236,7 @@ function remove_story( int $post_id, ?\WP_Post $post, array $state, ?array $stor
 }
 
 /**
- * Generates the speech text and creates the story of a post.
+ * Creates the story of a post, from the editor's speech text or a generated one.
  *
  * @since 2.2.0
  * @since 2.4.0 Uses the speech text and breaking flag the editor wrote before the story existed.
@@ -256,8 +256,7 @@ function create_story( \WP_Post $post, array $state ): void {
 	);
 	save_story_state( $post_id, $state );
 
-	$article = wp_strip_all_tags( $post->post_content );
-	// A text the editor wrote goes as it is; only without one is a text generated.
+	$article   = wp_strip_all_tags( $post->post_content );
 	$text      = trim( (string) get_post_meta( $post_id, SPEECH_TEXT_META, true ) );
 	$generated = '' === $text ? ai_generate_content( $article, $post_id ) : null;
 
@@ -284,8 +283,8 @@ function create_story( \WP_Post $post, array $state ): void {
 	// A text written by hand has no AI original to compare with.
 	$metadata = array( 'wordpress_id' => $post_id );
 	if ( null !== $generated ) {
-		$text     = $generated['text'];
-		$metadata = $metadata + array(
+		$text      = $generated['text'];
+		$metadata += array(
 			'original_speech_text' => $text,
 			'generation'           => $generated['generation'],
 		);

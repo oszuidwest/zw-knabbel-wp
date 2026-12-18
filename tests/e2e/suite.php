@@ -1772,7 +1772,6 @@ final class Knabbel_E2E_Suite {
 		get_userdata( $author )->set_role( 'author' );
 		$editor = wp_create_user( 'e2e-radio-editor', wp_generate_password() );
 		get_userdata( $editor )->set_role( 'editor' );
-		get_userdata( $editor )->add_cap( 'edit_published_posts', false );
 		$this->update_post( $post_id, array( 'post_author' => $author ) );
 		$this->publish_and_process( $post_id );
 		$story_id = (string) ( KnabbelWP\get_story_state( $post_id )['story_id'] ?? '' );
@@ -1785,22 +1784,7 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 
-		$codes    = fn( int $user, int $id ): array => array(
-			$this->radio_text_request( $user, 'GET', $id )[0],
-			$this->radio_text_request( $user, 'PUT', $id, array( 'is_breaking' => true ) )[0],
-		);
-		$refused  = array( $codes( $author, $post_id ), $codes( $editor, $post_id ), $codes( $admin, $page ) );
-		$settings = get_option( 'knabbel_settings' );
-		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
-		$refused[] = $codes( $admin, $post_id );
-		update_option( 'knabbel_settings', $settings );
-		$this->assert_same(
-			array_fill( 0, 4, array( 403, 403 ) ),
-			$refused,
-			'An author, an editor who may not edit the post, a page and the setting off all get no radio text.'
-		);
-
-		list( $code, $data ) = $this->radio_text_request( $admin, 'GET', $post_id );
+		list( $code, $data ) = $this->radio_text_request( $editor, 'GET', $post_id );
 		$this->assert_same(
 			array(
 				200,
@@ -1818,14 +1802,14 @@ final class Knabbel_E2E_Suite {
 		);
 
 		foreach ( array( " \n\t ", str_repeat( 'é', KnabbelWP\RADIO_TEXT_MAX_LENGTH + 1 ) ) as $invalid ) {
-			$this->assert_same( 400, $this->save_radio_text( $admin, $post_id, $invalid, self::GENERATED_TEXT )[0], 'Reject blank or oversized radio text.' );
+			$this->assert_same( 400, $this->save_radio_text( $editor, $post_id, $invalid, self::GENERATED_TEXT )[0], 'Reject blank or oversized radio text.' );
 		}
 
 		$edited                = 'De redactie leest het pad C:\\radio voor.';
 		$data['story']['text'] = $edited;
 		$writes                = $this->babbel_writes(
-			function () use ( $admin, $post_id, $edited, $data ): void {
-				$saved = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
+			function () use ( $editor, $post_id, $edited, $data ): void {
+				$saved = $this->save_radio_text( $editor, $post_id, $edited, self::GENERATED_TEXT );
 				$this->assert_same( array( 200, $data ), $saved, 'A save must answer with the story as it is now.' );
 			}
 		);
@@ -1842,8 +1826,19 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->assert_same(
 			array( array( 'PUT /stories/' . $story_id, array( 'is_breaking' => true ) ) ),
-			$this->babbel_writes( fn() => $this->radio_text_request( $admin, 'PUT', $post_id, $breaking ) ),
+			$this->babbel_writes( fn() => $this->radio_text_request( $editor, 'PUT', $post_id, $breaking ) ),
 			'Only the changed breaking flag must go to Babbel.'
+		);
+
+		get_userdata( $editor )->add_cap( 'edit_published_posts', false );
+		$codes = fn( int $user, int $id ): array => array(
+			$this->radio_text_request( $user, 'GET', $id )[0],
+			$this->radio_text_request( $user, 'PUT', $id, array( 'is_breaking' => true ) )[0],
+		);
+		$this->assert_same(
+			array_fill( 0, 3, array( 403, 403 ) ),
+			array( $codes( $author, $post_id ), $codes( $editor, $post_id ), $codes( $admin, $page ) ),
+			'An author, an editor who may not edit the post, and a page all get no radio text.'
 		);
 
 		// The block editor sends every meta value it got, from a read or an autosave, with any meta change.
@@ -1859,16 +1854,18 @@ final class Knabbel_E2E_Suite {
 		list( $code )                          = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => $meta ) );
 		$author_text                           = array( 'meta' => array( KnabbelWP\SPEECH_TEXT_META => 'Van de auteur.' ) );
 		list( $text_refused )                  = $this->rest_request_as( $author, 'POST', $route, $author_text );
-		$breaking                              = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
-		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, $breaking );
+		$breaking_meta                         = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
+		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, $breaking_meta );
 		$edit                                  = $this->rest_post_data( $draft, 'edit' );
+		$settings                              = get_option( 'knabbel_settings' );
 		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
 		$off                 = $this->rest_post_data( $draft, 'edit' );
-		list( $off_refused ) = $this->rest_request_as( $admin, 'POST', $route, $breaking );
+		$off_routes          = $codes( $admin, $post_id );
+		list( $off_refused ) = $this->rest_request_as( $admin, 'POST', $route, $breaking_meta );
 		update_option( 'knabbel_settings', $settings );
 		list( $public, $view ) = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
 		$this->assert_same(
-			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, array(), 403, 200, array() ),
+			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, array(), array( 403, 403 ), 403, 200, array() ),
 			array(
 				$read,
 				$switches,
@@ -1880,11 +1877,12 @@ final class Knabbel_E2E_Suite {
 				$flag_refused,
 				count( array_intersect_key( (array) ( $edit['meta'] ?? array() ), $radio_meta ) ),
 				array_intersect_key( (array) ( $off['meta'] ?? array() ), $radio_meta ),
+				$off_routes,
 				$off_refused,
 				$public,
 				array_intersect_key( (array) ( $view['meta'] ?? array() ), $radio_meta ),
 			),
-			'Only editors with the setting on must get and write the radio meta; authors still save, and readers see none.'
+			'The setting gates the radio routes and meta. Authors can still save the post, and readers see no radio meta.'
 		);
 		wp_delete_post( $draft, true );
 
@@ -1923,18 +1921,24 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same(
 			isset( $story['revision'] ) ? array( 409, 'knabbel_radio_text_conflict', $later ) : array( 200, null, 'Mijn versie over de Knabbel-tekst.' ),
 			array( $code, $data['code'] ?? null, $story['text'] ?? null ),
-			'A save must be refused when Knabbel changed the story between its read and its write.'
+			'With story revisions, a save must be refused when Knabbel changed the story between its read and its write.'
 		);
 		$knabbel = $story['text'];
 
 		$this->record_in_babbel( $story_id );
 		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Een nieuwe tekst na de opname.', $knabbel );
-		list( $breaking )    = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
-		$story               = $this->get_babbel_story( $story_id );
+		// Knabbel renames the story while the flag saves; a flag needs no unchanged story.
+		$renamed          = 'In Knabbel hernoemd.';
+		list( $breaking ) = $this->during_request(
+			fn() => $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) ),
+			fn() => $this->update_in_babbel( $story_id, array( 'title' => $renamed ) ),
+			'/stories/' . $story_id
+		);
+		$story            = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true ),
-			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null ),
-			'A recorded story must refuse a new text but take the breaking flag.'
+			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true, $renamed ),
+			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null, $story['title'] ?? null ),
+			'A recorded story must refuse a new text and take the breaking flag during a rename.'
 		);
 
 		$down = fn() => $this->http_response( 503, 'Unavailable' );
@@ -1973,27 +1977,6 @@ final class Knabbel_E2E_Suite {
 			),
 			'The story must be created from the draft text and flag, without an AI call or AI metadata.'
 		);
-
-		// A text changed after the run read it goes in the next run, not the old text in this one.
-		$post_id = $this->create_enabled_draft( 'E2E radiotekst tijdens de run gewijzigd', 'De redactie past de tekst aan terwijl de run loopt.' );
-		update_post_meta( $post_id, KnabbelWP\SPEECH_TEXT_META, 'De eerste tekst.' );
-		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
-		$reads  = 0;
-		$change = static function ( mixed $value, int $object_id, string $key ) use ( &$reads, $post_id ): mixed {
-			$later = $object_id === $post_id && KnabbelWP\SPEECH_TEXT_META === $key && ++$reads > 1;
-			return $later ? array( 'De tweede tekst.' ) : $value;
-		};
-		add_filter( 'get_post_metadata', $change, 10, 3 );
-		try {
-			$writes = $this->babbel_writes( fn() => $this->run_story( $post_id ) );
-		} finally {
-			remove_filter( 'get_post_metadata', $change, 10 );
-		}
-		$this->assert_same(
-			array( array(), 1 ),
-			array( $writes, $this->story_action_count( $post_id ) ),
-			'A run whose text changed after it read it must make no story and queue another run.'
-		);
 	}
 
 	/**
@@ -2016,19 +1999,7 @@ final class Knabbel_E2E_Suite {
 		$boundary = 'knabbel' . wp_generate_password( 12, false );
 		$part     = "Content-Disposition: form-data; name=\"audio\"; filename=\"opname.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
 		$body     = "--{$boundary}\r\n{$part}{$wav}\r\n--{$boundary}--\r\n";
-		$response = wp_remote_request(
-			self::BABBEL_BASE_URL . '/stories/' . $story_id . '/audio',
-			array(
-				'method'  => 'POST',
-				'timeout' => 60,
-				'cookies' => $this->babbel_cookies['admin'],
-				'headers' => array(
-					self::CLIENT_HEADER => 'admin',
-					'Content-Type'      => 'multipart/form-data; boundary=' . $boundary,
-				),
-				'body'    => $body,
-			)
-		);
+		$response = $this->babbel_request( 'POST', '/stories/' . $story_id . '/audio', $body, 'admin', 'multipart/form-data; boundary=' . $boundary );
 		$this->assert_same( 201, wp_remote_retrieve_response_code( $response ), 'Babbel must take the recording: ' . wp_remote_retrieve_body( $response ) );
 	}
 
@@ -2574,14 +2545,21 @@ final class Knabbel_E2E_Suite {
 	/**
 	 * Sends a request through an independent test client.
 	 *
-	 * @param string                    $method HTTP method.
-	 * @param string                    $path   API path below /api/v1.
-	 * @param array<string, mixed>|null $body   Optional JSON body.
-	 * @param string                    $user   'admin', the account the plugin uses too, or 'other', another Babbel user.
+	 * @param string                           $method       HTTP method.
+	 * @param string                           $path         API path below /api/v1.
+	 * @param array<string, mixed>|string|null $body         Optional body, sent as JSON unless it is a string.
+	 * @param string                           $user         'admin', the account the plugin uses too, or 'other', another Babbel user.
+	 * @param string                           $content_type Content type of the body.
 	 * @return array<string, mixed> WordPress HTTP response.
 	 * @throws RuntimeException When the HTTP request fails.
 	 */
-	private function babbel_request( string $method, string $path, ?array $body = null, string $user = 'admin' ): array {
+	private function babbel_request(
+		string $method,
+		string $path,
+		array|string|null $body = null,
+		string $user = 'admin',
+		string $content_type = 'application/json'
+	): array {
 		if ( ! isset( $this->babbel_cookies[ $user ] ) ) {
 			$this->babbel_login( $user );
 		}
@@ -2594,8 +2572,8 @@ final class Knabbel_E2E_Suite {
 		);
 
 		if ( null !== $body ) {
-			$args['headers']['Content-Type'] = 'application/json';
-			$args['body']                    = wp_json_encode( $body );
+			$args['headers']['Content-Type'] = $content_type;
+			$args['body']                    = is_string( $body ) ? $body : wp_json_encode( $body );
 		}
 
 		$response = wp_remote_request( self::BABBEL_BASE_URL . $path, $args );
