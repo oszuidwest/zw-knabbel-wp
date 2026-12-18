@@ -3,7 +3,7 @@
  * and the Radio News meta box when the speech text setting adds one. Strings
  * come from includes/admin/block-editor.php.
  */
-(({ apiFetch, components, coreData, data, editor, element, plugins }) => {
+(({ apiFetch, components, coreData, data, editor, element, i18n, plugins }) => {
     const {
         createElement: el,
         createPortal,
@@ -55,14 +55,15 @@
         const [busy, setBusy] = useState(false);
         const [failure, setFailure] = useState(null);
 
+        const dirty = draft !== null;
         useEffect(() => {
-            if (!draft) {
+            if (!dirty) {
                 return undefined;
             }
             const warn = (event) => event.preventDefault();
             window.addEventListener('beforeunload', warn);
             return () => window.removeEventListener('beforeunload', warn);
-        }, [draft]);
+        }, [dirty]);
 
         const load = useCallback(async () => {
             setFailure(null);
@@ -140,6 +141,7 @@
         const value = story
             ? (draft?.value ?? story.text)
             : (meta?.[TEXT_META] ?? '');
+        const count = words(value);
         // The draft fields wait while the post saves or a run runs: either can make the story.
         const waiting = syncPending || postSaving;
         const locked = busy || (story ? !live : waiting);
@@ -153,9 +155,7 @@
             disabled: locked,
             readOnly: recorded,
             help: [
-                t.words
-                    .replace('%1$d', String(words(value)))
-                    .replace('%2$d', String(text.wordLimit)),
+                i18n.sprintf(t.words, count, text.wordLimit),
                 !story && (syncPending ? t.creating : t.prepared),
                 draft && t.unsaved,
             ]
@@ -178,7 +178,7 @@
             components.Flex,
             { direction: 'column', gap: 4 },
             story &&
-                el('p', null, t.babbelStatus.replace('%s', storyLabel(story))),
+                el('p', null, i18n.sprintf(t.babbelStatus, storyLabel(story))),
             failureNotice,
             story?.deleted &&
                 el(
@@ -205,11 +205,7 @@
                     {
                         __next40pxDefaultSize: true,
                         variant: 'primary',
-                        disabled:
-                            busy ||
-                            recorded ||
-                            !draft ||
-                            words(draft.value) === 0,
+                        disabled: busy || recorded || !draft || count === 0,
                         onClick: () =>
                             save({ text: draft.value, base_text: draft.base }),
                     },
