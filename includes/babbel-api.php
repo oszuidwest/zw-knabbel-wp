@@ -446,10 +446,9 @@ function babbel_test_connection(): array {
  * @since 2.1.0 Reports a story deleted in Babbel.
  * @since 2.2.0 Reports whether trying again can help and the Babbel error code instead of a deleted flag.
  * @since 2.4.0 Also sends the speech text and breaking flag, and writes only over a given revision.
- * @param string                                                                                                           $story_id   The Babbel story ID.
- * @param array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool} $story_data The story data to update.
- * @param int|null                                                                                                         $revision   Revision to require,
- *                                                                                                                                     or null for none.
+ * @param string               $story_id   The Babbel story ID.
+ * @param array<string, mixed> $story_data The story data to update.
+ * @param int|null             $revision   The revision the story must still have, or null to write regardless.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
  *                                                                                trying again can help and the Babbel error code.
  *

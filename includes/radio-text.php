@@ -21,8 +21,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const SPEECH_TEXT_META = '_zw_knabbel_speech_text';
 const BREAKING_META    = '_zw_knabbel_breaking';
-// Who may write the radio text of a story in Babbel: editors and administrators.
-const RADIO_TEXT_CAP = 'edit_others_posts';
 // Generous for a radio item; it keeps a pasted article out of Babbel.
 const RADIO_TEXT_MAX_LENGTH = 5000;
 
@@ -34,7 +32,8 @@ const RADIO_TEXT_MAX_LENGTH = 5000;
  * @return bool True when the setting is on and the user may edit the text.
  */
 function speech_text_box_enabled(): bool {
-	return get_plugin_settings()['speech_text_box'] && current_user_can( RADIO_TEXT_CAP );
+	// Editors and administrators.
+	return get_plugin_settings()['speech_text_box'] && current_user_can( 'edit_others_posts' );
 }
 
 /**
