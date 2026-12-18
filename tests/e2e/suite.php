@@ -1151,7 +1151,7 @@ final class Knabbel_E2E_Suite {
 		update_post_meta( $post_id, KnabbelWP\SPEECH_TEXT_META, 'Een tekst die nooit uitgaat.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 		$to_draft = fn() => $this->update_post( $post_id, array( 'post_status' => 'draft' ) );
-		$this->during_request( $post_id, $to_draft, 'filter[external_id]' );
+		$this->during_request( fn() => $this->run_story( $post_id ), $to_draft, 'filter[external_id]' );
 		$this->assert_same(
 			array( array(), 0, 0 ),
 			array( KnabbelWP\get_story_state( $post_id ), $this->count_babbel_stories_by_title( $title ), $this->story_action_count( $post_id ) ),
@@ -1217,20 +1217,20 @@ final class Knabbel_E2E_Suite {
 		$post_id = $this->create_enabled_draft( $title, 'Een redacteur past dit artikel aan terwijl de spreektekst wordt gemaakt.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 
-		$this->during_request( $post_id, fn() => $edit( $post_id ) );
+		$this->during_request( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
 
 		return $post_id;
 	}
 
 	/**
-	 * Runs a post's story run and an action during its first request to a URL, by default the AI provider's.
+	 * Runs a callback and an action during its first request to a URL, by default the AI provider's.
 	 *
-	 * @param int      $post_id  Post ID.
+	 * @param callable $callback What makes the request, such as a story run.
 	 * @param callable $during   The action to take while the request runs.
 	 * @param string   $url_part A part of the URL to wait for.
 	 */
-	private function during_request( int $post_id, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): void {
+	private function during_request( callable $callback, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): void {
 		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during, $url_part ): false|array|WP_Error {
 			if ( str_contains( $url, $url_part ) ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
@@ -1240,7 +1240,7 @@ final class Knabbel_E2E_Suite {
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			$this->run_story( $post_id );
+			$callback();
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
@@ -1913,22 +1913,15 @@ final class Knabbel_E2E_Suite {
 			'A save from an older text must be refused and leave Babbel alone.'
 		);
 
-		// Knabbel changes the text between the save's read and its write.
-		$url     = self::BABBEL_BASE_URL . '/stories/' . $story_id;
-		$later   = 'Tijdens het opslaan in Knabbel aangepast.';
-		$between = function ( false|array|WP_Error $pre, array $args, string $request_url ) use ( &$between, $url, $story_id, $later ): false|array|WP_Error {
-			if ( $url === $request_url && 'PUT' === ( $args['method'] ?? '' ) && empty( $args['headers'][ self::CLIENT_HEADER ] ) ) {
-				remove_filter( 'pre_http_request', $between, 5 );
-				$this->update_in_babbel( $story_id, array( 'text' => $later ) );
-			}
-			return $pre;
-		};
-		add_filter( 'pre_http_request', $between, 5, 3 );
-		try {
-			list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel );
-		} finally {
-			remove_filter( 'pre_http_request', $between, 5 );
-		}
+		// Knabbel changes the text between the save's read and its write, the save's only request to this URL.
+		$later = 'Tijdens het opslaan in Knabbel aangepast.';
+		$this->during_request(
+			function () use ( &$code, &$data, $admin, $post_id, $knabbel ): void {
+				list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel );
+			},
+			fn() => $this->update_in_babbel( $story_id, array( 'text' => $later ) ),
+			'/stories/' . $story_id
+		);
 		$story = $this->get_babbel_story( $story_id );
 		// A Babbel before story revisions takes the write regardless.
 		$this->assert_same(
