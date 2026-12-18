@@ -1229,8 +1229,9 @@ final class Knabbel_E2E_Suite {
 	 * @param callable $callback What makes the request, such as a story run.
 	 * @param callable $during   The action to take while the request runs.
 	 * @param string   $url_part A part of the URL to wait for.
+	 * @return mixed What the callback returns.
 	 */
-	private function during_request( callable $callback, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): void {
+	private function during_request( callable $callback, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): mixed {
 		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during, $url_part ): false|array|WP_Error {
 			if ( str_contains( $url, $url_part ) ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
@@ -1240,7 +1241,7 @@ final class Knabbel_E2E_Suite {
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			$callback();
+			return $callback();
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
@@ -1820,17 +1821,18 @@ final class Knabbel_E2E_Suite {
 			$this->assert_same( 400, $this->save_radio_text( $admin, $post_id, $invalid, self::GENERATED_TEXT )[0], 'Reject blank or oversized radio text.' );
 		}
 
-		$edited = 'De redactie leest het pad C:\\radio voor.';
-		$saved  = array();
+		$edited                = 'De redactie leest het pad C:\\radio voor.';
+		$data['story']['text'] = $edited;
+		$saved                 = array();
 		$this->assert_same(
-			array( array( array( 'PUT /stories/' . $story_id, array( 'text' => $edited ) ) ), $edited, 0 ),
+			array( array( array( 'PUT /stories/' . $story_id, array( 'text' => $edited ) ) ), array( 200, $data ), 0 ),
 			array(
 				$this->babbel_writes(
 					function () use ( $admin, $post_id, $edited, &$saved ): void {
 						$saved = $this->save_radio_text( $admin, $post_id, $edited, self::GENERATED_TEXT );
 					}
 				),
-				$saved[1]['story']['text'] ?? null,
+				$saved,
 				$this->story_action_count( $post_id ),
 			),
 			'A save must send only the edited text to Babbel at once, without a run, and answer with the story as it is now.'
@@ -1912,14 +1914,13 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// Knabbel changes the text between the save's read and its write, the save's only request to this URL.
-		$later = 'Tijdens het opslaan in Knabbel aangepast.';
-		$this->during_request(
-			function () use ( &$code, &$data, $admin, $post_id, $knabbel ): void {
-				list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel );
-			},
+		$later               = 'Tijdens het opslaan in Knabbel aangepast.';
+		list( $code, $data ) = $this->during_request(
+			fn() => $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel ),
 			fn() => $this->update_in_babbel( $story_id, array( 'text' => $later ) ),
 			'/stories/' . $story_id
 		);
+
 		$story = $this->get_babbel_story( $story_id );
 		// A Babbel before story revisions takes the write regardless.
 		$this->assert_same(
