@@ -76,8 +76,7 @@ function comparison_edit_fraction( string $from, string $to ): float {
 	};
 	$a     = $split( $from );
 	$b     = $split( $to );
-	$n     = max( count( $a ), count( $b ) );
-	if ( 0 === $n ) {
+	if ( $a === $b ) {
 		return 0.0;
 	}
 
@@ -115,6 +114,7 @@ function comparison_edit_fraction( string $from, string $to ): float {
 			$ranges[] = array( $best_a + $size, $a_high, $best_b + $size, $b_high );
 		}
 	}
+	$n = max( count( $a ), count( $b ) );
 	return ( $n - $matched ) / $n;
 }
 
@@ -148,7 +148,7 @@ function comparison_compare( ?string $ai_text, string $text ): array {
  * Counts the stories per status.
  *
  * @since 2.4.0
- * @param list<array{status: string}> $rows Rated stories.
+ * @param array<int, array{status: string}> $rows Rated stories.
  * @return array<string, int> Count per status, plus all.
  */
 function comparison_counts( array $rows ): array {
@@ -178,6 +178,7 @@ function comparison_stories(): array|\WP_Error {
 	$since     = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
 	$stories   = array();
 	$truncated = false;
+	$limit     = 100;
 	for ( $page_number = 0; ; ++$page_number ) {
 		if ( COMPARISON_MAX_PAGES === $page_number ) {
 			$truncated = true;
@@ -190,8 +191,8 @@ function comparison_stories(): array|\WP_Error {
 				'filter[created_at][gte]'   => $since,
 				'sort'                      => '-created_at',
 				'fields'                    => 'title,text,status,external_id,external_url,audio_file,created_at,metadata',
-				'limit'                     => 100,
-				'offset'                    => $page_number * 100,
+				'limit'                     => $limit,
+				'offset'                    => $page_number * $limit,
 			)
 		);
 		if ( is_wp_error( $page ) ) {
@@ -220,7 +221,7 @@ function comparison_stories(): array|\WP_Error {
 				'created_at' => is_string( $story['created_at'] ?? null ) ? $story['created_at'] : '',
 			) + comparison_compare( $ai, $story['text'] );
 		}
-		if ( count( $page ) < 100 ) {
+		if ( count( $page ) < $limit ) {
 			break;
 		}
 	}
