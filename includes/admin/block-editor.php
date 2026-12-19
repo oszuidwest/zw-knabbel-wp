@@ -98,17 +98,27 @@ function block_editor_enqueue_assets(): void {
 			'save'         => __( 'Save text', 'zw-knabbel-wp' ),
 			'unsaved'      => __( 'The text has changes that are not saved.', 'zw-knabbel-wp' ),
 			'breaking'     => __( 'Breaking news', 'zw-knabbel-wp' ),
-			'statusLabels' => array(
-				'draft'    => __( 'Draft', 'zw-knabbel-wp' ),
-				'recorded' => __( 'Recorded', 'zw-knabbel-wp' ),
-				'active'   => __( 'Active', 'zw-knabbel-wp' ),
-				'expired'  => __( 'Expired', 'zw-knabbel-wp' ),
-				'deleted'  => __( 'Deleted', 'zw-knabbel-wp' ),
-			),
+			'statusLabels' => story_state_labels(),
 			'deleted'      => __( 'The story is deleted in Babbel. Editing resumes once it is restored.', 'zw-knabbel-wp' ),
 			'recorded'     => __( 'This story has been recorded. Change its text in Knabbel.', 'zw-knabbel-wp' ),
 			'reload'       => __( 'Reload', 'zw-knabbel-wp' ),
 		);
 	}
 	wp_localize_script( 'zw-knabbel-wp-block-editor', 'knabbelBlockEditor', $strings );
+}
+
+/**
+ * Returns the labels of a story's state in Babbel, for the meta box and the comparison page.
+ *
+ * @since 2.4.0
+ * @return array<string, string> Label per state.
+ */
+function story_state_labels(): array {
+	return array(
+		'draft'    => __( 'Draft', 'zw-knabbel-wp' ),
+		'recorded' => __( 'Recorded', 'zw-knabbel-wp' ),
+		'active'   => __( 'Active', 'zw-knabbel-wp' ),
+		'expired'  => __( 'Expired', 'zw-knabbel-wp' ),
+		'deleted'  => __( 'Deleted', 'zw-knabbel-wp' ),
+	);
 }
