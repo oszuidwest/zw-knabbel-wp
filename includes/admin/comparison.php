@@ -368,9 +368,8 @@ function comparison_render_story( array $rows, int $post_id ): void {
 	}
 	echo '</p>';
 
-	$found = array_filter( $rows, static fn( array $row ): bool => $row['post_id'] === $post_id );
-	$row   = reset( $found );
-	if ( false === $row ) {
+	$row = array_find( $rows, static fn( array $row ): bool => $row['post_id'] === $post_id );
+	if ( null === $row ) {
 		/* translators: %d: number of days */
 		$message = sprintf( __( 'This post has no radio story in Babbel from the last %d days.', 'zw-knabbel-wp' ), COMPARISON_DAYS );
 		echo '<p>' . esc_html( $message ) . '</p>';
