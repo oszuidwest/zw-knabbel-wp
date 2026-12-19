@@ -19,15 +19,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 			throw new RuntimeException( $message );
 		}
 	};
-	// Ten distinct words, so a changed word never matches elsewhere.
-	$ten     = 'een twee drie vier vijf zes zeven acht negen tien';
-	$replace = static function ( string $text, int $count ): string {
-		$words = explode( ' ', $text );
-		for ( $i = 0; $i < $count; $i++ ) {
-			$words[ $i ] = 'nieuw' . $i;
-		}
-		return implode( ' ', $words );
-	};
+	$ten    = 'een twee drie vier vijf zes zeven acht negen tien';
 
 	$ensure( 0.0 === KnabbelWP\comparison_edit_fraction( $ten, $ten ), 'The same text has no words changed.' );
 	$spaced = "  een twee\ndrie vier\u{00A0}vijf zes zeven acht negen tien ";
@@ -43,11 +35,11 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 	$ensure( 0.5 === KnabbelWP\comparison_edit_fraction( 'de de de', 'de en de de' ), 'Words must match as babbel-analyse matches them.' );
 
 	// The thresholds of the babbel-analyse report, both inclusive.
-	$twenty = $ten . ' ' . str_replace( ' ', 'x ', $ten ) . 'x';
-	$ensure( 'unchanged' === KnabbelWP\comparison_compare( $twenty, $replace( $twenty, 1 ) )['status'], 'One word in twenty (5%) is still unchanged.' );
-	$ensure( 'edited' === KnabbelWP\comparison_compare( $ten, $replace( $ten, 1 ) )['status'], 'One word in ten (10%) is edited.' );
-	$ensure( 'edited' === KnabbelWP\comparison_compare( $ten, $replace( $ten, 4 ) )['status'], 'Four words in ten (40%) is still edited.' );
-	$ensure( 'rewritten' === KnabbelWP\comparison_compare( $ten, $replace( $ten, 5 ) )['status'], 'Half the words changed is rewritten.' );
+	$words = static fn( int $count ): string => implode( ' ', range( 1, $count ) );
+	$ensure( 'unchanged' === KnabbelWP\comparison_compare( $words( 20 ), $words( 19 ) )['status'], 'One word in twenty (5%) is still unchanged.' );
+	$ensure( 'edited' === KnabbelWP\comparison_compare( $words( 10 ), $words( 9 ) )['status'], 'One word in ten (10%) is edited.' );
+	$ensure( 'edited' === KnabbelWP\comparison_compare( $words( 10 ), $words( 6 ) )['status'], 'Four words in ten (40%) is still edited.' );
+	$ensure( 'rewritten' === KnabbelWP\comparison_compare( $words( 10 ), $words( 5 ) )['status'], 'Half the words changed is rewritten.' );
 	$ensure(
 		array(
 			'status'   => 'no_ai',
