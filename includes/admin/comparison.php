@@ -175,15 +175,12 @@ function comparison_stories(): array|\WP_Error {
 		return $cached;
 	}
 
-	$since     = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
-	$stories   = array();
-	$truncated = false;
+	$since   = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
+	$stories = array();
+	// Only a short page shows that the list reached its end.
+	$truncated = true;
 	$limit     = 100;
-	for ( $page_number = 0; ; ++$page_number ) {
-		if ( COMPARISON_MAX_PAGES === $page_number ) {
-			$truncated = true;
-			break;
-		}
+	for ( $page_number = 0; $page_number < COMPARISON_MAX_PAGES; ++$page_number ) {
 		$page = babbel_list(
 			'/stories',
 			array(
@@ -205,7 +202,6 @@ function comparison_stories(): array|\WP_Error {
 				continue;
 			}
 			if ( COMPARISON_MAX_STORIES === count( $stories ) ) {
-				$truncated = true;
 				break 2;
 			}
 			$ai        = $story['metadata']['original_speech_text'] ?? null;
@@ -222,6 +218,7 @@ function comparison_stories(): array|\WP_Error {
 			) + comparison_compare( $ai, $story['text'] );
 		}
 		if ( count( $page ) < $limit ) {
+			$truncated = false;
 			break;
 		}
 	}
