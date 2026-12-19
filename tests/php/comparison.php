@@ -33,7 +33,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 	$spaced = "  een twee\ndrie vier\u{00A0}vijf zes zeven acht negen tien ";
 	$ensure( 0.0 === KnabbelWP\comparison_edit_fraction( $ten, $spaced ), 'Whitespace, a non-breaking space too, is not a change.' );
 	$ensure( 0.0 === KnabbelWP\comparison_edit_fraction( '', '' ), 'Two empty texts have no words changed.' );
-	$ensure( 0.2 === KnabbelWP\comparison_edit_fraction( $ten, $replace( $ten, 2 ) ), 'Two of ten words replaced is a fifth.' );
+	$ensure( 0.2 === KnabbelWP\comparison_edit_fraction( 'een twee drie vier vijf', 'een zes drie vier vijf' ), 'Words before the longest block count too.' );
 	$ensure( 1.0 === KnabbelWP\comparison_edit_fraction( $ten, 'iets heel anders' ), 'No word in common is everything changed.' );
 	$ensure( 0.2 === KnabbelWP\comparison_edit_fraction( 'een twee drie vier', 'een twee extra drie vier' ), 'Added words count over the longer text.' );
 	$ensure( 0.5 === KnabbelWP\comparison_edit_fraction( 'een twee drie vier', 'een twee' ), 'Removed words count over the longer text.' );
