@@ -150,6 +150,11 @@ final class Knabbel_E2E_Suite {
 			'a text and breaking flag written on a draft create the story without an AI call',
 			$this->test_radio_text_create( ... )
 		);
+		$this->run_case(
+			'E2E-026',
+			'the comparison page is there for editors once switched on, rates this site\'s stories in one cached read, and counts only aired ones',
+			$this->test_comparison( ... )
+		);
 		// Deactivation comes after the scenarios that need the plugin active; the sweep scenario activates it again.
 		$this->run_case( 'E2E-019', 'deactivation clears sessions, caches and scheduled actions', $this->test_deactivation_cleanup( ... ) );
 		$this->run_case(
@@ -1977,6 +1982,144 @@ final class Knabbel_E2E_Suite {
 			),
 			'The story must be created from the draft text and flag, without an AI call or AI metadata.'
 		);
+	}
+
+	/**
+	 * Verifies the page that compares the AI text of each story with the text in Babbel.
+	 */
+	private function test_comparison(): void {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
+		$settings = get_option( 'knabbel_settings' );
+		$author   = wp_create_user( 'e2e-comparison-author', wp_generate_password() );
+		get_userdata( $author )->set_role( 'author' );
+		$editor = wp_create_user( 'e2e-comparison-editor', wp_generate_password() );
+		get_userdata( $editor )->set_role( 'editor' );
+
+		$listed = static function ( int $user_id, bool $enabled ) use ( $settings ): bool {
+			global $submenu;
+			update_option( 'knabbel_settings', array( 'comparison_page' => $enabled ) + $settings );
+			$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu per check.
+			wp_set_current_user( $user_id );
+			try {
+				KnabbelWP\comparison_add_page();
+			} finally {
+				wp_set_current_user( 0 );
+			}
+			return in_array( KnabbelWP\COMPARISON_PAGE, array_column( $submenu['edit.php'] ?? array(), 2 ), true );
+		};
+		$this->assert_same(
+			array( true, false, false ),
+			array( $listed( $editor, true ), $listed( $author, true ), $listed( $editor, false ) ),
+			'Only editors and up must get the page under Posts, and only with the setting on.'
+		);
+		update_option( 'knabbel_settings', $settings );
+
+		list( $same, $same_story )           = $this->create_sent_story( 'E2E vergelijking ongewijzigd', 'Een artikel met de tekst van de AI.' );
+		list( $tweaked, $tweaked_story )     = $this->create_sent_story( 'E2E vergelijking aangepast', 'Een artikel waarvan een lezer de tekst iets aanpast.' );
+		list( $rewritten, $rewritten_story ) = $this->create_sent_story( 'E2E vergelijking herschreven', 'Een artikel met een nieuwe tekst.' );
+		// A newsreader in Knabbel and the newsroom in WordPress both change the text in Babbel. Two of them aired.
+		$this->update_in_babbel( $tweaked_story, array( 'text' => self::GENERATED_TEXT . ' Erbij.' ) );
+		$this->update_in_babbel( $rewritten_story, array( 'text' => 'Een geheel nieuwe tekst van de redactie.' ) );
+		$this->update_in_babbel( $same_story, array( 'status' => 'expired' ) );
+		$this->update_in_babbel( $tweaked_story, array( 'status' => 'expired' ) );
+		// Written before the story existed, so there is no AI text.
+		$own = $this->create_enabled_draft( 'E2E vergelijking zelf geschreven', 'Een artikel waarvan de redactie zelf de tekst schrijft.' );
+		update_post_meta( $own, KnabbelWP\SPEECH_TEXT_META, 'Zelf geschreven radiotekst.' );
+		$this->publish_and_process( $own );
+
+		// Another site's story for a post ID this site also has; Babbel cannot filter it out by its link.
+		$other = static function ( array $response, array $args, string $url ) use ( $same ): array {
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( ! str_contains( $url, 'filter%5Bexternal_id%5D%5Bnull%5D' ) || ! is_array( $body['data'] ?? null ) ) {
+				return $response;
+			}
+			array_unshift(
+				$body['data'],
+				array(
+					'title'        => 'E2E vergelijking andere site',
+					'text'         => 'Een tekst van een andere site.',
+					'status'       => 'expired',
+					'external_id'  => (string) $same,
+					'external_url' => 'https://other.example/wp-admin/post.php?post=' . $same . '&action=edit',
+					'metadata'     => array( 'original_speech_text' => 'Iets anders.' ),
+				)
+			);
+			$response['body'] = (string) wp_json_encode( $body );
+			return $response;
+		};
+		delete_transient( 'knabbel_comparison' );
+		$read = null;
+		add_filter( 'http_response', $other, 10, 3 );
+		try {
+			$calls = $this->babbel_calls(
+				function () use ( &$read ): void {
+					$read = KnabbelWP\comparison_stories();
+				}
+			);
+		} finally {
+			remove_filter( 'http_response', $other );
+		}
+		$this->assert_same( array( 'GET /stories' ), array_unique( array_column( $calls, 0 ) ), 'The comparison must read the stories with list calls only.' );
+		$this->assert_same( false, $read['truncated'] ?? null, 'A handful of stories must not be reported as a cut-off list.' );
+		$rated = array();
+		foreach ( $read['stories'] as $story ) {
+			$rated[ $story['post_id'] ][] = $story['status'];
+		}
+		$this->assert_same(
+			array( array( 'unchanged' ), array( 'edited' ), array( 'rewritten' ), array( 'no_ai' ) ),
+			array( $rated[ $same ] ?? null, $rated[ $tweaked ] ?? null, $rated[ $rewritten ] ?? null, $rated[ $own ] ?? null ),
+			'Each story of this site must be rated by its share of changed words, and the story of another site left out.'
+		);
+		$this->assert_same( array(), $this->babbel_calls( KnabbelWP\comparison_stories( ... ) ), 'A second read within minutes must come from the cache.' );
+
+		$render = static function ( array $query ) use ( $editor ): string {
+			$_GET = $query;
+			wp_set_current_user( $editor );
+			ob_start();
+			try {
+				KnabbelWP\comparison_page();
+			} finally {
+				$_GET = array();
+				wp_set_current_user( 0 );
+			}
+			return (string) ob_get_clean();
+		};
+		$list   = $render( array( 'status' => 'edited' ) );
+		$detail = $render( array( 'post_id' => (string) $rewritten ) );
+		$this->assert_same(
+			array( true, true, false, true, true ),
+			array(
+				str_contains( $list, 'Aired with an AI text: 2. Unchanged: 50%, edited: 50%, rewritten: 0%.' ),
+				str_contains( $list, 'E2E vergelijking aangepast' ),
+				str_contains( $list, 'E2E vergelijking herschreven' ),
+				str_contains( $detail, 'Een geheel nieuwe tekst van de redactie.' ) && str_contains( $detail, self::GENERATED_TEXT ),
+				1 === preg_match( '/<table class=[\'"]diff/', $detail ),
+			),
+			'The shares must count only the aired stories with an AI text, the filter only its status, and a story must show both texts as a diff.'
+		);
+
+		// Babbel down: a message, and nothing cached that hides the next try.
+		delete_transient( 'knabbel_comparison' );
+		$down = static function ( false|array|WP_Error $pre, array $args, string $url ): false|array|WP_Error {
+			return str_contains( $url, '/stories' ) ? new WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' ) : $pre;
+		};
+		add_filter( 'pre_http_request', $down, 10, 3 );
+		try {
+			$failed = $render( array() );
+		} finally {
+			remove_filter( 'pre_http_request', $down );
+		}
+		$this->assert_same(
+			array( true, false ),
+			array( str_contains( $failed, 'Babbel could not be reached' ), get_transient( 'knabbel_comparison' ) ),
+			'An unreachable Babbel must give a message and cache nothing.'
+		);
+
+		wp_delete_user( $author );
+		wp_delete_user( $editor );
 	}
 
 	/**
