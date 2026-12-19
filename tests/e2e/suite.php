@@ -2051,18 +2051,14 @@ final class Knabbel_E2E_Suite {
 			return $response;
 		};
 		delete_transient( 'knabbel_comparison' );
-		$read = null;
 		add_filter( 'http_response', $other, 10, 3 );
 		try {
-			$calls = $this->babbel_calls(
-				function () use ( &$read ): void {
-					$read = KnabbelWP\comparison_stories();
-				}
-			);
+			$calls = $this->babbel_calls( KnabbelWP\comparison_stories( ... ) );
 		} finally {
 			remove_filter( 'http_response', $other );
 		}
 		$this->assert_same( array( 'GET /stories' ), array_unique( array_column( $calls, 0 ) ), 'The comparison must read the stories with list calls only.' );
+		$read = get_transient( 'knabbel_comparison' );
 		$this->assert_same( false, $read['truncated'] ?? null, 'A handful of stories must not be reported as a cut-off list.' );
 		$rated = array();
 		foreach ( $read['stories'] as $story ) {
@@ -2073,6 +2069,8 @@ final class Knabbel_E2E_Suite {
 			array( $rated[ $same ] ?? null, $rated[ $tweaked ] ?? null, $rated[ $rewritten ] ?? null, $rated[ $own ] ?? null ),
 			'Each story of this site must be rated by its share of changed words, and the story of another site left out.'
 		);
+		$fractions = array_column( $read['stories'], 'fraction', 'post_id' );
+		$this->assert_same( 1 / 3, $fractions[ $tweaked ] ?? null, 'The cache must include the share of words changed.' );
 		$this->assert_same( array(), $this->babbel_calls( KnabbelWP\comparison_stories( ... ) ), 'A second read within minutes must come from the cache.' );
 
 		$render = static function ( array $query ) use ( $editor ): string {
