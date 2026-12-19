@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-16T00:04:30+00:00\n"
+"POT-Creation-Date: 2026-12-19T01:22:50+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -100,44 +100,161 @@ msgid "Breaking news"
 msgstr "Breaking nieuws"
 
 #: includes/admin/block-editor.php:102
-msgid "Draft"
-msgstr "Concept"
-
-#: includes/admin/block-editor.php:103
-msgid "Recorded"
-msgstr "Ingesproken"
-
-#: includes/admin/block-editor.php:104 includes/admin/settings.php:536
-msgid "Active"
-msgstr "Actief"
-
-#: includes/admin/block-editor.php:105
-msgid "Expired"
-msgstr "Verlopen"
-
-#: includes/admin/block-editor.php:106 includes/story-status.php:45
-msgid "Deleted"
-msgstr "Verwijderd"
-
-#: includes/admin/block-editor.php:108
 msgid "The story is deleted in Babbel. Editing resumes once it is restored."
 msgstr ""
 "Het verhaal is verwijderd in Babbel. Bewerken kan weer zodra het is hersteld."
 
-#: includes/admin/block-editor.php:109 includes/radio-text.php:202
+#: includes/admin/block-editor.php:103 includes/radio-text.php:214
 msgid "This story has been recorded. Change its text in Knabbel."
 msgstr "Dit verhaal is ingesproken. Pas de tekst aan in Knabbel."
 
-#: includes/admin/block-editor.php:110
+#: includes/admin/block-editor.php:104
 msgid "Reload"
 msgstr "Opnieuw laden"
+
+#: includes/admin/block-editor.php:118
+msgid "Draft"
+msgstr "Concept"
+
+#: includes/admin/block-editor.php:119
+msgid "Recorded"
+msgstr "Ingesproken"
+
+#: includes/admin/block-editor.php:120 includes/admin/settings.php:536
+msgid "Active"
+msgstr "Actief"
+
+#: includes/admin/block-editor.php:121
+msgid "Expired"
+msgstr "Verlopen"
+
+#: includes/admin/block-editor.php:122 includes/story-status.php:45
+msgid "Deleted"
+msgstr "Verwijderd"
+
+#: includes/admin/comparison.php:52 includes/admin/comparison.php:256
+msgid "AI and broadcast texts"
+msgstr "AI-teksten en uitgezonden teksten"
+
+#: includes/admin/comparison.php:53
+msgid "Radio texts"
+msgstr "Radioteksten"
+
+#: includes/admin/comparison.php:242
+msgid "Unchanged"
+msgstr "Ongewijzigd"
+
+#: includes/admin/comparison.php:243
+msgid "Edited"
+msgstr "Aangepast"
+
+#: includes/admin/comparison.php:244
+msgid "Rewritten"
+msgstr "Herschreven"
+
+#: includes/admin/comparison.php:245
+msgid "No AI text"
+msgstr "Geen AI-tekst"
+
+#: includes/admin/comparison.php:260
+msgid ""
+"Babbel could not be reached, so the comparison cannot be shown now. Try "
+"again in a moment."
+msgstr ""
+"Babbel is niet bereikbaar, dus de vergelijking kan nu niet worden getoond. "
+"Probeer het zo opnieuw."
+
+#. translators: %d: number of days
+#: includes/admin/comparison.php:298
+#, php-format
+msgid ""
+"Radio stories of the last %d days, with the AI text next to the text in "
+"Babbel now. Up to 5%% of the words changed is unchanged, up to 40%% edited, "
+"and above that rewritten."
+msgstr ""
+"Radioverhalen van de laatste %d dagen, met de AI-tekst naast de tekst die nu "
+"in Babbel staat. Tot 5%% van de woorden gewijzigd telt als ongewijzigd, tot "
+"40%% als aangepast en daarboven als herschreven."
+
+#. translators: 1: number of stories, 2: share unchanged, 3: share edited, 4: share rewritten
+#: includes/admin/comparison.php:301
+#, php-format
+msgid ""
+"Aired with an AI text: %1$d. Unchanged: %2$s, edited: %3$s, rewritten: %4$s."
+msgstr ""
+"Uitgezonden met een AI-tekst: %1$d. Ongewijzigd: %2$s, aangepast: %3$s, "
+"herschreven: %4$s."
+
+#. translators: %d: number of stories
+#: includes/admin/comparison.php:305
+#, php-format
+msgid "Only the %d most recent stories are listed; older ones are left out."
+msgstr "Alleen de %d nieuwste verhalen staan hier; oudere zijn weggelaten."
+
+#: includes/admin/comparison.php:310
+msgid "All"
+msgstr "Alle"
+
+#: includes/admin/comparison.php:319
+msgid "No radio stories to compare."
+msgstr "Geen radioverhalen om te vergelijken."
+
+#: includes/admin/comparison.php:326
+msgid "Story"
+msgstr "Verhaal"
+
+#: includes/admin/comparison.php:327 includes/admin/settings.php:583
+msgid "Comparison"
+msgstr "Vergelijking"
+
+#: includes/admin/comparison.php:328
+msgid "Words changed"
+msgstr "Woorden gewijzigd"
+
+#: includes/admin/comparison.php:329
+msgid "In Babbel"
+msgstr "In Babbel"
+
+#: includes/admin/comparison.php:330
+msgid "Created"
+msgstr "Aangemaakt"
+
+#: includes/admin/comparison.php:362
+msgid "Back to the overview"
+msgstr "Terug naar het overzicht"
+
+#: includes/admin/comparison.php:365
+msgid "Edit post"
+msgstr "Bericht bewerken"
+
+#. translators: %d: number of days
+#: includes/admin/comparison.php:372
+#, php-format
+msgid "This post has no radio story in Babbel from the last %d days."
+msgstr "Dit bericht heeft geen radioverhaal in Babbel van de laatste %d dagen."
+
+#: includes/admin/comparison.php:379
+msgid "This story has no AI text to compare with."
+msgstr "Dit verhaal heeft geen AI-tekst om mee te vergelijken."
+
+#: includes/admin/comparison.php:388
+msgid "AI text"
+msgstr "AI-tekst"
+
+#: includes/admin/comparison.php:389
+msgid "Text in Babbel"
+msgstr "Tekst in Babbel"
+
+#: includes/admin/comparison.php:394
+msgid "No changes."
+msgstr "Geen wijzigingen."
 
 #: includes/admin/metabox.php:63
 msgid "Knabbel Status"
 msgstr "Knabbel Status"
 
 #: includes/admin/metabox.php:90 includes/admin/settings.php:527
-#: includes/admin/settings.php:734
+#: includes/admin/settings.php:739
 msgid "Status"
 msgstr "Status"
 
@@ -161,16 +278,16 @@ msgstr "Verwerking loopt"
 msgid "Scheduled:"
 msgstr "Ingepland:"
 
-#: includes/admin/metabox.php:124 includes/admin/settings.php:772
+#: includes/admin/metabox.php:124 includes/admin/settings.php:777
 msgid "Last sync error"
 msgstr "Laatste synchronisatiefout"
 
-#: includes/admin/metabox.php:129 includes/admin/settings.php:777
+#: includes/admin/metabox.php:129 includes/admin/settings.php:782
 msgid "Operation"
 msgstr "Bewerking"
 
 #: includes/admin/metabox.php:141 includes/admin/settings.php:273
-#: includes/admin/settings.php:756 includes/admin/settings.php:761
+#: includes/admin/settings.php:761 includes/admin/settings.php:766
 msgid "Message"
 msgstr "Bericht"
 
@@ -430,35 +547,47 @@ msgstr ""
 "Voegt onder de editor een meta box toe voor redacteuren die berichten van "
 "anderen mogen bewerken."
 
-#: includes/admin/settings.php:705
+#: includes/admin/settings.php:584
+msgid "Show under Posts"
+msgstr "Tonen onder Berichten"
+
+#: includes/admin/settings.php:585
+msgid ""
+"Adds a page under Posts for editors who may edit others' posts that compares "
+"AI and broadcast texts."
+msgstr ""
+"Voegt onder Berichten een pagina toe voor redacteuren die berichten van "
+"anderen mogen bewerken, met de AI-teksten naast de uitgezonden teksten."
+
+#: includes/admin/settings.php:710
 msgid "Knabbel Story Debug Overview"
 msgstr "Knabbel verhaal debug-overzicht"
 
-#: includes/admin/settings.php:719
+#: includes/admin/settings.php:724
 msgid "Show"
 msgstr "Tonen"
 
-#: includes/admin/settings.php:725
+#: includes/admin/settings.php:730
 msgid "Article"
 msgstr "Artikel"
 
-#: includes/admin/settings.php:743
+#: includes/admin/settings.php:748
 msgid "Last status change"
 msgstr "Laatste statuswijziging"
 
-#: includes/admin/settings.php:750 includes/admin/settings.php:766
+#: includes/admin/settings.php:755 includes/admin/settings.php:771
 msgid "Babbel ID"
 msgstr "Babbel ID"
 
-#: includes/admin/settings.php:762 includes/reconcile.php:254
+#: includes/admin/settings.php:767 includes/reconcile.php:254
 msgid "Story is being processed..."
 msgstr "Verhaal wordt verwerkt..."
 
-#: includes/admin/settings.php:782
+#: includes/admin/settings.php:787
 msgid "Occurred"
 msgstr "Opgetreden"
 
-#: includes/admin/settings.php:793
+#: includes/admin/settings.php:798
 msgid "Refresh"
 msgstr "Vernieuwen"
 
@@ -474,7 +603,7 @@ msgstr ""
 msgid "Could not generate speech text"
 msgstr "Kon spreektekst niet genereren"
 
-#: includes/babbel-api.php:51 includes/babbel-api.php:410
+#: includes/babbel-api.php:51 includes/babbel-api.php:412
 msgid "Username and password are required"
 msgstr "Gebruikersnaam en wachtwoord zijn vereist"
 
@@ -486,9 +615,9 @@ msgstr "Inloggen mislukt: "
 msgid "No session cookies received"
 msgstr "Geen sessiecookies ontvangen"
 
-#: includes/babbel-api.php:156 includes/babbel-api.php:571
-#: includes/babbel-api.php:577 includes/babbel-api.php:687
-#: includes/babbel-api.php:734
+#: includes/babbel-api.php:156 includes/babbel-api.php:576
+#: includes/babbel-api.php:582 includes/babbel-api.php:692
+#: includes/babbel-api.php:741
 msgid "Invalid API response"
 msgstr "Ongeldige API-respons"
 
@@ -498,49 +627,49 @@ msgstr "Ongeldige API-respons"
 msgid "API error: HTTP %1$d - %2$s"
 msgstr "API-fout: HTTP %1$d - %2$s"
 
-#: includes/babbel-api.php:310
+#: includes/babbel-api.php:312
 msgid "Could not encode story data"
 msgstr "Kon verhaalgegevens niet coderen"
 
-#: includes/babbel-api.php:320
+#: includes/babbel-api.php:322
 msgid "API connection failed: "
 msgstr "API-verbinding mislukt: "
 
-#: includes/babbel-api.php:373 includes/reconcile.php:313
+#: includes/babbel-api.php:375 includes/reconcile.php:312
 msgid "Story created successfully"
 msgstr "Verhaal succesvol aangemaakt"
 
-#: includes/babbel-api.php:383
+#: includes/babbel-api.php:385
 msgid "No story ID received from API"
 msgstr "Geen verhaal-ID ontvangen van API"
 
-#: includes/babbel-api.php:428
+#: includes/babbel-api.php:430
 msgid "Session verification failed: "
 msgstr "Sessieverificatie mislukt: "
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:435
+#: includes/babbel-api.php:437
 #, php-format
 msgid "Connected as: %s"
 msgstr "Verbonden als: %s"
 
-#: includes/babbel-api.php:457
+#: includes/babbel-api.php:462
 msgid "Story updated successfully"
 msgstr "Verhaal succesvol bijgewerkt"
 
-#: includes/babbel-api.php:473
+#: includes/babbel-api.php:478
 msgid "Story deleted successfully"
 msgstr "Verhaal succesvol verwijderd"
 
-#: includes/babbel-api.php:499
+#: includes/babbel-api.php:504
 msgid "Story restored successfully"
 msgstr "Verhaal succesvol hersteld"
 
-#: includes/babbel-api.php:515
+#: includes/babbel-api.php:520
 msgid "Babbel API base URL not configured"
 msgstr "Babbel API basis-URL niet geconfigureerd"
 
-#: includes/babbel-api.php:691
+#: includes/babbel-api.php:696
 msgid ""
 "Babbel has a story with this post ID, but its link does not point to this "
 "post on this site."
@@ -570,32 +699,32 @@ msgstr "Ja"
 msgid "No"
 msgstr "Nee"
 
-#: includes/radio-text.php:151
+#: includes/radio-text.php:161
 msgid "WordPress could not look up the story in Babbel. Try again in a moment."
 msgstr ""
 "WordPress kon het verhaal niet opzoeken in Babbel. Probeer het zo opnieuw."
 
-#: includes/radio-text.php:195
+#: includes/radio-text.php:207
 msgid "This post has no story in Babbel to change. Reload the box."
 msgstr ""
 "Dit bericht heeft geen verhaal in Babbel om aan te passen. Laad de box "
 "opnieuw."
 
-#: includes/radio-text.php:206
-msgid ""
-"The text was changed in the meantime. Copy your text, reload the box, then "
-"make your changes again and save."
-msgstr ""
-"De tekst is intussen gewijzigd. Kopieer je tekst, laad de box opnieuw, breng "
-"je wijzigingen opnieuw aan en sla op."
-
-#: includes/radio-text.php:218
+#: includes/radio-text.php:232
 msgid ""
 "WordPress could not confirm that Babbel saved the change. Try again in a "
 "moment."
 msgstr ""
 "WordPress kon niet bevestigen dat Babbel de wijziging heeft opgeslagen. "
 "Probeer het zo opnieuw."
+
+#: includes/radio-text.php:247
+msgid ""
+"The text was changed in the meantime. Copy your text, reload the box, then "
+"make your changes again and save."
+msgstr ""
+"De tekst is intussen gewijzigd. Kopieer je tekst, laad de box opnieuw, breng "
+"je wijzigingen opnieuw aan en sla op."
 
 #: includes/reconcile.php:157
 msgid ""
@@ -616,7 +745,7 @@ msgstr "Verhaal verwijderd (bericht in prullenbak)"
 msgid "Story deleted (post unpublished)"
 msgstr "Verhaal verwijderd (bericht niet meer gepubliceerd)"
 
-#: includes/reconcile.php:374
+#: includes/reconcile.php:373
 msgid ""
 "The story for this post was deleted in Babbel, maybe not by Knabbel. To send "
 "it again, restore it in Babbel."
@@ -624,15 +753,15 @@ msgstr ""
 "Het verhaal van dit bericht is in Babbel verwijderd, misschien niet door "
 "Knabbel. Zet het in Babbel terug om het opnieuw te sturen."
 
-#: includes/reconcile.php:400
+#: includes/reconcile.php:399
 msgid "Story restored in Babbel"
 msgstr "Verhaal hersteld in Babbel"
 
-#: includes/reconcile.php:420
+#: includes/reconcile.php:419
 msgid "Story is in Babbel"
 msgstr "Verhaal staat in Babbel"
 
-#: includes/reconcile.php:433
+#: includes/reconcile.php:432
 msgid "Story updated in Babbel"
 msgstr "Verhaal bijgewerkt in Babbel"
 
@@ -660,6 +789,6 @@ msgstr "Verzonden"
 msgid "Error"
 msgstr "Fout"
 
-#: zw-knabbel-wp.php:752
+#: zw-knabbel-wp.php:755
 msgid "Insufficient permissions"
 msgstr "Onvoldoende rechten"
