@@ -2103,10 +2103,8 @@ final class Knabbel_E2E_Suite {
 
 		// Babbel down: a message, and nothing cached that hides the next try.
 		delete_transient( 'knabbel_comparison' );
-		$down = static function ( false|array|WP_Error $pre, array $args, string $url ): false|array|WP_Error {
-			return str_contains( $url, '/stories' ) ? new WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' ) : $pre;
-		};
-		add_filter( 'pre_http_request', $down, 10, 3 );
+		$down = fn() => $this->http_response( 503, 'Unavailable' );
+		add_filter( 'pre_http_request', $down );
 		try {
 			$failed = $render( array() );
 		} finally {
