@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
-"POT-Creation-Date: 2026-12-19T01:02:33+00:00\n"
+"POT-Creation-Date: 2026-12-19T01:22:50+00:00\n"
 "PO-Revision-Date: 2026-08-11T14:51:44+00:00\n"
 "Last-Translator: Remon Mens\n"
 "Language-Team: Dutch\n"
@@ -132,7 +132,7 @@ msgstr "Verlopen"
 msgid "Deleted"
 msgstr "Verwijderd"
 
-#: includes/admin/comparison.php:52 includes/admin/comparison.php:258
+#: includes/admin/comparison.php:52 includes/admin/comparison.php:256
 msgid "AI and broadcast texts"
 msgstr "AI-teksten en uitgezonden teksten"
 
@@ -140,23 +140,23 @@ msgstr "AI-teksten en uitgezonden teksten"
 msgid "Radio texts"
 msgstr "Radioteksten"
 
-#: includes/admin/comparison.php:244
+#: includes/admin/comparison.php:242
 msgid "Unchanged"
 msgstr "Ongewijzigd"
 
-#: includes/admin/comparison.php:245
+#: includes/admin/comparison.php:243
 msgid "Edited"
 msgstr "Aangepast"
 
-#: includes/admin/comparison.php:246
+#: includes/admin/comparison.php:244
 msgid "Rewritten"
 msgstr "Herschreven"
 
-#: includes/admin/comparison.php:247
+#: includes/admin/comparison.php:245
 msgid "No AI text"
 msgstr "Geen AI-tekst"
 
-#: includes/admin/comparison.php:262
+#: includes/admin/comparison.php:260
 msgid ""
 "Babbel could not be reached, so the comparison cannot be shown now. Try "
 "again in a moment."
@@ -165,7 +165,7 @@ msgstr ""
 "Probeer het zo opnieuw."
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:300
+#: includes/admin/comparison.php:298
 #, php-format
 msgid ""
 "Radio stories of the last %d days, with the AI text next to the text in "
@@ -177,7 +177,7 @@ msgstr ""
 "40%% als aangepast en daarboven als herschreven."
 
 #. translators: 1: number of stories, 2: share unchanged, 3: share edited, 4: share rewritten
-#: includes/admin/comparison.php:303
+#: includes/admin/comparison.php:301
 #, php-format
 msgid ""
 "Aired with an AI text: %1$d. Unchanged: %2$s, edited: %3$s, rewritten: %4$s."
@@ -186,66 +186,66 @@ msgstr ""
 "herschreven: %4$s."
 
 #. translators: %d: number of stories
-#: includes/admin/comparison.php:307
+#: includes/admin/comparison.php:305
 #, php-format
 msgid "Only the %d most recent stories are listed; older ones are left out."
 msgstr "Alleen de %d nieuwste verhalen staan hier; oudere zijn weggelaten."
 
-#: includes/admin/comparison.php:312
+#: includes/admin/comparison.php:310
 msgid "All"
 msgstr "Alle"
 
-#: includes/admin/comparison.php:321
+#: includes/admin/comparison.php:319
 msgid "No radio stories to compare."
 msgstr "Geen radioverhalen om te vergelijken."
 
-#: includes/admin/comparison.php:328
+#: includes/admin/comparison.php:326
 msgid "Story"
 msgstr "Verhaal"
 
-#: includes/admin/comparison.php:329 includes/admin/settings.php:583
+#: includes/admin/comparison.php:327 includes/admin/settings.php:583
 msgid "Comparison"
 msgstr "Vergelijking"
 
-#: includes/admin/comparison.php:330
+#: includes/admin/comparison.php:328
 msgid "Words changed"
 msgstr "Woorden gewijzigd"
 
-#: includes/admin/comparison.php:331
+#: includes/admin/comparison.php:329
 msgid "In Babbel"
 msgstr "In Babbel"
 
-#: includes/admin/comparison.php:332
+#: includes/admin/comparison.php:330
 msgid "Created"
 msgstr "Aangemaakt"
 
-#: includes/admin/comparison.php:364
+#: includes/admin/comparison.php:362
 msgid "Back to the overview"
 msgstr "Terug naar het overzicht"
 
-#: includes/admin/comparison.php:367
+#: includes/admin/comparison.php:365
 msgid "Edit post"
 msgstr "Bericht bewerken"
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:375
+#: includes/admin/comparison.php:372
 #, php-format
 msgid "This post has no radio story in Babbel from the last %d days."
 msgstr "Dit bericht heeft geen radioverhaal in Babbel van de laatste %d dagen."
 
-#: includes/admin/comparison.php:382
+#: includes/admin/comparison.php:379
 msgid "This story has no AI text to compare with."
 msgstr "Dit verhaal heeft geen AI-tekst om mee te vergelijken."
 
-#: includes/admin/comparison.php:389
+#: includes/admin/comparison.php:388
 msgid "AI text"
 msgstr "AI-tekst"
 
-#: includes/admin/comparison.php:390
+#: includes/admin/comparison.php:389
 msgid "Text in Babbel"
 msgstr "Tekst in Babbel"
 
-#: includes/admin/comparison.php:395
+#: includes/admin/comparison.php:394
 msgid "No changes."
 msgstr "Geen wijzigingen."
 

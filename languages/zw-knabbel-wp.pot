@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-19T01:02:33+00:00\n"
+"POT-Creation-Date: 2026-12-19T01:22:50+00:00\n"
 "Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
@@ -131,7 +131,7 @@ msgid "Deleted"
 msgstr ""
 
 #: includes/admin/comparison.php:52
-#: includes/admin/comparison.php:258
+#: includes/admin/comparison.php:256
 msgid "AI and broadcast texts"
 msgstr ""
 
@@ -139,100 +139,100 @@ msgstr ""
 msgid "Radio texts"
 msgstr ""
 
-#: includes/admin/comparison.php:244
+#: includes/admin/comparison.php:242
 msgid "Unchanged"
 msgstr ""
 
-#: includes/admin/comparison.php:245
+#: includes/admin/comparison.php:243
 msgid "Edited"
 msgstr ""
 
-#: includes/admin/comparison.php:246
+#: includes/admin/comparison.php:244
 msgid "Rewritten"
 msgstr ""
 
-#: includes/admin/comparison.php:247
+#: includes/admin/comparison.php:245
 msgid "No AI text"
 msgstr ""
 
-#: includes/admin/comparison.php:262
+#: includes/admin/comparison.php:260
 msgid "Babbel could not be reached, so the comparison cannot be shown now. Try again in a moment."
 msgstr ""
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:300
+#: includes/admin/comparison.php:298
 #, php-format
 msgid "Radio stories of the last %d days, with the AI text next to the text in Babbel now. Up to 5%% of the words changed is unchanged, up to 40%% edited, and above that rewritten."
 msgstr ""
 
 #. translators: 1: number of stories, 2: share unchanged, 3: share edited, 4: share rewritten
-#: includes/admin/comparison.php:303
+#: includes/admin/comparison.php:301
 #, php-format
 msgid "Aired with an AI text: %1$d. Unchanged: %2$s, edited: %3$s, rewritten: %4$s."
 msgstr ""
 
 #. translators: %d: number of stories
-#: includes/admin/comparison.php:307
+#: includes/admin/comparison.php:305
 #, php-format
 msgid "Only the %d most recent stories are listed; older ones are left out."
 msgstr ""
 
-#: includes/admin/comparison.php:312
+#: includes/admin/comparison.php:310
 msgid "All"
 msgstr ""
 
-#: includes/admin/comparison.php:321
+#: includes/admin/comparison.php:319
 msgid "No radio stories to compare."
 msgstr ""
 
-#: includes/admin/comparison.php:328
+#: includes/admin/comparison.php:326
 msgid "Story"
 msgstr ""
 
-#: includes/admin/comparison.php:329
+#: includes/admin/comparison.php:327
 #: includes/admin/settings.php:583
 msgid "Comparison"
 msgstr ""
 
-#: includes/admin/comparison.php:330
+#: includes/admin/comparison.php:328
 msgid "Words changed"
 msgstr ""
 
-#: includes/admin/comparison.php:331
+#: includes/admin/comparison.php:329
 msgid "In Babbel"
 msgstr ""
 
-#: includes/admin/comparison.php:332
+#: includes/admin/comparison.php:330
 msgid "Created"
 msgstr ""
 
-#: includes/admin/comparison.php:364
+#: includes/admin/comparison.php:362
 msgid "Back to the overview"
 msgstr ""
 
-#: includes/admin/comparison.php:367
+#: includes/admin/comparison.php:365
 msgid "Edit post"
 msgstr ""
 
 #. translators: %d: number of days
-#: includes/admin/comparison.php:375
+#: includes/admin/comparison.php:372
 #, php-format
 msgid "This post has no radio story in Babbel from the last %d days."
 msgstr ""
 
-#: includes/admin/comparison.php:382
+#: includes/admin/comparison.php:379
 msgid "This story has no AI text to compare with."
 msgstr ""
 
-#: includes/admin/comparison.php:389
+#: includes/admin/comparison.php:388
 msgid "AI text"
 msgstr ""
 
-#: includes/admin/comparison.php:390
+#: includes/admin/comparison.php:389
 msgid "Text in Babbel"
 msgstr ""
 
-#: includes/admin/comparison.php:395
+#: includes/admin/comparison.php:394
 msgid "No changes."
 msgstr ""
 
