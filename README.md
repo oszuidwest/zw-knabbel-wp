@@ -38,6 +38,10 @@ With the **Leestekst** setting on (Instellingen, off by default), editors and ad
 
 The box counts the words against the **Woorden** setting, which also fills `{words}` in the prompt. `metadata.original_speech_text` keeps the AI output the story was made with; a text written before the story existed has none. The meta box needs the block editor.
 
+## Comparison of AI and broadcast texts
+
+With the **Vergelijking** setting on (off by default), editors and administrators (`edit_others_posts`) get **Berichten > Radioteksten**. It lists this site's stories from the last 90 days, 50 per page, and rates each one by the share of words changed from `metadata.original_speech_text` to the text in Babbel now: unchanged up to 5%, edited up to 40%, rewritten above that. Words are matched as the weekly babbel-analyse report matches them (Python's `SequenceMatcher`), and the shares at the top count only expired stories with an AI text, as the report does. Opening a story shows the changes from the AI text side by side. Babbel, which also holds other sites' stories, is read in at most ten list calls of a hundred and cached for five minutes; when all ten are full, the page says older stories may be missing.
+
 ## Development
 
 ```bash
