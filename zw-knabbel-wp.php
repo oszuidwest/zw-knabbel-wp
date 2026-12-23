@@ -541,11 +541,13 @@ function admin_init(): void {
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/metabox.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
+	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
 
 	// Initialize admin functionality.
 	settings_init();
 	metabox_init();
 	block_editor_init();
+	comparison_init();
 
 	add_action( 'wp_ajax_knabbel_test_api', __NAMESPACE__ . '\\ajax_test_api' );
 }
@@ -556,7 +558,7 @@ function admin_init(): void {
  * @since 0.6.0
  * @since 0.7.0 Removed the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` settings.
- * @since 2.4.0 Added the `speech_text_box` and `word_limit` settings.
+ * @since 2.4.0 Added the `speech_text_box`, `word_limit` and `comparison_page` settings.
  * @return array<string, mixed> The default settings.
  */
 function default_settings(): array {
@@ -582,6 +584,7 @@ function default_settings(): array {
 		'update_title'      => true,
 		'update_dates'      => true,
 		'speech_text_box'   => false,
+		'comparison_page'   => false,
 	);
 }
 

@@ -94,7 +94,7 @@ function settings_register_settings(): void {
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
  * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
- * @since 2.4.0 Added the `speech_text_box` toggle and the `word_limit` field.
+ * @since 2.4.0 Added the `speech_text_box` and `comparison_page` toggles and the `word_limit` field.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -142,7 +142,7 @@ function sanitize_settings( array $input ): array {
 	}
 
 	// Boolean/checkbox fields, stored as real booleans to match default_settings().
-	foreach ( array( 'debug_mode', 'update_title', 'update_dates', 'speech_text_box' ) as $field ) {
+	foreach ( array( 'debug_mode', 'update_title', 'update_dates', 'speech_text_box', 'comparison_page' ) as $field ) {
 		$sanitized[ $field ] = ! empty( $input[ $field ] );
 	}
 
@@ -578,6 +578,11 @@ function render_defaults_card( array $settings ): void {
 						__( 'Speech text', 'zw-knabbel-wp' ),
 						__( 'Edit in the post editor', 'zw-knabbel-wp' ),
 						__( 'Adds a meta box under the editor for editors who may edit others\' posts.', 'zw-knabbel-wp' ),
+					),
+					'comparison_page' => array(
+						__( 'Comparison', 'zw-knabbel-wp' ),
+						__( 'Show under Posts', 'zw-knabbel-wp' ),
+						__( 'Adds a page under Posts for editors who may edit others\' posts that compares AI and broadcast texts.', 'zw-knabbel-wp' ),
 					),
 				);
 				foreach ( $toggle_rows as $key => list( $label, $toggle_label, $description ) ) :
