@@ -23,14 +23,23 @@ delete_option( 'knabbel_recent_errors' );
 delete_option( 'knabbel_migration_status_changed_at' );
 delete_option( 'knabbel_few_shot_examples' );
 delete_option( 'knabbel_version' );
+delete_option( 'knabbel_reconcile_states' );
+delete_option( 'knabbel_last_sweep' );
+
+// Remove the prompt bot role. Users who had it are left without a role.
+remove_role( 'knabbel_prompt_bot' );
 
 // Clean up any remaining Action Scheduler jobs.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
-	as_unschedule_all_actions( 'knabbel_process_story', array(), 'zw-knabbel-wp' );
+	// Hook only: with a group, only actions without args match, and story runs have the post ID as args.
+	as_unschedule_all_actions( 'knabbel_reconcile_story' );
+	as_unschedule_all_actions( 'knabbel_process_story' );
+	as_unschedule_all_actions( 'knabbel_reconcile_sweep' );
 	as_unschedule_all_actions( 'knabbel_sync_few_shot_examples', array(), 'zw-knabbel-wp' );
 }
 
 // Note: The following data is intentionally preserved:
 // - Option: knabbel_settings (user configuration)
 // - Post meta: _zw_knabbel_story_state (story processing history)
-// - Post meta: _zw_knabbel_send_to_babbel (user selections).
+// - Post meta: _zw_knabbel_send_to_babbel (user selections)
+// - Post meta: _zw_knabbel_speech_text, _zw_knabbel_breaking (radio text written before the story existed).

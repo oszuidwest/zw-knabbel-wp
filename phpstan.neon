@@ -13,15 +13,19 @@ parameters:
   typeAliases:
     # Babbel API types
     BabbelCredentials: 'array{base_url: string, username: string, password: string}'
-    BabbelApiResponse: 'array{success: bool, message: string, story_id?: string}'
-    StoryData: 'array{title: string, text: string, start_date: string, end_date: string, status?: string, weekdays?: int, metadata?: array<string, mixed>}'
-    StoryUpdateData: 'array{title?: string, start_date?: string, end_date?: string, weekdays?: int}'
-    LastSyncError: 'array{message: string, occurred_at: string, operation: string}'
-    StoryState: 'array{status?: string, story_id?: string, status_changed_at?: string, message?: string, generated_speech_text?: string, post_id?: int, last_sync_error?: LastSyncError, pending_update?: StoryUpdateData}'
-    StoryStateUpdate: 'array{status?: string, story_id?: string, message?: string, generated_speech_text?: string, last_sync_error?: LastSyncError|null, pending_update?: StoryUpdateData|null}'
+    BabbelApiResponse: 'array{success: bool, message: string, story_id?: string, transient?: bool, code?: string, body?: string}'
+    BabbelStory: 'array{story_id: string, deleted: bool, text: string, is_breaking: bool, status: string, has_audio: bool, revision: int|null}'
+    ComparisonStory: 'array{post_id: int, title: string, ai_text: string|null, text: string, state: string, created_at: string, status: string, fraction: float}'
+    StoryData: 'array{title: string, text: string, start_date: string, end_date: string, status?: string, weekdays?: int, metadata?: array<string, mixed>, external_id: string, external_url: string, is_breaking?: bool}'
+    StoryUpdateData: 'array{title?: string, start_date?: string, end_date?: string, weekdays?: int, text?: string, is_breaking?: bool}'
+    LastSyncError: 'array{message: string, occurred_at: string, operation: string, retry?: bool}'
+    StoryState: 'array{status?: string, story_id?: string, status_changed_at?: string, message?: string, generated_speech_text?: string, post_id?: int, last_sync_error?: LastSyncError, attempts?: int, synced?: array{title: string|null, day: string|null}, pending_update?: StoryUpdateData}'
     RecentError: 'array{timestamp: string, component: string, message: string, context: array<string, mixed>}'
     # Few-shot types
     FewShotCandidate: 'array{post_id: int, input: string, output: string, edit_score: float, original_word_count: int, output_word_count: int, sentence_count: int, provenance: "accepted"|"edited"}'
+    # AI types
+    GenerationRecord: 'array{version: int, generated_at: string, model: string, prompt_source: "custom"|"default", prompt: string, article?: string, examples: list<array{post_id: int, provenance: FewShotCandidate["provenance"]}>}'
+    SpeechGeneration: 'array{text: string, generation: GenerationRecord}'
     # HTTP types
     WpHttpArgs: 'array{method?: string, headers?: array<string, string>, body?: string, timeout?: int, cookies?: array<mixed>}'
     WpHttpResponse: 'array<string, mixed>'

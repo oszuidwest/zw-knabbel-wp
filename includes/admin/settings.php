@@ -93,6 +93,8 @@ function settings_register_settings(): void {
  *
  * @since 0.1.0
  * @since 0.7.0 Removed support for the `few_shot_count` setting.
+ * @since 2.3.0 Added the `update_title` and `update_dates` toggles.
+ * @since 2.4.0 Added the `speech_text_box` and `comparison_page` toggles and the `word_limit` field.
  * @param array<string, mixed> $input The raw input array from the form.
  * @return array<string, mixed> The sanitized settings array.
  */
@@ -118,12 +120,8 @@ function sanitize_settings( array $input ): array {
 		$sanitized['ai_model'] = null !== ai_parse_model_setting( $ai_model ) ? $ai_model : '';
 	}
 
-	// Textarea fields (prompts) - preserve newlines.
-	$textarea_fields = array( 'speech_prompt' );
-	foreach ( $textarea_fields as $field ) {
-		if ( isset( $input[ $field ] ) ) {
-			$sanitized[ $field ] = sanitize_textarea_field( $input[ $field ] );
-		}
+	if ( isset( $input['speech_prompt'] ) ) {
+		$sanitized['speech_prompt'] = sanitize_textarea_field( $input['speech_prompt'] );
 	}
 
 	// Integer fields.
@@ -133,6 +131,9 @@ function sanitize_settings( array $input ): array {
 	if ( isset( $input['end_days_offset'] ) ) {
 		$sanitized['end_days_offset'] = absint( $input['end_days_offset'] );
 	}
+	if ( isset( $input['word_limit'] ) ) {
+		$sanitized['word_limit'] = min( 500, max( 10, (int) $input['word_limit'] ) );
+	}
 	// Select field with allowed values.
 	if ( isset( $input['default_status'] ) ) {
 		$sanitized['default_status'] = in_array( $input['default_status'], array( 'draft', 'active' ), true )
@@ -141,7 +142,9 @@ function sanitize_settings( array $input ): array {
 	}
 
 	// Boolean/checkbox fields, stored as real booleans to match default_settings().
-	$sanitized['debug_mode'] = ! empty( $input['debug_mode'] );
+	foreach ( array( 'debug_mode', 'update_title', 'update_dates', 'speech_text_box', 'comparison_page' ) as $field ) {
+		$sanitized[ $field ] = ! empty( $input[ $field ] );
+	}
 
 	// Weekday checkboxes.
 	foreach ( array_keys( WEEKDAY_MAP ) as $day ) {
@@ -448,6 +451,20 @@ function render_ai_card( array $settings ): void {
 					placeholder="<?php echo esc_attr( AI_DEFAULT_INSTRUCTION ); ?>"><?php echo esc_textarea( $settings['speech_prompt'] ); ?></textarea>
 				<p class="knabbel-field-description">
 					<?php esc_html_e( 'Prompt for converting to radio-friendly speech text. Leave empty for default prompt.', 'zw-knabbel-wp' ); ?>
+					<?php esc_html_e( '{year} becomes the current year, {words} the number of words below.', 'zw-knabbel-wp' ); ?>
+				</p>
+			</div>
+
+			<div class="knabbel-field">
+				<label class="knabbel-field-label" for="knabbel-word-limit">
+					<?php esc_html_e( 'Words', 'zw-knabbel-wp' ); ?>
+				</label>
+				<input type="number" id="knabbel-word-limit"
+					name="knabbel_settings[word_limit]"
+					value="<?php echo esc_attr( (string) $settings['word_limit'] ); ?>"
+					min="10" max="500" class="small-text" required />
+				<p class="knabbel-field-description">
+					<?php esc_html_e( 'Word guideline for the speech text, shown next to the count in the meta box.', 'zw-knabbel-wp' ); ?>
 				</p>
 			</div>
 		</div>
@@ -487,7 +504,7 @@ function render_defaults_card( array $settings ): void {
 							<input type="number"
 								name="knabbel_settings[start_days_offset]"
 								class="knabbel-field-input"
-								value="<?php echo esc_attr( (string) $settings['start_days_offset'] ); ?>"
+								value="<?php echo esc_attr( $settings['start_days_offset'] ); ?>"
 								min="0" />
 							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
@@ -500,7 +517,7 @@ function render_defaults_card( array $settings ): void {
 							<input type="number"
 								name="knabbel_settings[end_days_offset]"
 								class="knabbel-field-input"
-								value="<?php echo esc_attr( (string) $settings['end_days_offset'] ); ?>"
+								value="<?php echo esc_attr( $settings['end_days_offset'] ); ?>"
 								min="0" />
 							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
@@ -543,6 +560,48 @@ function render_defaults_card( array $settings ): void {
 						</p>
 					</td>
 				</tr>
+				<?php
+				$update_label = __( 'Update from WordPress', 'zw-knabbel-wp' );
+				$toggle_rows  = array(
+					'update_title'    => array(
+						__( 'Title', 'zw-knabbel-wp' ),
+						$update_label,
+						__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
+					),
+					'update_dates'    => array(
+						__( 'Dates', 'zw-knabbel-wp' ),
+						$update_label,
+						__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
+							. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
+					),
+					'speech_text_box' => array(
+						__( 'Speech text', 'zw-knabbel-wp' ),
+						__( 'Edit in the post editor', 'zw-knabbel-wp' ),
+						__( 'Adds a meta box under the editor for editors who may edit others\' posts.', 'zw-knabbel-wp' ),
+					),
+					'comparison_page' => array(
+						__( 'Comparison', 'zw-knabbel-wp' ),
+						__( 'Show under Posts', 'zw-knabbel-wp' ),
+						__( 'Adds a page under Posts for editors who may edit others\' posts that compares AI and broadcast texts.', 'zw-knabbel-wp' ),
+					),
+				);
+				foreach ( $toggle_rows as $key => list( $label, $toggle_label, $description ) ) :
+					?>
+				<tr>
+					<td class="label-cell"><?php echo esc_html( $label ); ?></td>
+					<td>
+						<label class="knabbel-toggle">
+							<input type="checkbox"
+								name="knabbel_settings[<?php echo esc_attr( $key ); ?>]"
+								value="1"
+								<?php checked( $settings[ $key ] ); ?> />
+							<span class="knabbel-toggle-track"></span>
+							<span class="knabbel-toggle-label"><?php echo esc_html( $toggle_label ); ?></span>
+						</label>
+						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
+					</td>
+				</tr>
+				<?php endforeach; ?>
 			</table>
 		</div>
 	</div>

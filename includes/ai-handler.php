@@ -49,16 +49,18 @@ Spreekstijl:
 - voorkom opvallende herhaling en vage verwijzingen; zet tijd, plaats en andere details bij het nieuwsfeit waarop ze betrekking hebben.
 
 Vorm:
-- lever één alinea van maximaal 65 woorden; er is geen minimum;
+- lever één alinea van maximaal {words} woorden; er is geen minimum;
 - gebruik bij voorkeur 4 of 5 zinnen; 3 of 6 zinnen mogen wanneer dat natuurlijker is;
 - schrijf getallen boven twaalf als cijfer, bijvoorbeeld 24, 3000 en 3,8 miljoen.
 
-Controleer vóór het antwoord of ieder feit klopt, de tekst prettig voor te lezen is en de grens van 65 woorden niet wordt overschreden.
+Controleer vóór het antwoord of ieder feit klopt, de tekst prettig voor te lezen is en de grens van {words} woorden niet wordt overschreden.
 PROMPT;
 // phpcs:enable Generic.Files.LineLength.TooLong
 const AI_ARTICLE_PROMPT = "Artikel:\n\"\"\"\n%s\n\"\"\"";
 const AI_EXAMPLE_PROMPT = '%s — leer van toon, nieuwsselectie en formulering. Neem geen feiten over. '
 	. 'De lengte en het zinsaantal kunnen afwijken van de instructie voor het nieuwe artikel.';
+// Babbel takes JSON bodies up to 1 MiB; an article over this many bytes is left out of the generation record.
+const AI_GENERATION_ARTICLE_MAX_BYTES = 200000;
 
 /**
  * Returns configured text-generation models.
@@ -122,17 +124,28 @@ function ai_parse_model_setting( mixed $value ): ?array {
  * @since 0.5.0
  * @since 0.7.0 Added the `$current_post_id` parameter and curated example mix.
  * @since 0.8.0 Omits the temperature parameter and rebuilds the prompt per attempt.
+ * @since 1.1.0 Returns the text with a record of the input that produced it.
+ * @since 2.1.0 Returns a WP_Error: ai_unavailable when no support check passed, ai_failed otherwise.
  * @param string $content         The source content.
  * @param int    $current_post_id Current post ID to exclude from examples, 0 for none.
- * @return string|null The generated content or null on failure.
+ * @return array{text: string, generation: array<string, mixed>}|\WP_Error The generated text and its generation record, or WP_Error on failure.
+ *
+ * @phpstan-return SpeechGeneration|\WP_Error
  */
-function ai_generate_content( string $content, int $current_post_id ): ?string {
+function ai_generate_content( string $content, int $current_post_id ): array|\WP_Error {
 	$options       = get_plugin_settings();
 	$speech_prompt = (string) $options['speech_prompt'];
-	$instruction   = '' !== trim( $speech_prompt ) ? $speech_prompt : AI_DEFAULT_INSTRUCTION;
-	$instruction   = str_replace( '{year}', wp_date( 'Y' ), $instruction );
+	$custom_prompt = '' !== trim( $speech_prompt );
+	$instruction   = strtr(
+		$custom_prompt ? $speech_prompt : AI_DEFAULT_INSTRUCTION,
+		array(
+			'{year}'  => wp_date( 'Y' ),
+			'{words}' => (string) $options['word_limit'],
+		)
+	);
 
-	$messages = array();
+	$messages     = array();
+	$example_refs = array();
 	foreach ( get_few_shot_examples( $current_post_id ) as $example ) {
 		$example_label = 'accepted' === $example['provenance']
 			? 'VOORBEELD DAT DE REDACTIE DIRECT HEEFT GEACCEPTEERD'
@@ -141,6 +154,11 @@ function ai_generate_content( string $content, int $current_post_id ): ?string {
 			array( new MessagePart( sprintf( AI_EXAMPLE_PROMPT, $example_label ) . "\n\n" . sprintf( AI_ARTICLE_PROMPT, $example['input'] ) ) )
 		);
 		$messages[]    = new ModelMessage( array( new MessagePart( $example['output'] ) ) );
+
+		$example_refs[] = array(
+			'post_id'    => $example['post_id'],
+			'provenance' => $example['provenance'],
+		);
 	}
 	$messages[] = new UserMessage( array( new MessagePart( sprintf( AI_ARTICLE_PROMPT, $content ) ) ) );
 
@@ -150,20 +168,22 @@ function ai_generate_content( string $content, int $current_post_id ): ?string {
 	$build_prompt = static function () use ( $messages, $instruction, $model_preference ): \WP_AI_Client_Prompt_Builder {
 		$prompt = wp_ai_client_prompt( $messages )
 			->using_system_instruction( $instruction )
-			->using_max_tokens( 1000 );
+			// Reasoning counts toward this limit, and a very short article can need more than 1000 tokens.
+			->using_max_tokens( 2000 );
 		return null === $model_preference ? $prompt : $prompt->using_model_preference( $model_preference );
 	};
 
-	if ( ! $build_prompt()->is_supported_for_text_generation() ) {
-		log( 'error', 'AiHandler', 'WordPress AI Client does not support text generation for this prompt' );
-		return null;
-	}
-
+	// A provider outage also fails the support check, so only "not available" when every attempt says so.
+	$available    = false;
 	$max_attempts = 3;
 	for ( $attempt = 1; $attempt <= $max_attempts; ++$attempt ) {
-		$result = $build_prompt()->generate_text();
+		$supported = $build_prompt()->is_supported_for_text_generation();
+		$available = $available || $supported;
+		$result    = $supported ? $build_prompt()->generate_text_result() : null;
 
-		if ( is_wp_error( $result ) ) {
+		if ( null === $result ) {
+			log( 'error', 'AiHandler', 'Text generation support check did not pass', array( 'post_id' => $current_post_id ) );
+		} elseif ( is_wp_error( $result ) ) {
 			log(
 				'error',
 				'AiHandler',
@@ -174,10 +194,35 @@ function ai_generate_content( string $content, int $current_post_id ): ?string {
 				)
 			);
 		} else {
-			$result = trim( $result );
-			if ( '' !== $result ) {
-				log( 'info', 'AiHandler', 'Speech text generated successfully', array( 'content_length' => strlen( $result ) ) );
-				return $result;
+			try {
+				$text = trim( $result->toText() );
+			} catch ( \RuntimeException $e ) {
+				log( 'error', 'AiHandler', 'WordPress AI Client returned no text content', array( 'error' => $e->getMessage() ) );
+				$text = '';
+			}
+			if ( '' !== $text ) {
+				log( 'info', 'AiHandler', 'Speech text generated successfully', array( 'content_length' => strlen( $text ) ) );
+
+				// The prompt, article and model are the request's own values; the examples are referenced by post ID.
+				$generation = array(
+					'version'       => 1,
+					'generated_at'  => gmdate( DATE_ATOM ),
+					// The model the AI Client sent the request to; with an empty preference the client picks it.
+					'model'         => $result->getProviderMetadata()->getId() . '/' . $result->getModelMetadata()->getId(),
+					'prompt_source' => $custom_prompt ? 'custom' : 'default',
+					'prompt'        => $instruction,
+					'article'       => $content,
+					'examples'      => $example_refs,
+				);
+				if ( strlen( $content ) > AI_GENERATION_ARTICLE_MAX_BYTES ) {
+					log( 'warning', 'AiHandler', 'Article left out of the generation record', array( 'bytes' => strlen( $content ) ) );
+					unset( $generation['article'] );
+				}
+
+				return array(
+					'text'       => $text,
+					'generation' => $generation,
+				);
 			}
 			log( 'error', 'AiHandler', 'WordPress AI Client returned empty speech text' );
 		}
@@ -189,6 +234,20 @@ function ai_generate_content( string $content, int $current_post_id ): ?string {
 		}
 	}
 
-	log( 'error', 'AiHandler', "All {$max_attempts} retry attempts failed" );
-	return null;
+	log(
+		'error',
+		'AiHandler',
+		"All {$max_attempts} retry attempts failed",
+		array(
+			'post_id'   => $current_post_id,
+			'available' => $available,
+		)
+	);
+	if ( ! $available ) {
+		return new \WP_Error(
+			'ai_unavailable',
+			__( 'Speech text generation is not available. Ask an administrator to check the AI settings.', 'zw-knabbel-wp' )
+		);
+	}
+	return new \WP_Error( 'ai_failed', __( 'Could not generate speech text', 'zw-knabbel-wp' ) );
 }

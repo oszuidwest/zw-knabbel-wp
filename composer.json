@@ -20,7 +20,7 @@
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
-    "php-stubs/wordpress-stubs": "7.1.2 as 6.9.99",
+    "php-stubs/wordpress-stubs": "^7.2",
     "phpcompatibility/phpcompatibility-wp": "^2.1",
     "phpstan/extension-installer": "^1.3",
     "phpstan/phpstan": "^2.2",
@@ -33,10 +33,21 @@
       "dealerdirect/phpcodesniffer-composer-installer": true,
       "phpstan/extension-installer": true
     },
+    "platform": {
+      "php": "8.4.1"
+    },
     "sort-packages": true
   },
   "scripts": {
-    "phpstan": "@php -d memory_limit=2G vendor/bin/phpstan analyse --no-progress",
-    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php';\""
+    "lint": "phpcs",
+    "lint:fix": "phpcbf",
+    "stan": "phpstan analyse --memory-limit=2G",
+    "test": "@php -r \"define('ABSPATH', getcwd() . '/'); require 'tests/php/few-shot-selection.php'; require 'tests/php/comparison.php';\"",
+    "quality": [
+      "@lint",
+      "@stan",
+      "@test"
+    ],
+    "security": "composer audit --locked --no-interaction"
   }
 }

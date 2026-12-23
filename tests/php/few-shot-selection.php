@@ -35,24 +35,23 @@ require_once dirname( __DIR__, 2 ) . '/includes/few-shot-selection.php';
 		);
 	}
 
-	$selected       = KnabbelWP\select_example_mix( $candidates, 8 );
-	$accepted_count = count(
-		array_filter(
-			$selected,
-			static fn ( array $candidate ): bool => 'accepted' === $candidate['provenance']
-		)
-	);
+	$selected = KnabbelWP\select_example_mix( $candidates, 8 );
 
-	$ensure( 8 === count( $selected ), 'Selection must return eight examples.' );
-	$ensure( 3 === $accepted_count, 'Eight examples must contain three directly accepted texts.' );
+	// Accepted 1-6 and edited 7-14 grow in output length; ties in edit score fall back to the pool order.
+	// The first examples of each group would give 1, 2, 3, 7, 8, 9, 10 and 11.
+	$selected_ids = array_column( $selected, 'post_id' );
+	$ensure( array( 1, 2, 6, 7, 8, 9, 13, 14 ) === $selected_ids, 'Selection must be diverse and sorted by output length.' );
+	$ensure(
+		array( 'accepted', 'accepted', 'accepted', 'edited', 'edited', 'edited', 'edited', 'edited' ) === array_column( $selected, 'provenance' ),
+		'Selection must keep the provenance.'
+	);
 	$ensure( KnabbelWP\select_example_mix( $candidates, 8 ) === $selected, 'Selection must be deterministic.' );
 	$ensure( 0.0 === KnabbelWP\calculate_edit_score( " Zelfde\ntekst ", 'zelfde tekst' ), 'Whitespace and case must normalize.' );
+	$ensure( 0.0 === KnabbelWP\calculate_edit_score( 'zelfde tekst', " ZELFDE\ttekst " ), 'Whitespace and case must normalize in the editor text too.' );
 	$ensure( 0.0 < KnabbelWP\calculate_edit_score( 'Eerste tekst.', 'Volledig andere tekst.' ), 'Changed text must score positively.' );
 	$ensure( 100.0 === KnabbelWP\calculate_edit_score( 'e', 'é' ), 'A fully replaced character must score 100.' );
-	$ensure(
-		count( KnabbelWP\select_example_mix( array_slice( $candidates, 0, 5 ), 8 ) ) === 5,
-		'Selection must return all valid examples when fewer than eight are available.'
-	);
+	$small_selection = KnabbelWP\select_example_mix( array_slice( $candidates, 0, 5 ), 8 );
+	$ensure( array( 1, 2, 3, 4, 5 ) === array_column( $small_selection, 'post_id' ), 'Selection must return all five examples.' );
 	$weak_edited               = $candidates[6];
 	$weak_edited['post_id']    = 99;
 	$weak_edited['edit_score'] = 0.5;

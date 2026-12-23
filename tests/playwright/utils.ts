@@ -2,6 +2,7 @@ import {
     type APIRequestContext,
     type APIResponse,
     expect,
+    type Locator,
     type Page,
     request,
 } from '@playwright/test';
@@ -20,6 +21,7 @@ export interface BabbelStory {
     title: string;
     text: string;
     status?: string;
+    is_breaking?: boolean;
     metadata?: {
         wordpress_id?: number;
     };
@@ -77,36 +79,81 @@ export async function login(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/wp-admin\//);
 }
 
-export async function savePost(page: Page): Promise<void> {
-    const postResponse = page.waitForResponse(
-        (response) =>
-            response.request().method() === 'POST' &&
-            new URL(response.url()).pathname === '/wp-admin/post.php',
-    );
-    const navigation = page.waitForEvent(
-        'framenavigated',
-        (frame) => frame === page.mainFrame(),
-    );
-
-    const [response] = await Promise.all([
-        postResponse,
-        navigation,
-        page.locator('#publish').evaluate((button: HTMLInputElement) => {
-            if (!button.form) {
-                throw new Error(
-                    'The publish button is not associated with a form.',
-                );
-            }
-            button.form.requestSubmit(button);
-        }),
-    ]);
-    await expectResponseOk(response, 'Post save failed.');
-    await expect(page).toHaveURL(/\/wp-admin\/post\.php\?post=\d+&action=edit/);
-    await expect(page.locator('#publish')).toBeVisible();
+declare global {
+    interface Window {
+        // biome-ignore lint/suspicious/noExplicitAny: WordPress script globals.
+        wp: any;
+    }
 }
 
-export function currentPostID(page: Page): number {
-    const postID = Number(new URL(page.url()).searchParams.get('post'));
+/**
+ * Open a post, or a new one of a post type without an ID, in the block editor
+ * and wait until it is ready.
+ */
+export async function openEditor(
+    page: Page,
+    postID?: number,
+    postType = 'post',
+): Promise<void> {
+    await page.goto(
+        postID
+            ? `/wp-admin/post.php?post=${postID}&action=edit`
+            : `/wp-admin/post-new.php?post_type=${postType}`,
+    );
+    await page.waitForFunction(() =>
+        window.wp?.data?.select('core/editor')?.getCurrentPostId(),
+    );
+    // The welcome guide covers the editor on the first visit.
+    await page.evaluate(() =>
+        window.wp.data
+            .dispatch('core/preferences')
+            .set('core/edit-post', 'welcomeGuide', false),
+    );
+}
+
+/** Open the speech text box, including the pane core folds by default. */
+export async function openRadioNewsBox(
+    page: Page,
+    postID?: number,
+): Promise<Locator> {
+    await openEditor(page, postID);
+    const metaBoxes = page.getByRole('button', {
+        name: 'Meta Boxes',
+        exact: true,
+    });
+    if ((await metaBoxes.getAttribute('aria-expanded')) === 'false') {
+        // The resize handle lies over the middle of the button.
+        await metaBoxes.press('Enter');
+    }
+    const box = radioNewsBox(page);
+    await expect(box).toBeVisible();
+    return box;
+}
+
+/**
+ * Save the post through the editor store, as the Publish and Save buttons do.
+ */
+export async function savePost(page: Page): Promise<void> {
+    const result = await page.evaluate(async () => {
+        const { dispatch, select } = window.wp.data;
+        await dispatch('core/editor').savePost();
+        const editor = select('core/editor');
+        return {
+            failed: editor.didPostSaveRequestFail(),
+            // savePost() returns without a request when there is nothing to save.
+            dirty: editor.isEditedPostDirty(),
+        };
+    });
+    expect(result, 'Post save failed.').toEqual({
+        failed: false,
+        dirty: false,
+    });
+}
+
+export async function currentPostID(page: Page): Promise<number> {
+    const postID = await page.evaluate(() =>
+        window.wp.data.select('core/editor').getCurrentPostId(),
+    );
     expect(postID).toBeGreaterThan(0);
 
     return postID;
@@ -116,23 +163,51 @@ export async function setBabbelEnabled(
     page: Page,
     enabled: boolean,
 ): Promise<void> {
-    const checkbox = page.locator('#knabbel_send_to_babbel');
-    const toggle = page.locator('.misc-pub-knabbel .knabbel-submitbox-toggle');
+    await radioNewsButton(page).click();
+    await page
+        .getByRole('radiogroup', { name: 'Radio News' })
+        .getByRole('radio', { name: enabled ? 'Yes' : 'No' })
+        .click();
+    await page.keyboard.press('Escape');
+    await expectBabbelEnabled(page, enabled);
+}
 
-    await expect(toggle).toBeVisible();
-    await expect(checkbox).toBeEnabled();
+/** Core describes the edit button with the value. */
+export async function expectBabbelEnabled(
+    page: Page,
+    enabled: boolean,
+): Promise<void> {
+    await expect(radioNewsButton(page)).toHaveAccessibleDescription(
+        enabled ? 'Yes' : 'No',
+    );
+}
 
-    if ((await checkbox.isChecked()) !== enabled) {
-        await toggle.click();
-    }
-    await expect(checkbox).toBeChecked({ checked: enabled });
-    await expect(
-        toggle.locator(
-            enabled
-                ? '.knabbel-submitbox-toggle-enabled'
-                : '.knabbel-submitbox-toggle-disabled',
-        ),
-    ).toBeVisible();
+/**
+ * Open the editor's settings sidebar. The choice is stored per user, so it
+ * carries over to the next editor that opens.
+ */
+export async function openSidebar(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        window.wp.data
+            .dispatch('core/interface')
+            .enableComplementaryArea('core', 'edit-post/document');
+    });
+}
+
+export function radioNewsButton(page: Page): Locator {
+    return page.getByRole('button', { name: 'Edit Radio News', exact: true });
+}
+
+/** The meta box the speech text setting adds under the editor. */
+export function radioNewsBox(page: Page): Locator {
+    return page.locator('#knabbel-radionieuws-box');
+}
+
+export function radioNewsSwitch(box: Locator): Locator {
+    return box.getByRole('checkbox', {
+        name: 'Radio News',
+        exact: true,
+    });
 }
 
 export async function controlStory(
@@ -140,7 +215,9 @@ export async function controlStory(
     postID: number,
     operation: 'inspect' | 'run',
 ): Promise<ControlResult> {
-    const nonce = await page.locator('#knabbel_nonce').inputValue();
+    const nonce = await page.evaluate(
+        () => window.wp.apiFetch.nonceMiddleware.nonce,
+    );
     const response = await page.request.post('/wp-admin/admin-ajax.php', {
         form: {
             action: 'knabbel_e2e_control',

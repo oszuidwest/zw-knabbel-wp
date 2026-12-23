@@ -1,7 +1,8 @@
 /**
  * Knabbel WP Admin Styles
  *
- * Consolidated styles for settings page and post metabox.
+ * Styles for the settings page, the Debug Mode metabox and the block editor
+ * Babbel sync warning.
  */
 
 /* ==========================================================================
@@ -80,62 +81,20 @@
     color: #1d2327;
 }
 
-.knabbel-sync-warning strong {
-    display: block;
-    margin-bottom: 3px;
-}
-
 /* ==========================================================================
-   Publish box - Radionieuws control
+   Block editor - Babbel sync error
    ========================================================================== */
 
-.misc-pub-knabbel > .dashicons {
-    color: #8c8f94;
+/* PluginPostStatusInfo wraps the notice in a PanelRow, which adds its own margin
+   and minimum height. */
+.knabbel-post-status.components-panel__row {
+    margin: 0;
+    min-height: 0;
 }
 
-#knabbel_send_to_babbel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    border: 0;
-    white-space: nowrap;
-}
-
-.knabbel-submitbox-toggle {
-    color: var(--wp-admin-theme-color);
-    cursor: pointer;
-    font-weight: 600;
-    text-decoration: underline;
-}
-
-.knabbel-submitbox-toggle:hover {
-    color: var(--wp-admin-theme-color-darker-20);
-}
-
-.knabbel-submitbox-toggle-enabled,
-#knabbel_send_to_babbel:checked
-    + .knabbel-submitbox-toggle
-    .knabbel-submitbox-toggle-disabled {
-    display: none;
-}
-
-#knabbel_send_to_babbel:checked
-    + .knabbel-submitbox-toggle
-    .knabbel-submitbox-toggle-enabled {
-    display: inline;
-}
-
-#knabbel_send_to_babbel:focus-visible + .knabbel-submitbox-toggle {
-    border-radius: 2px;
-    color: var(--wp-admin-theme-color);
-    box-shadow: 0 0 0 var(--wp-admin-border-width-focus, 1.5px)
-        var(--wp-admin-theme-color);
-    outline: 1px solid transparent;
+.knabbel-post-status > .components-notice {
+    margin: 0;
+    width: 100%;
 }
 
 /* ==========================================================================
@@ -248,6 +207,10 @@
     color: #1d2327;
     margin: 0 0 4px 0;
     line-height: 1.3;
+}
+
+.knabbel-field-description a {
+    color: #2271b1;
 }
 
 .knabbel-article-title a {
@@ -572,10 +535,6 @@ textarea.knabbel-field-input {
     line-height: 1.5;
 }
 
-.knabbel-field-description a {
-    color: #2271b1;
-}
-
 /* Field Row (side-by-side) */
 .knabbel-field-row {
     display: grid;
@@ -757,17 +716,23 @@ textarea.knabbel-field-input {
     border-collapse: collapse;
 }
 
-.knabbel-form-table td {
+.knabbel-form-table td,
+.knabbel-articles-table td {
     padding: 14px 20px;
     border-bottom: 1px solid #f0f0f1;
+}
+
+.knabbel-form-table td {
     vertical-align: middle;
 }
 
-.knabbel-form-table tr:last-child td {
+.knabbel-form-table tr:last-child td,
+.knabbel-articles-table tr:last-child td {
     border-bottom: none;
 }
 
-.knabbel-form-table .label-cell {
+.knabbel-form-table .label-cell,
+.knabbel-articles-table .label-cell {
     font-weight: 500;
     width: 180px;
     color: #1d2327;
@@ -815,21 +780,6 @@ textarea.knabbel-field-input {
 .knabbel-articles-table {
     width: 100%;
     border-collapse: collapse;
-}
-
-.knabbel-articles-table td {
-    padding: 14px 20px;
-    border-bottom: 1px solid #f0f0f1;
-}
-
-.knabbel-articles-table tr:last-child td {
-    border-bottom: none;
-}
-
-.knabbel-articles-table .label-cell {
-    font-weight: 500;
-    width: 180px;
-    color: #1d2327;
 }
 
 .knabbel-articles-table .article-link {

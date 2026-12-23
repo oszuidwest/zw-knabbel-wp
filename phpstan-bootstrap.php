@@ -46,10 +46,34 @@ if ( ! function_exists( 'as_schedule_recurring_action' ) ) {
 	 * @param string $hook              The hook to trigger.
 	 * @param array  $args              Arguments to pass to the hook.
 	 * @param string $group             The group to assign this job to.
+	 * @param bool   $unique            Whether to skip it when such an action is already pending or running.
+	 * @param int    $priority          Lower values run first.
 	 * @return int|false The action ID or false on failure.
 	 */
-	function as_schedule_recurring_action( int $timestamp, int $interval_in_seconds, string $hook, array $args = array(), string $group = '' ): int|false {
+	function as_schedule_recurring_action( int $timestamp, int $interval_in_seconds, string $hook, array $args = array(), string $group = '', bool $unique = false, int $priority = 10 ): int|false {
 		return 0;
+	}
+}
+
+if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
+	/**
+	 * Stubs an action query.
+	 *
+	 * @param array<string, mixed> $args            Query arguments.
+	 * @param string               $return_format   OBJECT, ARRAY_A, or 'ids'.
+	 * @return array<int, mixed> The matching actions.
+	 */
+	function as_get_scheduled_actions( array $args = array(), string $return_format = OBJECT ): array {
+		return array();
+	}
+}
+
+if ( ! class_exists( 'ActionScheduler_Store' ) ) {
+	/**
+	 * Stubs the Action Scheduler store for its status constants.
+	 */
+	abstract class ActionScheduler_Store {
+		const STATUS_PENDING = 'pending';
 	}
 }
 
@@ -89,9 +113,9 @@ if ( ! function_exists( 'as_next_scheduled_action' ) ) {
 	 * @param string $hook  The hook to check.
 	 * @param array  $args  Arguments to check against.
 	 * @param string $group The group to check.
-	 * @return int|false The timestamp of the next scheduled action, or false if none found.
+	 * @return int|bool The timestamp of the next pending action, true for a running one, or false if none found.
 	 */
-	function as_next_scheduled_action( string $hook, array $args = array(), string $group = '' ): int|false {
+	function as_next_scheduled_action( string $hook, array $args = array(), string $group = '' ): int|bool {
 		return false;
 	}
 }

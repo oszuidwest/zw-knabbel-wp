@@ -2,8 +2,8 @@
 /**
  * Global post hooks for story synchronization.
  *
- * These hooks run in all contexts (admin, REST API, CLI, cron) to ensure
- * stories are synced regardless of how posts are modified.
+ * These hooks run in all contexts (admin, REST API, CLI, cron) and only queue
+ * a run of includes/reconcile.php; no Babbel call happens in the request.
  *
  * @package KnabbelWP
  * @since   0.2.0
@@ -21,24 +21,185 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers post and metadata hooks.
  *
  * @since 0.2.0
+ * @since 2.0.0 Registers the Radio News meta for REST and the sync warning REST field.
+ * @since 2.1.0 Syncs a REST save once.
+ * @since 2.2.0 Queues a reconcile run instead of syncing in the request.
+ * @since 2.3.0 Registers the sweep for missed runs.
+ * @since 2.4.0 Registers the Radio News field of the block editor.
  */
 function register_post_hooks(): void {
-	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\\handle_post_saved', 10, 4 );
+	// The Radio News switch. The block editor saves it through REST.
+	register_post_meta(
+		'post',
+		'_zw_knabbel_send_to_babbel',
+		array(
+			'type'              => 'boolean',
+			'single'            => true,
+			'default'           => false,
+			'show_in_rest'      => true,
+			'sanitize_callback' => static fn( mixed $value ): int => (int) filter_var( $value, FILTER_VALIDATE_BOOLEAN ),
+			'auth_callback'     => static fn( $allowed, $meta_key, $post_id ): bool => current_user_can( 'edit_post', $post_id ),
+		)
+	);
 
-	// Meta change hooks for REST API and CLI support.
+	// The Radio News row in the Summary panel, drawn by core.
+	add_action( 'wp_entity_fields_api_init', __NAMESPACE__ . '\\register_radio_news_field' );
+	add_filter( 'get_entity_view_config_posttype_post', __NAMESPACE__ . '\\add_radio_news_to_summary' );
+
+	// The block editor shows the last sync error; it comes back with every save response, and says when a run is running or due.
+	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_sync_warning_field' );
+
+	// Not wp_after_insert_post: a REST save skips that hook when a later field fails, after the post was written.
+	add_action( 'wp_insert_post', __NAMESPACE__ . '\\handle_post_saved', 10, 2 );
+	add_action( 'before_delete_post', __NAMESPACE__ . '\\handle_post_deleting', 10, 2 );
+	add_action( 'deleted_post', __NAMESPACE__ . '\\handle_post_deleted', 10, 1 );
+
+	// The switch, also when it changes outside a post save, for example from WP-CLI or code.
 	add_action( 'updated_post_meta', __NAMESPACE__ . '\\handle_checkbox_meta_changed', 10, 3 );
 	add_action( 'added_post_meta', __NAMESPACE__ . '\\handle_checkbox_meta_changed', 10, 3 );
 	add_action( 'deleted_post_meta', __NAMESPACE__ . '\\handle_checkbox_meta_changed', 10, 3 );
+
+	add_action( RECONCILE_HOOK, __NAMESPACE__ . '\\reconcile_story', 10, 1 );
+	add_action( SWEEP_HOOK, __NAMESPACE__ . '\\sweep_missed_runs' );
+	// Runs queued by an older version.
+	add_action( 'knabbel_process_story', __NAMESPACE__ . '\\reconcile_story', 10, 1 );
 }
 
 /**
- * Reconciles state after a checkbox change.
+ * Adds the last Babbel sync error of a post to its REST response.
  *
- * WordPress only fires the added/updated/deleted metadata actions after the
- * requested change has succeeded, so reconciliation can read the current
- * checkbox value directly.
+ * Only in the edit context, so the message is not public.
+ *
+ * @since 2.0.0
+ * @since 2.1.0 Leaves out the error while a retry is running or queued and not more than 10 minutes late.
+ * @since 2.1.0 Renamed from knabbel_sync_warning; gives the message and whether saving the post again can fix the error.
+ * @since 2.2.0 Shows the error while the next retry waits.
+ * @since 2.3.0 Says when a run is running or due, so the block editor knows to check back.
+ */
+function register_sync_warning_field(): void {
+	register_rest_field(
+		'post',
+		// A new name, so an editor tab opened before the update, which expects a string, finds nothing instead.
+		'knabbel_sync_error',
+		array(
+			'get_callback' => static function (): ?array {
+				// The controller sets up the global post, also for a request whose _fields leave out the id.
+				$post = get_post();
+				// Only a post that wants a story or has state can have a run, so other posts cost no queue lookup.
+				if ( ! $post || ! post_needs_run( $post ) ) {
+					return null;
+				}
+				// A run that is running or due has not failed yet, so the old error is hidden and the editor waits for the
+				// outcome; the error stays stored for the metabox and settings page. A run more than 10 minutes late is not
+				// happening (a stalled queue), so the error shows.
+				$next = \as_next_scheduled_action( RECONCILE_HOOK, array( 'post_id' => $post->ID ), ACTION_GROUP );
+				if ( true === $next || ( is_int( $next ) && $next <= time() && $next > time() - 10 * MINUTE_IN_SECONDS ) ) {
+					return array( 'pending' => true );
+				}
+				$error = get_story_sync_error( get_story_state( $post->ID ) );
+				return null === $error ? null : array(
+					'message' => $error['message'],
+					'retry'   => $error['retry'],
+				);
+			},
+			'schema'       => array(
+				'description' => __( 'Last Babbel sync error of the post.', 'zw-knabbel-wp' ),
+				'type'        => array( 'object', 'null' ),
+				'properties'  => array(
+					'message' => array( 'type' => 'string' ),
+					'retry'   => array(
+						'description' => __( 'Whether saving the post again can fix the error.', 'zw-knabbel-wp' ),
+						'type'        => 'boolean',
+					),
+					'pending' => array(
+						'description' => __( 'Whether a run is running or due, so the outcome is not known yet.', 'zw-knabbel-wp' ),
+						'type'        => 'boolean',
+					),
+				),
+				'context'     => array( 'edit' ),
+				'readonly'    => true,
+			),
+		)
+	);
+}
+
+/**
+ * Queues a run when a post may need its story created, changed or deleted.
+ *
+ * @since 0.2.0
+ * @since 2.2.0 Queues a reconcile run instead of syncing.
+ *
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Post object.
+ */
+function handle_post_saved( int $post_id, \WP_Post $post ): void {
+	if ( post_needs_run( $post ) ) {
+		queue_reconcile( $post_id );
+	}
+}
+
+/**
+ * Reports whether a post may need its story created, changed or deleted.
+ *
+ * A post that wants no story and has no state is left alone, so ordinary posts
+ * cost no Babbel call.
+ *
+ * @since 2.2.0
+ * @param \WP_Post $post The post.
+ * @return bool True when a run should check the post.
+ */
+function post_needs_run( \WP_Post $post ): bool {
+	// Revisions and autosaves have post type 'revision', so this also excludes them.
+	return 'post' === $post->post_type && ( post_wants_story( $post ) || array() !== get_story_state( $post->ID ) );
+}
+
+/**
+ * Returns the IDs of posts being deleted for good that need a run once they are gone.
+ *
+ * @since 2.2.0
+ * @return array<int, true> Post IDs as keys.
+ */
+function &deleting_posts(): array {
+	static $post_ids = array();
+	return $post_ids;
+}
+
+/**
+ * Notes a post that is being deleted for good while its state still exists.
+ *
+ * The run is queued after the delete: queued now, it could run while the post
+ * still exists and find nothing to do.
+ *
+ * @since 2.2.0
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Post object.
+ */
+function handle_post_deleting( int $post_id, \WP_Post $post ): void {
+	if ( post_needs_run( $post ) ) {
+		$post_ids             = &deleting_posts();
+		$post_ids[ $post_id ] = true;
+	}
+}
+
+/**
+ * Queues a run for a post that was deleted for good, so its story is deleted too.
+ *
+ * @since 2.2.0
+ * @param int $post_id Post ID.
+ */
+function handle_post_deleted( int $post_id ): void {
+	$post_ids = &deleting_posts();
+	if ( isset( $post_ids[ $post_id ] ) ) {
+		unset( $post_ids[ $post_id ] );
+		queue_reconcile( $post_id );
+	}
+}
+
+/**
+ * Queues a run after a Radio News change.
  *
  * @since 0.5.0
+ * @since 2.2.0 Queues a reconcile run instead of syncing.
  *
  * @param int|int[] $meta_id  Meta ID, or deleted meta IDs.
  * @param int       $post_id  Post ID.
@@ -48,378 +209,55 @@ function handle_checkbox_meta_changed( $meta_id, $post_id, $meta_key ): void {
 	if ( '_zw_knabbel_send_to_babbel' !== $meta_key ) {
 		return;
 	}
-
-	sync_story_state( $post_id );
-}
-
-/**
- * Reconciles story state after a post save.
- *
- * The previous post state lets sync_story_state() distinguish status
- * transitions from ordinary edits.
- *
- * @since 0.2.0
- *
- * @param int           $post_id     Post ID.
- * @param \WP_Post      $post        Post object.
- * @param bool          $update      Whether this is an existing post being updated.
- * @param \WP_Post|null $post_before Post object before the update, or null for new posts.
- */
-function handle_post_saved( int $post_id, \WP_Post $post, bool $update, ?\WP_Post $post_before ): void {
-	sync_story_state( $post_id, $post_before );
-}
-
-/**
- * Reconciles the WordPress post and Babbel story states.
- *
- * This is the single source of truth for deciding whether a story should be
- * created, restored, updated, deleted, or left unchanged. Hook callbacks only
- * trigger reconciliation after WordPress has persisted the relevant change.
- *
- * @since 0.5.0
- *
- * @param int           $post_id     Post ID.
- * @param \WP_Post|null $post_before Post state before a save, when available.
- */
-function sync_story_state( int $post_id, ?\WP_Post $post_before = null ): void {
 	$post = get_post( $post_id );
-	// Revisions and autosaves have post type 'revision', so this also excludes them.
-	if ( ! $post || 'post' !== $post->post_type ) {
-		return;
-	}
-
-	$send_to_babbel = (bool) get_post_meta( $post_id, '_zw_knabbel_send_to_babbel', true );
-	$state          = get_story_state( $post_id );
-	$status         = $state['status'] ?? '';
-	$story_id       = (string) ( $state['story_id'] ?? '' );
-	$active_status  = in_array( $post->post_status, array( 'publish', 'future' ), true );
-	// A story only exists while the post is published or scheduled. An untrashed post returns as a draft,
-	// and a delete that failed is retried on the next save.
-	$should_remove = ! $send_to_babbel || ! $active_status;
-
-	if ( $should_remove ) {
-		if ( $story_id && in_array( $status, array( StoryStatus::Sent->value, StoryStatus::Error->value ), true ) ) {
-			if ( ! $send_to_babbel ) {
-				$message = __( 'Story deleted from Babbel', 'zw-knabbel-wp' );
-				$context = 'checkbox_disabled';
-			} elseif ( 'trash' === $post->post_status ) {
-				$message = __( 'Story deleted (post trashed)', 'zw-knabbel-wp' );
-				$context = 'post_trashed';
-			} elseif ( 'future' === $post_before?->post_status ) {
-				$message = __( 'Story deleted (post unscheduled)', 'zw-knabbel-wp' );
-				$context = 'post_unscheduled';
-			} else {
-				$message = __( 'Story deleted (post unpublished)', 'zw-knabbel-wp' );
-				$context = 'post_unpublished';
-			}
-
-			push_story_delete( $post_id, $story_id, $message, $context );
-		} elseif ( in_array( $status, array( StoryStatus::Scheduled->value, StoryStatus::Processing->value ), true ) ) {
-			// Only these states can have a pending processing action.
-			\as_unschedule_all_actions( 'knabbel_process_story', array( 'post_id' => $post_id ), 'zw-knabbel-wp' );
-			// A running worker catches up after its create call, and deleting the state could drop the story ID it just wrote.
-			if ( \as_has_scheduled_action( 'knabbel_process_story', array( 'post_id' => $post_id ), 'zw-knabbel-wp' ) ) {
-				return;
-			}
-			// A worker may have finished since the state was read.
-			wp_cache_delete( $post_id, 'post_meta' );
-			if ( ( get_story_state( $post_id )['status'] ?? '' ) === $status ) {
-				delete_post_meta( $post_id, '_zw_knabbel_story_state' );
-			}
-		}
-		return;
-	}
-
-	// The post is published or scheduled and enabled, so a deleted story comes back, also after a failed restore.
-	if ( $story_id && StoryStatus::Deleted->value === $status ) {
-		restore_and_sync_story( $post_id, $story_id, $post );
-		return;
-	}
-
-	$stable_statuses = array(
-		StoryStatus::Sent->value,
-		StoryStatus::Scheduled->value,
-		StoryStatus::Processing->value,
-		StoryStatus::Deleted->value,
-	);
-	// Scheduled without a pending or running action is stale, for example after a save that landed
-	// while the worker was stopping. Running actions count, so an action still marked running prevents requeueing.
-	$is_stale_schedule = StoryStatus::Scheduled->value === $status
-		&& ! \as_has_scheduled_action( 'knabbel_process_story', array( 'post_id' => $post_id ), 'zw-knabbel-wp' );
-	if ( $is_stale_schedule || ! in_array( $status, $stable_statuses, true ) ) {
-		schedule_story_processing( $post_id );
-		return;
-	}
-
-	if ( ! $story_id || StoryStatus::Sent->value !== $status || null === $post_before ) {
-		return;
-	}
-
-	if ( 'publish' === $post->post_status && 'future' === $post_before->post_status ) {
-		push_story_update(
-			$post_id,
-			$story_id,
-			build_full_story_update( $post->post_title, 'now' ),
-			__( 'Story updated (post published)', 'zw-knabbel-wp' ),
-			'future_to_publish'
-		);
-		return;
-	}
-
-	// Also covers publish -> future: a new day gives the story the new window.
-	$update_data = build_story_update_from_changes( $post, $post_before );
-	// Resend what a failed update left behind, with any newer change and the current title.
-	if ( isset( $state['pending_update'] ) ) {
-		$update_data = array_merge( $state['pending_update'], $update_data ?? array(), array( 'title' => $post->post_title ) );
-	}
-	if ( $update_data ) {
-		push_story_update(
-			$post_id,
-			$story_id,
-			$update_data,
-			__( 'Story updated in Babbel', 'zw-knabbel-wp' ),
-			'publish' === $post->post_status ? 'published_post_edit' : 'scheduled_post_edit'
-		);
+	if ( $post ) {
+		handle_post_saved( (int) $post_id, $post );
 	}
 }
 
 /**
- * Restores a story and gives it the post's current title and window.
+ * Registers the Radio News field for the Summary panel.
  *
- * Uses PATCH to restore (deleted_at) then PUT for the other fields,
- * matching the Babbel API contract where PATCH only accepts status/deleted_at.
- *
- * @since 0.3.0
- * @since 0.8.1 Takes the post and also sends the dates and weekdays.
- *
- * @param int      $post_id  The post ID.
- * @param string   $story_id The Babbel story ID.
- * @param \WP_Post $post     The post to sync from.
- * @return array{success: bool, message: string} Response with success status and message.
+ * @since 2.4.0
  */
-function restore_and_sync_story( int $post_id, string $story_id, \WP_Post $post ): array {
-	$result = babbel_restore_story( $story_id );
-	if ( ! $result['success'] ) {
-		update_story_state(
-			$post_id,
-			array(
-				'last_sync_error' => build_story_sync_error( $result['message'], 'restore' ),
-			)
-		);
-		return $result;
-	}
-
-	// The old window may be long gone, so send the current title and window via PUT (PATCH only accepts status/deleted_at).
-	$update_data   = build_full_story_update( $post->post_title, story_base_date( $post ) );
-	$update_result = babbel_update_story( $story_id, $update_data );
-	if ( $update_result['success'] ) {
-		update_story_state(
-			$post_id,
-			array(
-				'status'          => StoryStatus::Sent->value,
-				'message'         => __( 'Story restored in Babbel', 'zw-knabbel-wp' ),
-				'last_sync_error' => null,
-				'pending_update'  => null,
-			)
-		);
-	} else {
-		// Keep 'sent' status - story is restored but its title and window may be stale.
-		$message = __( 'Story restored in Babbel, but updating it failed', 'zw-knabbel-wp' );
-		log(
-			'error',
-			'PostHooks',
-			'Story restored but update failed',
-			array(
-				'post_id'  => $post_id,
-				'story_id' => $story_id,
-				'error'    => $update_result['message'],
-			)
-		);
-		update_story_state(
-			$post_id,
-			array(
-				'status'          => StoryStatus::Sent->value,
-				'message'         => $message,
-				// The editor sees the error, so it says what happened before what went wrong.
-				'last_sync_error' => build_story_sync_error( $message . ': ' . $update_result['message'], 'restore' ),
-				'pending_update'  => $update_data,
-			)
-		);
-	}
-
-	return $result;
-}
-
-/**
- * Sends an update and records the result.
- *
- * On failure, logs the error while preserving the lifecycle state: the story
- * still exists in Babbel even though this synchronization attempt failed.
- *
- * @since 0.5.0
- *
- * @param int                  $post_id         Post ID.
- * @param string               $story_id        Babbel story ID.
- * @param array<string, mixed> $update_data     Data to send to babbel_update_story().
- * @param string               $success_message Translated message for the story state on success.
- * @param string               $log_context     Untranslated code-path label for the failure log.
- *
- * @phpstan-param StoryUpdateData $update_data
- */
-function push_story_update( int $post_id, string $story_id, array $update_data, string $success_message, string $log_context ): void {
-	$result = babbel_update_story( $story_id, $update_data );
-	if ( $result['success'] ) {
-		update_story_state(
-			$post_id,
-			array(
-				'message'         => $success_message,
-				'last_sync_error' => null,
-				'pending_update'  => null,
-			)
-		);
-	} else {
-		log(
-			'error',
-			'PostHooks',
-			'Failed to update story in Babbel',
-			array(
-				'post_id'  => $post_id,
-				'story_id' => $story_id,
-				'context'  => $log_context,
-				'fields'   => array_keys( $update_data ),
-				'error'    => $result['message'],
-			)
-		);
-		update_story_state(
-			$post_id,
-			array(
-				'last_sync_error' => build_story_sync_error( $result['message'], 'update' ),
-				'pending_update'  => $update_data,
-			)
-		);
-	}
-}
-
-/**
- * Deletes a story and updates its local state.
- *
- * @since 0.5.0
- *
- * @param int    $post_id         Post ID.
- * @param string $story_id        Babbel story ID.
- * @param string $success_message Translated message for the story state on success.
- * @param string $log_context     Machine-readable context for failure logs.
- */
-function push_story_delete( int $post_id, string $story_id, string $success_message, string $log_context ): void {
-	$result = babbel_delete_story( $story_id );
-	if ( $result['success'] ) {
-		update_story_state(
-			$post_id,
-			array(
-				'status'          => StoryStatus::Deleted->value,
-				'message'         => $success_message,
-				'last_sync_error' => null,
-			)
-		);
-		return;
-	}
-
-	log(
-		'error',
-		'PostHooks',
-		'Failed to delete story in Babbel',
+function register_radio_news_field(): void {
+	wp_register_entity_fields(
+		'zw-knabbel-wp',
+		'postType',
+		'post',
 		array(
-			'post_id'  => $post_id,
-			'story_id' => $story_id,
-			'context'  => $log_context,
-			'error'    => $result['message'],
-		)
-	);
-
-	update_story_state(
-		$post_id,
-		array(
-			'last_sync_error' => build_story_sync_error( $result['message'], 'delete' ),
+			array(
+				'id'       => 'meta._zw_knabbel_send_to_babbel',
+				'type'     => 'boolean',
+				'label'    => __( 'Radio News', 'zw-knabbel-wp' ),
+				'Edit'     => 'toggleGroup',
+				'elements' => array(
+					array(
+						'value' => true,
+						'label' => __( 'Yes', 'zw-knabbel-wp' ),
+					),
+					array(
+						'value' => false,
+						'label' => __( 'No', 'zw-knabbel-wp' ),
+					),
+				),
+			),
 		)
 	);
 }
 
 /**
- * Returns data changed between post versions.
+ * Adds the Radio News field to the Summary panel (1 is the config version),
+ * unless the speech text meta box holds the switch.
  *
- * Only the calendar day (Y-m-d) of the post date is compared: story dates are
- * day-granular, so a time-only edit can never change the Babbel payload.
+ * @since 2.4.0
  *
- * @since 0.5.0
- *
- * @param \WP_Post $post        Current post object.
- * @param \WP_Post $post_before Post object before the update.
- * @return array<string, mixed>|null Update data for babbel_update_story(), or null if nothing
- *                                   changed. Always includes 'title'; start/end dates and
- *                                   weekdays only when the date changed.
- *
- * @phpstan-return StoryUpdateData|null
+ * @param \WP_View_Config_Data $data The view configuration of posts.
+ * @return \WP_View_Config_Data The configuration with the field.
  */
-function build_story_update_from_changes( \WP_Post $post, \WP_Post $post_before ): ?array {
-	$title_changed = $post_before->post_title !== $post->post_title;
-	$date_changed  = substr( $post_before->post_date, 0, 10 ) !== substr( $post->post_date, 0, 10 );
-
-	if ( ! $date_changed && ! $title_changed ) {
-		return null;
+function add_radio_news_to_summary( \WP_View_Config_Data $data ): \WP_View_Config_Data {
+	if ( speech_text_box_enabled() ) {
+		return $data;
 	}
-
-	if ( $date_changed ) {
-		return build_full_story_update( $post->post_title, $post->post_date );
-	}
-
-	return array( 'title' => $post->post_title );
-}
-
-/**
- * Builds a payload from a title and base date.
- *
- * @since 0.5.0
- *
- * @param string $title     The post title.
- * @param string $base_date Base date for calculate_story_dates() (e.g. 'now' or a post date).
- * @return array<string, mixed> Update data for babbel_update_story().
- *
- * @phpstan-return StoryUpdateData
- */
-function build_full_story_update( string $title, string $base_date ): array {
-	$dates = calculate_story_dates( $base_date );
-
-	return array(
-		'title'      => $title,
-		'start_date' => $dates['start_date'],
-		'end_date'   => $dates['end_date'],
-		'weekdays'   => $dates['weekdays'],
-	);
-}
-
-/**
- * Queues deduplicated story processing.
- *
- * @since 0.2.0
- *
- * @param int $post_id The post ID to process.
- */
-function schedule_story_processing( int $post_id ): void {
-	// Written before queueing, so a worker that starts at once cannot have its Sent overwritten.
-	update_story_state(
-		$post_id,
-		array(
-			'status'  => StoryStatus::Scheduled->value,
-			'message' => __( 'Processing scheduled', 'zw-knabbel-wp' ),
-		)
-	);
-
-	// Also counts a running action, which the unique check of Action Scheduler's hybrid store misses.
-	if ( \as_has_scheduled_action( 'knabbel_process_story', array( 'post_id' => $post_id ), 'zw-knabbel-wp' ) ) {
-		return;
-	}
-
-	// Unique: on the DB store two saves that both passed the check above queue one action. The hybrid
-	// store's fallback is not atomic.
-	\as_schedule_single_action( time(), 'knabbel_process_story', array( 'post_id' => $post_id ), 'zw-knabbel-wp', true );
+	return $data->merge( array( 'form' => array( 'fields' => array( 'meta._zw_knabbel_send_to_babbel' ) ) ), 1 );
 }

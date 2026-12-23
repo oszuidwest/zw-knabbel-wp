@@ -5,30 +5,31 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-      time: "07:00"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 10
-    labels: ["dependencies", "composer"]
-    rebase-strategy: "auto"
+    groups:
+      all-dependencies:
+        patterns:
+          - "*"
+    ignore:
+      # PHPCS 4 is blocked by WPCS and PHPCompatibility. Remove once both allow it.
+      - dependency-name: "squizlabs/php_codesniffer"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
-      time: "07:10"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 10
-    labels: ["dependencies", "npm"]
-    rebase-strategy: "auto"
+    groups:
+      all-dependencies:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
-      time: "07:20"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 10
-    labels: ["dependencies", "github-actions"]
-    rebase-strategy: "auto"
+    groups:
+      all-dependencies:
+        patterns:
+          - "*"

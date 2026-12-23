@@ -2,101 +2,282 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
-"Project-Id-Version: ZuidWest Knabbel 0.8.1\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/zw-knabbel-wp\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-11T22:46:41+00:00\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"POT-Creation-Date: 2026-12-19T09:38:21+00:00\n"
+"Project-Id-Version: ZuidWest Knabbel 2.3.0\n"
+"Report-Msgid-Bugs-To: https://github.com/oszuidwest/zw-knabbel-wp/issues\n"
 "X-Domain: zw-knabbel-wp\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:3
 #: includes/admin/settings.php:64
-#: includes/admin/settings.php:207
+#: includes/admin/settings.php:210
 msgid "ZuidWest Knabbel"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:4
 msgid "https://github.com/oszuidwest/zw-knabbel-wp"
 msgstr ""
 
 #. Description of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:5
 msgid "WordPress plugin om berichten naar de Babbel API te sturen voor het radionieuws. Gebruikt de WordPress AI Client voor AI-gegenereerde content."
 msgstr ""
 
 #. Author of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:9
 msgid "Streekomroep ZuidWest"
 msgstr ""
 
 #. Author URI of the plugin
-#: zw-knabbel-wp.php
+#: zw-knabbel-wp.php:10
 msgid "https://www.zuidwesttv.nl"
 msgstr ""
 
-#: includes/admin/metabox.php:64
-msgid "Knabbel Status"
-msgstr ""
-
-#: includes/admin/metabox.php:92
+#: includes/admin/block-editor.php:40
+#: includes/admin/block-editor.php:86
+#: includes/post-hooks.php:232
 msgid "Radio News"
 msgstr ""
 
-#: includes/admin/metabox.php:101
-msgid "Yes"
+#: includes/admin/block-editor.php:80
+msgid "Babbel was not updated"
 msgstr ""
 
-#: includes/admin/metabox.php:102
-msgid "No"
+#: includes/admin/block-editor.php:81
+msgid "Try again"
 msgstr ""
 
-#: includes/admin/metabox.php:107
-msgid "Babbel sync warning"
+#. translators: %s: the state of the story in Babbel
+#: includes/admin/block-editor.php:91
+#, php-format
+msgid "Babbel: %s"
 msgstr ""
 
-#: includes/admin/metabox.php:133
-#: includes/admin/settings.php:510
-#: includes/admin/settings.php:680
+#: includes/admin/block-editor.php:92
+msgid "Loading the radio text..."
+msgstr ""
+
+#: includes/admin/block-editor.php:93
+msgid "Text for the newsreader"
+msgstr ""
+
+#. translators: 1: number of words, 2: the guideline
+#: includes/admin/block-editor.php:95
+#, php-format
+msgid "Words: %1$d (guideline: %2$d)"
+msgstr ""
+
+#: includes/admin/block-editor.php:96
+msgid "Saved with the post and used when the story is made; left empty, the text is generated."
+msgstr ""
+
+#: includes/admin/block-editor.php:97
+msgid "The story is being made in Babbel."
+msgstr ""
+
+#: includes/admin/block-editor.php:98
+msgid "Save text"
+msgstr ""
+
+#: includes/admin/block-editor.php:99
+msgid "The text has changes that are not saved."
+msgstr ""
+
+#: includes/admin/block-editor.php:100
+msgid "Breaking news"
+msgstr ""
+
+#: includes/admin/block-editor.php:102
+msgid "The story is deleted in Babbel. Editing resumes once it is restored."
+msgstr ""
+
+#: includes/admin/block-editor.php:103
+#: includes/radio-text.php:214
+msgid "This story has been recorded. Change its text in Knabbel."
+msgstr ""
+
+#: includes/admin/block-editor.php:104
+msgid "Reload"
+msgstr ""
+
+#: includes/admin/block-editor.php:118
+msgid "Draft"
+msgstr ""
+
+#: includes/admin/block-editor.php:119
+msgid "Recorded"
+msgstr ""
+
+#: includes/admin/block-editor.php:120
+#: includes/admin/settings.php:536
+msgid "Active"
+msgstr ""
+
+#: includes/admin/block-editor.php:121
+msgid "Expired"
+msgstr ""
+
+#: includes/admin/block-editor.php:122
+#: includes/story-status.php:45
+msgid "Deleted"
+msgstr ""
+
+#: includes/admin/comparison.php:52
+#: includes/admin/comparison.php:253
+msgid "AI and broadcast texts"
+msgstr ""
+
+#: includes/admin/comparison.php:53
+msgid "Radio texts"
+msgstr ""
+
+#: includes/admin/comparison.php:239
+msgid "Unchanged"
+msgstr ""
+
+#: includes/admin/comparison.php:240
+msgid "Edited"
+msgstr ""
+
+#: includes/admin/comparison.php:241
+msgid "Rewritten"
+msgstr ""
+
+#: includes/admin/comparison.php:242
+msgid "No AI text"
+msgstr ""
+
+#: includes/admin/comparison.php:257
+msgid "Babbel could not be reached, so the comparison cannot be shown now. Try again in a moment."
+msgstr ""
+
+#. translators: %d: number of days
+#: includes/admin/comparison.php:295
+#, php-format
+msgid "Radio stories of the last %d days, with the AI text next to the text in Babbel now. Up to 5%% of the words changed is unchanged, up to 40%% edited, and above that rewritten."
+msgstr ""
+
+#. translators: 1: number of stories, 2: share unchanged, 3: share edited, 4: share rewritten
+#: includes/admin/comparison.php:298
+#, php-format
+msgid "Aired with an AI text: %1$d. Unchanged: %2$s, edited: %3$s, rewritten: %4$s."
+msgstr ""
+
+#: includes/admin/comparison.php:301
+msgid "This page reached its Babbel read limit. Older stories may be missing."
+msgstr ""
+
+#: includes/admin/comparison.php:306
+msgid "All"
+msgstr ""
+
+#: includes/admin/comparison.php:315
+msgid "No radio stories to compare."
+msgstr ""
+
+#: includes/admin/comparison.php:326
+msgid "Story"
+msgstr ""
+
+#: includes/admin/comparison.php:327
+#: includes/admin/settings.php:583
+msgid "Comparison"
+msgstr ""
+
+#: includes/admin/comparison.php:328
+msgid "Words changed"
+msgstr ""
+
+#: includes/admin/comparison.php:329
+msgid "In Babbel"
+msgstr ""
+
+#: includes/admin/comparison.php:330
+msgid "Created"
+msgstr ""
+
+#: includes/admin/comparison.php:372
+msgid "Back to the overview"
+msgstr ""
+
+#: includes/admin/comparison.php:375
+msgid "Edit post"
+msgstr ""
+
+#. translators: %d: number of days
+#: includes/admin/comparison.php:382
+#, php-format
+msgid "This post has no radio story in Babbel from the last %d days."
+msgstr ""
+
+#: includes/admin/comparison.php:389
+msgid "This story has no AI text to compare with."
+msgstr ""
+
+#: includes/admin/comparison.php:396
+msgid "AI text"
+msgstr ""
+
+#: includes/admin/comparison.php:397
+msgid "Text in Babbel"
+msgstr ""
+
+#: includes/admin/comparison.php:401
+msgid "No changes."
+msgstr ""
+
+#: includes/admin/metabox.php:63
+msgid "Knabbel Status"
+msgstr ""
+
+#: includes/admin/metabox.php:90
+#: includes/admin/settings.php:527
+#: includes/admin/settings.php:739
 msgid "Status"
 msgstr ""
 
-#: includes/admin/metabox.php:136
+#: includes/admin/metabox.php:93
 msgid "—"
 msgstr ""
 
-#: includes/admin/metabox.php:142
+#: includes/admin/metabox.php:99
 msgid "Last status change:"
 msgstr ""
 
-#: includes/admin/metabox.php:148
+#: includes/admin/metabox.php:105
 msgid "Story ID"
 msgstr ""
 
-#: includes/admin/metabox.php:154
+#: includes/admin/metabox.php:111
+msgid "Story action is running"
+msgstr ""
+
+#: includes/admin/metabox.php:115
 msgid "Scheduled:"
 msgstr ""
 
-#: includes/admin/metabox.php:163
-#: includes/admin/settings.php:718
+#: includes/admin/metabox.php:124
+#: includes/admin/settings.php:777
 msgid "Last sync error"
 msgstr ""
 
-#: includes/admin/metabox.php:168
-#: includes/admin/settings.php:723
+#: includes/admin/metabox.php:129
+#: includes/admin/settings.php:782
 msgid "Operation"
 msgstr ""
 
-#: includes/admin/metabox.php:180
-#: includes/admin/settings.php:270
-#: includes/admin/settings.php:702
-#: includes/admin/settings.php:707
+#: includes/admin/metabox.php:141
+#: includes/admin/settings.php:273
+#: includes/admin/settings.php:761
+#: includes/admin/settings.php:766
 msgid "Message"
 msgstr ""
 
@@ -108,343 +289,425 @@ msgstr ""
 msgid "ZuidWest Knabbel Settings"
 msgstr ""
 
-#: includes/admin/settings.php:162
+#: includes/admin/settings.php:165
 msgid "You do not have sufficient permissions to view this page."
 msgstr ""
 
-#: includes/admin/settings.php:187
+#: includes/admin/settings.php:190
 msgid "Testing..."
 msgstr ""
 
-#: includes/admin/settings.php:188
-#: includes/admin/settings.php:379
+#: includes/admin/settings.php:191
+#: includes/admin/settings.php:382
 msgid "Test API Connection"
 msgstr ""
 
-#: includes/admin/settings.php:189
+#: includes/admin/settings.php:192
 msgid "An error occurred"
 msgstr ""
 
-#: includes/admin/settings.php:202
+#: includes/admin/settings.php:205
 msgid "Recent errors cleared."
 msgstr ""
 
-#: includes/admin/settings.php:209
+#: includes/admin/settings.php:212
 msgid "Wijzigingen opslaan"
 msgstr ""
 
-#: includes/admin/settings.php:261
+#: includes/admin/settings.php:264
 msgid "Recent Errors"
 msgstr ""
 
-#: includes/admin/settings.php:268
+#: includes/admin/settings.php:271
 msgid "Time"
 msgstr ""
 
-#: includes/admin/settings.php:269
+#: includes/admin/settings.php:272
 msgid "Component"
 msgstr ""
 
-#: includes/admin/settings.php:276
+#: includes/admin/settings.php:279
 msgid "No valid recent errors to display."
 msgstr ""
 
-#: includes/admin/settings.php:295
+#: includes/admin/settings.php:298
 msgid "Clear Errors"
 msgstr ""
 
-#: includes/admin/settings.php:314
+#: includes/admin/settings.php:317
 msgid "Babbel API"
 msgstr ""
 
-#: includes/admin/settings.php:318
+#: includes/admin/settings.php:321
 msgid "Configure the Babbel API settings."
 msgstr ""
 
-#: includes/admin/settings.php:323
+#: includes/admin/settings.php:326
 msgid "Babbel API Base URL"
 msgstr ""
 
-#: includes/admin/settings.php:332
+#: includes/admin/settings.php:335
 msgid "The base URL of the Babbel API (without trailing slash)."
 msgstr ""
 
-#: includes/admin/settings.php:339
+#: includes/admin/settings.php:342
 msgid "Babbel API Username"
 msgstr ""
 
-#: includes/admin/settings.php:346
+#: includes/admin/settings.php:349
 msgid "username"
 msgstr ""
 
-#: includes/admin/settings.php:351
+#: includes/admin/settings.php:354
 msgid "Babbel API Password"
 msgstr ""
 
-#: includes/admin/settings.php:369
+#: includes/admin/settings.php:372
 msgid "Enable Debug Mode"
 msgstr ""
 
-#: includes/admin/settings.php:373
+#: includes/admin/settings.php:376
 msgid "Show debug information and status in the sidebar. Only enable for troubleshooting."
 msgstr ""
 
-#: includes/admin/settings.php:401
+#: includes/admin/settings.php:404
 msgid "AI Generation"
 msgstr ""
 
-#: includes/admin/settings.php:405
+#: includes/admin/settings.php:408
 msgid "WordPress selects a suitable model from your configured AI providers."
 msgstr ""
 
-#: includes/admin/settings.php:407
+#: includes/admin/settings.php:410
 msgid "Manage AI providers"
 msgstr ""
 
-#: includes/admin/settings.php:414
+#: includes/admin/settings.php:417
 msgid "AI Model"
 msgstr ""
 
-#: includes/admin/settings.php:417
+#: includes/admin/settings.php:420
 msgid "Automatic"
 msgstr ""
 
-#: includes/admin/settings.php:429
+#: includes/admin/settings.php:432
 msgid "Choose a configured text model, or let WordPress select one automatically."
 msgstr ""
 
-#: includes/admin/settings.php:436
+#: includes/admin/settings.php:439
 msgid "No configured text generation models are available."
 msgstr ""
 
-#: includes/admin/settings.php:442
+#: includes/admin/settings.php:445
 msgid "Speech Text Generation Prompt"
 msgstr ""
 
-#: includes/admin/settings.php:450
+#: includes/admin/settings.php:453
 msgid "Prompt for converting to radio-friendly speech text. Leave empty for default prompt."
 msgstr ""
 
-#: includes/admin/settings.php:466
-msgid "Sun"
+#: includes/admin/settings.php:454
+msgid "{year} becomes the current year, {words} the number of words below."
+msgstr ""
+
+#: includes/admin/settings.php:460
+msgid "Words"
 msgstr ""
 
 #: includes/admin/settings.php:467
-msgid "Mon"
+msgid "Word guideline for the speech text, shown next to the count in the meta box."
 msgstr ""
 
-#: includes/admin/settings.php:468
-msgid "Tue"
-msgstr ""
-
-#: includes/admin/settings.php:469
-msgid "Wed"
-msgstr ""
-
-#: includes/admin/settings.php:470
-msgid "Thu"
-msgstr ""
-
-#: includes/admin/settings.php:471
-msgid "Fri"
-msgstr ""
-
-#: includes/admin/settings.php:472
-msgid "Sat"
-msgstr ""
-
-#: includes/admin/settings.php:479
-msgid "Story Defaults"
+#: includes/admin/settings.php:483
+msgid "Sun"
 msgstr ""
 
 #: includes/admin/settings.php:484
+msgid "Mon"
+msgstr ""
+
+#: includes/admin/settings.php:485
+msgid "Tue"
+msgstr ""
+
+#: includes/admin/settings.php:486
+msgid "Wed"
+msgstr ""
+
+#: includes/admin/settings.php:487
+msgid "Thu"
+msgstr ""
+
+#: includes/admin/settings.php:488
+msgid "Fri"
+msgstr ""
+
+#: includes/admin/settings.php:489
+msgid "Sat"
+msgstr ""
+
+#: includes/admin/settings.php:496
+msgid "Story Defaults"
+msgstr ""
+
+#: includes/admin/settings.php:501
 msgid "Start Date (days from now)"
 msgstr ""
 
-#: includes/admin/settings.php:492
+#: includes/admin/settings.php:509
 msgid "Number of days from publication for start date."
 msgstr ""
 
-#: includes/admin/settings.php:497
+#: includes/admin/settings.php:514
 msgid "End Date (days from now)"
 msgstr ""
 
-#: includes/admin/settings.php:505
+#: includes/admin/settings.php:522
 msgid "Number of days from publication for end date."
 msgstr ""
 
-#: includes/admin/settings.php:519
-msgid "Active"
-msgstr ""
-
-#: includes/admin/settings.php:524
+#: includes/admin/settings.php:541
 msgid "Days"
 msgstr ""
 
-#: includes/admin/settings.php:542
+#: includes/admin/settings.php:559
 msgid "Which days the story may be broadcast."
 msgstr ""
 
-#: includes/admin/settings.php:651
+#: includes/admin/settings.php:564
+msgid "Update from WordPress"
+msgstr ""
+
+#: includes/admin/settings.php:567
+msgid "Title"
+msgstr ""
+
+#: includes/admin/settings.php:569
+msgid "When off, the title is sent only when the story is created, so a change in Babbel stays."
+msgstr ""
+
+#: includes/admin/settings.php:572
+msgid "Dates"
+msgstr ""
+
+#: includes/admin/settings.php:574
+msgid "When off, the dates are sent only when the story is created, so a change in Babbel stays."
+msgstr ""
+
+#: includes/admin/settings.php:575
+msgid "A story sent again after a delete still gets new dates."
+msgstr ""
+
+#: includes/admin/settings.php:578
+msgid "Speech text"
+msgstr ""
+
+#: includes/admin/settings.php:579
+msgid "Edit in the post editor"
+msgstr ""
+
+#: includes/admin/settings.php:580
+msgid "Adds a meta box under the editor for editors who may edit others' posts."
+msgstr ""
+
+#: includes/admin/settings.php:584
+msgid "Show under Posts"
+msgstr ""
+
+#: includes/admin/settings.php:585
+msgid "Adds a page under Posts for editors who may edit others' posts that compares AI and broadcast texts."
+msgstr ""
+
+#: includes/admin/settings.php:710
 msgid "Knabbel Story Debug Overview"
 msgstr ""
 
-#: includes/admin/settings.php:665
+#: includes/admin/settings.php:724
 msgid "Show"
 msgstr ""
 
-#: includes/admin/settings.php:671
+#: includes/admin/settings.php:730
 msgid "Article"
 msgstr ""
 
-#: includes/admin/settings.php:689
+#: includes/admin/settings.php:748
 msgid "Last status change"
 msgstr ""
 
-#: includes/admin/settings.php:696
-#: includes/admin/settings.php:712
+#: includes/admin/settings.php:755
+#: includes/admin/settings.php:771
 msgid "Babbel ID"
 msgstr ""
 
-#: includes/admin/settings.php:708
-#: zw-knabbel-wp.php:669
+#: includes/admin/settings.php:767
+#: includes/reconcile.php:254
 msgid "Story is being processed..."
 msgstr ""
 
-#: includes/admin/settings.php:728
+#: includes/admin/settings.php:787
 msgid "Occurred"
 msgstr ""
 
-#: includes/admin/settings.php:739
+#: includes/admin/settings.php:798
 msgid "Refresh"
 msgstr ""
 
-#: includes/babbel-api.php:49
-#: includes/babbel-api.php:360
+#: includes/ai-handler.php:249
+msgid "Speech text generation is not available. Ask an administrator to check the AI settings."
+msgstr ""
+
+#: includes/ai-handler.php:252
+msgid "Could not generate speech text"
+msgstr ""
+
+#: includes/babbel-api.php:51
+#: includes/babbel-api.php:412
 msgid "Username and password are required"
 msgstr ""
 
-#: includes/babbel-api.php:90
+#: includes/babbel-api.php:98
 msgid "Login failed: "
 msgstr ""
 
-#: includes/babbel-api.php:95
+#: includes/babbel-api.php:103
 msgid "No session cookies received"
 msgstr ""
 
-#: includes/babbel-api.php:141
-msgid "This story was deleted in Babbel. If you want it back, turn off Radio News, save, turn it on and save again."
+#: includes/babbel-api.php:156
+#: includes/babbel-api.php:576
+#: includes/babbel-api.php:582
+#: includes/babbel-api.php:692
+#: includes/babbel-api.php:741
+msgid "Invalid API response"
 msgstr ""
 
 #. translators: %1$d is the HTTP status code, %2$s is the error message.
-#: includes/babbel-api.php:154
+#: includes/babbel-api.php:232
 #, php-format
 msgid "API error: HTTP %1$d - %2$s"
 msgstr ""
 
-#: includes/babbel-api.php:238
-#: includes/babbel-api.php:244
+#: includes/babbel-api.php:312
 msgid "Could not encode story data"
 msgstr ""
 
-#: includes/babbel-api.php:269
-#: includes/babbel-api.php:467
-#: includes/babbel-api.php:541
-#: includes/babbel-api.php:638
+#: includes/babbel-api.php:322
 msgid "API connection failed: "
 msgstr ""
 
-#: includes/babbel-api.php:308
-#: includes/babbel-api.php:397
-#: includes/babbel-api.php:756
-#: includes/babbel-api.php:761
-msgid "Invalid API response"
-msgstr ""
-
-#: includes/babbel-api.php:324
-msgid "No story ID received from API"
-msgstr ""
-
-#: includes/babbel-api.php:342
-#: zw-knabbel-wp.php:724
+#: includes/babbel-api.php:375
+#: includes/reconcile.php:312
 msgid "Story created successfully"
 msgstr ""
 
-#: includes/babbel-api.php:380
+#: includes/babbel-api.php:385
+msgid "No story ID received from API"
+msgstr ""
+
+#: includes/babbel-api.php:430
 msgid "Session verification failed: "
 msgstr ""
 
 #. translators: %s is the username.
-#: includes/babbel-api.php:404
+#: includes/babbel-api.php:437
 #, php-format
 msgid "Connected as: %s"
 msgstr ""
 
-#: includes/babbel-api.php:426
-msgid "No data to update"
-msgstr ""
-
-#: includes/babbel-api.php:435
-#: includes/babbel-api.php:441
-msgid "Could not encode update data"
-msgstr ""
-
-#: includes/babbel-api.php:504
+#: includes/babbel-api.php:462
 msgid "Story updated successfully"
 msgstr ""
 
-#: includes/babbel-api.php:578
+#: includes/babbel-api.php:478
 msgid "Story deleted successfully"
 msgstr ""
 
-#: includes/babbel-api.php:606
-#: includes/babbel-api.php:612
-msgid "Could not encode restore data"
-msgstr ""
-
-#: includes/babbel-api.php:675
+#: includes/babbel-api.php:504
 msgid "Story restored successfully"
 msgstr ""
 
-#: includes/babbel-api.php:694
+#: includes/babbel-api.php:520
 msgid "Babbel API base URL not configured"
 msgstr ""
 
-#: includes/post-hooks.php:110
+#: includes/babbel-api.php:696
+msgid "Babbel has a story with this post ID, but its link does not point to this post on this site."
+msgstr ""
+
+#: includes/post-hooks.php:106
+msgid "Last Babbel sync error of the post."
+msgstr ""
+
+#: includes/post-hooks.php:111
+msgid "Whether saving the post again can fix the error."
+msgstr ""
+
+#: includes/post-hooks.php:115
+msgid "Whether a run is running or due, so the outcome is not known yet."
+msgstr ""
+
+#: includes/post-hooks.php:237
+msgid "Yes"
+msgstr ""
+
+#: includes/post-hooks.php:241
+msgid "No"
+msgstr ""
+
+#: includes/radio-text.php:161
+msgid "WordPress could not look up the story in Babbel. Try again in a moment."
+msgstr ""
+
+#: includes/radio-text.php:207
+msgid "This post has no story in Babbel to change. Reload the box."
+msgstr ""
+
+#: includes/radio-text.php:232
+msgid "WordPress could not confirm that Babbel saved the change. Try again in a moment."
+msgstr ""
+
+#: includes/radio-text.php:247
+msgid "The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save."
+msgstr ""
+
+#: includes/reconcile.php:157
+msgid "Babbel has no story linked to this post, so its old story cannot be updated."
+msgstr ""
+
+#: includes/reconcile.php:222
 msgid "Story deleted from Babbel"
 msgstr ""
 
-#: includes/post-hooks.php:113
+#: includes/reconcile.php:223
 msgid "Story deleted (post trashed)"
 msgstr ""
 
-#: includes/post-hooks.php:116
-msgid "Story deleted (post unscheduled)"
-msgstr ""
-
-#: includes/post-hooks.php:119
+#: includes/reconcile.php:224
 msgid "Story deleted (post unpublished)"
 msgstr ""
 
-#: includes/post-hooks.php:159
-msgid "Story updated (post published)"
+#: includes/reconcile.php:373
+msgid "The story for this post was deleted in Babbel, maybe not by Knabbel. To send it again, restore it in Babbel."
 msgstr ""
 
-#: includes/post-hooks.php:172
-msgid "Story updated in Babbel"
-msgstr ""
-
-#: includes/post-hooks.php:211
-#: includes/post-hooks.php:231
+#: includes/reconcile.php:399
 msgid "Story restored in Babbel"
 msgstr ""
 
-#: includes/post-hooks.php:209
-msgid "Story restored in Babbel, but updating it failed"
+#: includes/reconcile.php:419
+msgid "Story is in Babbel"
 msgstr ""
 
-#: includes/post-hooks.php:418
-msgid "Processing scheduled"
+#: includes/reconcile.php:432
+msgid "Story updated in Babbel"
+msgstr ""
+
+#: includes/speech-prompt-rest.php:69
+msgid "The speech prompt changed since it was read."
+msgstr ""
+
+#: includes/speech-prompt-rest.php:81
+msgid "The speech prompt could not be saved."
 msgstr ""
 
 #: includes/story-status.php:41
@@ -463,22 +726,6 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: includes/story-status.php:45
-msgid "Deleted"
-msgstr ""
-
-#: zw-knabbel-wp.php:605
+#: zw-knabbel-wp.php:755
 msgid "Insufficient permissions"
-msgstr ""
-
-#: zw-knabbel-wp.php:645
-msgid "Post not found"
-msgstr ""
-
-#: zw-knabbel-wp.php:658
-msgid "Send to Babbel is disabled for this post"
-msgstr ""
-
-#: zw-knabbel-wp.php:685
-msgid "Could not generate speech text"
 msgstr ""
