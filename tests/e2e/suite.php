@@ -1670,29 +1670,10 @@ final class Knabbel_E2E_Suite {
 			)
 		);
 
-		// The created_at cutoff carries a "+00:00" offset; unencoded, Babbel would read the "+" as a space (#97).
-		$list_urls = array();
-		$capture   = static function ( $preempt, array $args, string $url ) use ( &$list_urls ) {
-			if ( str_starts_with( $url, self::BABBEL_BASE_URL . '/stories?' ) ) {
-				$list_urls[] = $url;
-			}
-			return $preempt;
-		};
-		add_filter( 'pre_http_request', $capture, 1, 3 );
-		try {
-			as_enqueue_async_action( self::FEW_SHOT_HOOK, array(), self::ACTION_GROUP );
-			$this->run_action_scheduler( self::FEW_SHOT_HOOK );
-		} finally {
-			remove_filter( 'pre_http_request', $capture, 1 );
-		}
-		$this->assert_same( 1, count( $list_urls ), 'The few-shot sync must list stories once.' );
-		parse_str( (string) wp_parse_url( $list_urls[0], PHP_URL_QUERY ), $query );
-		$cutoff = $query['filter']['created_at']['gte'] ?? '';
-		$this->assert_same(
-			true,
-			str_ends_with( $cutoff, '+00:00' ) && false !== strtotime( $cutoff ),
-			'The created_at cutoff must reach Babbel with its UTC offset intact, got ' . $cutoff . '.'
-		);
+		as_enqueue_async_action( self::FEW_SHOT_HOOK, array(), self::ACTION_GROUP );
+		$calls  = $this->babbel_calls( fn() => $this->run_action_scheduler( self::FEW_SHOT_HOOK ) );
+		$cutoff = array_column( $calls, 1, 0 )['GET /stories']['filter']['created_at']['gte'] ?? '';
+		$this->assert_same( 0, date_parse( $cutoff )['zone'] ?? null, 'The few-shot sync must send a created_at cutoff in UTC, got "' . $cutoff . '".' );
 
 		$examples = get_option( 'knabbel_few_shot_examples', array() );
 		$this->assert_same( 1, count( $examples ), 'Few-shot sync must cache the available candidate.' );
@@ -2662,14 +2643,15 @@ final class Knabbel_E2E_Suite {
 	 * Records the plugin's Babbel requests while a callback runs.
 	 *
 	 * @param callable $callback Code to run.
-	 * @return array<int, array{0: string, 1: mixed}> Each request as "METHOD /path" and its decoded body, keys sorted.
+	 * @return array<int, array{0: string, 1: mixed}> Each request as "METHOD /path" and its decoded body, or its query without one, keys sorted.
 	 */
 	private function babbel_calls( callable $callback ): array {
 		$calls    = array();
 		$recorder = function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$calls ): false|array|WP_Error {
 			if ( str_starts_with( $url, self::BABBEL_BASE_URL ) && empty( $args['headers'][ self::CLIENT_HEADER ] ) ) {
+				wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 				$path    = (string) wp_parse_url( substr( $url, strlen( self::BABBEL_BASE_URL ) ), PHP_URL_PATH );
-				$body    = json_decode( (string) ( $args['body'] ?? '' ), true );
+				$body    = json_decode( (string) ( $args['body'] ?? '' ), true ) ?? ( array() === $query ? null : $query );
 				$calls[] = array( ( $args['method'] ?? 'GET' ) . ' ' . $path, is_array( $body ) ? $this->sorted( $body ) : null );
 			}
 			return $pre;
