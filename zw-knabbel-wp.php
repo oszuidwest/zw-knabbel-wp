@@ -521,7 +521,6 @@ function init(): void {
 	register_radio_text_meta();
 
 	// Register global post hooks for REST API, CLI, and cron support.
-	// This file contains only sync logic, no admin UI code.
 	require_once KNABBEL_PLUGIN_DIR . 'includes/post-hooks.php';
 	register_post_hooks();
 

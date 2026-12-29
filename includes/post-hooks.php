@@ -2,8 +2,7 @@
 /**
  * Global post hooks for story synchronization.
  *
- * These hooks run in all contexts (admin, REST API, CLI, cron) and only queue
- * a run of includes/reconcile.php; no Babbel call happens in the request.
+ * A saved post only queues a run of includes/reconcile.php, which calls Babbel.
  *
  * @package KnabbelWP
  * @since   0.2.0

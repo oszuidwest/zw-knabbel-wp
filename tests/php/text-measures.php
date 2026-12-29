@@ -1,6 +1,6 @@
 <?php
 /**
- * Fast regression tests for the comparison of AI and broadcast texts.
+ * Fast regression tests for the measures of radio texts: the comparison and the few-shot length check.
  *
  * @package KnabbelWP
  */
@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
+require_once dirname( __DIR__, 2 ) . '/includes/few-shot-cache.php';
 
 ( static function (): void {
 	$ensure = static function ( bool $condition, string $message ): void {
@@ -42,5 +43,10 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 	$ensure( 'no_ai' === KnabbelWP\comparison_compare( '', $ten )['status'], 'A story without an AI text has nothing to compare.' );
 	$ensure( 'no_ai' === KnabbelWP\comparison_compare( " \u{00A0}", $ten )['status'], 'A blank AI text is no AI text.' );
 
-	echo "Comparison tests passed.\n";
+	$start = str_repeat( 'woord ', 17 );
+	$ensure( KnabbelWP\few_shot_is_long_enough( $start . '3,8 miljoen. 365' ), 'A number can start the second sentence.' );
+	$ensure( ! KnabbelWP\few_shot_is_long_enough( $start . '3,8. 365' ), 'A decimal counts as one word, leaving only nineteen.' );
+	$ensure( ! KnabbelWP\few_shot_is_long_enough( $start . '3,8 miljoen euro.' ), 'Twenty words in one sentence are not enough.' );
+
+	echo "Text measure tests passed.\n";
 } )();

@@ -295,7 +295,6 @@ final class Knabbel_E2E_Suite {
 			'The session must be cached for the captured credentials.'
 		);
 
-		// Filters bypass the settings hook, so only the fingerprint can reject the session.
 		foreach ( array( 'api_username', 'api_password' ) as $field ) {
 			$changed_filter = static fn ( array $value ): array => array_merge( $value, array( $field => 'e2e-changed' ) );
 			add_filter( 'option_knabbel_settings', $changed_filter );
