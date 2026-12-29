@@ -77,10 +77,8 @@ function register_radio_text_meta(): void {
 		)
 	);
 	$hide = static function ( \WP_REST_Response $response ): \WP_REST_Response {
-		$data = $response->get_data();
-		if ( isset( $data['meta'][ SPEECH_TEXT_META ] ) && ! speech_text_box_enabled() ) {
-			unset( $data['meta'][ SPEECH_TEXT_META ], $data['meta'][ BREAKING_META ] );
-			$response->set_data( $data );
+		if ( isset( $response->data['meta'][ SPEECH_TEXT_META ] ) && ! speech_text_box_enabled() ) {
+			unset( $response->data['meta'][ SPEECH_TEXT_META ], $response->data['meta'][ BREAKING_META ] );
 		}
 		return $response;
 	};

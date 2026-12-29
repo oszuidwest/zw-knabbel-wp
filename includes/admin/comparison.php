@@ -145,18 +145,6 @@ function comparison_compare( string $ai_text, string $text ): array {
 }
 
 /**
- * Counts the stories per status.
- *
- * @since 2.4.0
- * @param array<int, array{status: string}> $rows Rated stories.
- * @return array<string, int> Count per status, plus all.
- */
-function comparison_counts( array $rows ): array {
-	$counts = array_count_values( array_column( $rows, 'status' ) );
-	return array( 'all' => count( $rows ) ) + $counts + array_fill_keys( array_keys( comparison_status_labels() ), 0 );
-}
-
-/**
  * Reads and rates the recent radio stories of this site, a few minutes cached.
  *
  * One list call per hundred stories rather than a call per post, with only
@@ -264,15 +252,22 @@ function comparison_page(): void {
 function comparison_render_list( array $rows, bool $truncated ): void {
 	$labels = comparison_status_labels();
 	$states = story_state_labels();
-	$counts = comparison_counts( $rows );
-	// Like the weekly report, the shares count only stories that aired, expired in Babbel, with an AI text: a story
-	// still in the works can change, and one without an AI text has nothing to compare.
-	$aired = comparison_counts( array_filter( $rows, static fn( array $row ): bool => 'expired' === $row['state'] && 'no_ai' !== $row['status'] ) );
-	$share = static fn( string $status ): string => $aired['all'] > 0 ? round( $aired[ $status ] / $aired['all'] * 100 ) . '%' : '-';
+	$counts = array_fill_keys( array_keys( $labels ), 0 );
+	$aired  = $counts;
+	foreach ( $rows as $row ) {
+		++$counts[ $row['status'] ];
+		// Like the weekly report, the shares count only stories that aired: a story still in the works can change.
+		if ( 'expired' === $row['state'] && 'no_ai' !== $row['status'] ) {
+			++$aired[ $row['status'] ];
+		}
+	}
+	$counts['all'] = count( $rows );
+	$aired['all']  = array_sum( $aired );
+	$share         = static fn( string $status ): string => $aired['all'] > 0 ? round( $aired[ $status ] / $aired['all'] * 100 ) . '%' : '-';
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
 	$filter = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'all';
 	$filter = isset( $labels[ $filter ] ) ? $filter : 'all';
-	$shown  = 'all' === $filter ? $rows : array_filter( $rows, static fn( array $row ): bool => $row['status'] === $filter );
+	$shown  = 'all' === $filter ? $rows : wp_list_filter( $rows, array( 'status' => $filter ) );
 
 	/* translators: %d: number of days */
 	$intro = __( 'Radio stories of the last %d days, with the AI text next to the text in Babbel now. Up to 5%% of the words changed is unchanged, up to 40%% edited, and above that rewritten.', 'zw-knabbel-wp' ); // phpcs:ignore Generic.Files.LineLength.TooLong -- One translatable sentence.
@@ -285,10 +280,11 @@ function comparison_render_list( array $rows, bool $truncated ): void {
 		echo '<div class="notice notice-info inline"><p>' . esc_html( $message ) . '</p></div>';
 	}
 
+	$base  = menu_page_url( COMPARISON_PAGE, false );
 	$links = array();
 	foreach ( array( 'all' => __( 'All', 'zw-knabbel-wp' ) ) + $labels as $status => $label ) {
 		$current = $status === $filter ? ' class="current" aria-current="page"' : '';
-		$url     = add_query_arg( 'status', $status, menu_page_url( COMPARISON_PAGE, false ) );
+		$url     = add_query_arg( 'status', $status, $base );
 		$links[] = '<li><a href="' . esc_url( $url ) . '"' . $current . '>' . esc_html( $label )
 			. ' <span class="count">(' . esc_html( (string) $counts[ $status ] ) . ')</span></a>';
 	}
@@ -317,7 +313,7 @@ function comparison_render_list( array $rows, bool $truncated ): void {
 			<?php foreach ( $shown as $row ) : ?>
 			<tr>
 				<td>
-					<a href="<?php echo esc_url( add_query_arg( 'post_id', $row['post_id'], menu_page_url( COMPARISON_PAGE, false ) ) ); ?>">
+					<a href="<?php echo esc_url( add_query_arg( 'post_id', $row['post_id'], $base ) ); ?>">
 						<?php echo esc_html( $row['title'] ); ?>
 					</a>
 				</td>

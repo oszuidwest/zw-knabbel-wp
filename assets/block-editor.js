@@ -100,6 +100,7 @@
             } catch (err) {
                 // A recording made meanwhile: the recorded notice says so and offers Reload.
                 if (err.code === 'knabbel_radio_text_recorded') {
+                    setFailure(null);
                     setStory({ ...story, has_audio: true });
                 } else {
                     setFailure(err);

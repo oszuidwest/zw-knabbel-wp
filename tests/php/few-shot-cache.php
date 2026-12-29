@@ -20,8 +20,10 @@ require_once dirname( __DIR__, 2 ) . '/includes/few-shot-cache.php';
 		}
 	};
 
-	$ensure( 6 === KnabbelWP\few_shot_count_words( 'Er is 3,8 miljoen euro beschikbaar.' ), 'Decimal numbers must count as one word.' );
-	$ensure( 2 === KnabbelWP\few_shot_count_sentences( 'Het evenement begint vandaag. 365 kinderen doen mee.' ), 'Numeric sentences must count.' );
+	$start = str_repeat( 'woord ', 17 );
+	$ensure( KnabbelWP\few_shot_is_long_enough( $start . '3,8 miljoen. 365' ), 'A number can start the second sentence.' );
+	$ensure( ! KnabbelWP\few_shot_is_long_enough( $start . '3,8. 365' ), 'A decimal counts as one word, leaving only nineteen.' );
+	$ensure( ! KnabbelWP\few_shot_is_long_enough( $start . '3,8 miljoen euro.' ), 'Twenty words in one sentence are not enough.' );
 
 	echo "Few-shot tests passed.\n";
 } )();

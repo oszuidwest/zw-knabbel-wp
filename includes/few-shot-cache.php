@@ -18,9 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const KNABBEL_FEW_SHOT_COUNT          = 8;
 const KNABBEL_FEW_SHOT_MAX_AGE_MONTHS = 3;
-// Quality gates for candidate speech texts.
-const KNABBEL_FEW_SHOT_MIN_WORDS     = 20;
-const KNABBEL_FEW_SHOT_MIN_SENTENCES = 2;
+const KNABBEL_FEW_SHOT_MIN_WORDS      = 20;
 
 /**
  * Registers the nightly synchronization hook.
@@ -119,28 +117,16 @@ function normalize_few_shot_text( string $text ): string {
 }
 
 /**
- * Counts whitespace-separated words containing a letter or number.
+ * Checks the minimum word count and looks for a second sentence.
  *
- * @since 0.7.0
- * @param string $text Text to count.
- * @return int Word count.
+ * @since 2.4.1
+ * @param string $text Normalized speech text.
+ * @return bool Whether the text is long enough for an example.
  */
-function few_shot_count_words( string $text ): int {
-	// Match the first letter or number and consume the rest of that word.
-	return (int) preg_match_all( '/[\p{L}\p{N}]\S*/u', $text );
-}
-
-/**
- * Counts sentence-like units using the same boundary as the reference script.
- *
- * @since 0.7.0
- * @param string $text Text to inspect.
- * @return int Sentence count.
- */
-function few_shot_count_sentences( string $text ): int {
-	$text      = trim( $text );
-	$sentences = '' === $text ? array() : preg_split( '/(?<=[.!?])\s+(?=(?:["\'“‘]?\p{Lu}|\d))/u', $text, -1, PREG_SPLIT_NO_EMPTY );
-	return is_array( $sentences ) ? count( $sentences ) : 1;
+function few_shot_is_long_enough( string $text ): bool {
+	// Count only words containing a letter or number.
+	return preg_match_all( '/[\p{L}\p{N}]\S*/u', $text ) >= KNABBEL_FEW_SHOT_MIN_WORDS
+		&& 1 === preg_match( '/(?<=[.!?])\s+(?=(?:["\'“‘]?\p{Lu}|\d))/u', $text );
 }
 
 /**
@@ -162,7 +148,7 @@ function build_few_shot_candidates( array $stories ): array {
 
 	foreach ( $stories as $post_id => $story ) {
 		$output = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
-		if ( few_shot_count_words( $output ) < KNABBEL_FEW_SHOT_MIN_WORDS || few_shot_count_sentences( $output ) < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
+		if ( ! few_shot_is_long_enough( $output ) ) {
 			continue;
 		}
 

@@ -4,7 +4,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 ## What it does
 
-- adds a **Radionieuws** row (Ja/Nee) to the Summary panel of the block editor, with the last Babbel sync warning under it; with the **Leestekst** setting on, a meta box under the editor holds the switch, the speech text and breaking news instead
+- adds a **Radionieuws** switch to the block editor and shows the last Babbel sync warning there
 - generates provider-independent speech text through the WordPress AI Client
 - creates, updates, and deletes the matching Babbel story, and restores a story only when the Babbel account Knabbel uses deleted it
 - refreshes a nightly pool of Babbel examples from the last three months and sends the eight most recently updated with each AI request, without texts the editors rewrote
@@ -28,19 +28,19 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 
 ## Radio text workflow
 
-The newsroom writes the radio text in WordPress; the newsreader is assigned and records in Knabbel. WordPress never sets or clears a story's voice.
+The newsroom writes the radio text in WordPress; the newsreader is assigned and records in Knabbel.
 
-With the **Leestekst** setting on (Instellingen, off by default), editors and administrators (`edit_others_posts`) get a meta box under the editor with the Radio News switch, the speech text and breaking news. Everyone else keeps the Summary row.
+With the **Leestekst** setting on (off by default), editors and administrators (`edit_others_posts`) get a meta box under the editor with the Radionieuws switch, the speech text and breaking news. Everyone else keeps the row in the Summary panel.
 
-1. Before the story exists, the text and breaking flag are saved with the post. When the story is made at publication or scheduling, it gets that text; left empty, the text is generated as before. While the story is being made, the box waits.
-2. Once the story exists, the box shows Babbel's text and the story's state (concept, ingesproken, actief, verlopen or verwijderd). **Tekst opslaan** and the breaking switch write to Babbel at once.
-3. A new text is refused when someone changed the text in Babbel since the box loaded it, for example in Knabbel: copy your text, reload the box, then make your changes again and save. Breaking news can still be changed. Once a story is recorded, its text is changed in Knabbel, where it can be recorded again. A deleted story can be edited again once it is restored.
+1. Before the story exists, the text and breaking flag are saved with the post and used when the story is made. Left empty, the text is generated.
+2. Once the story exists, **Tekst opslaan** and the breaking switch write to Babbel at once.
+3. When someone changed the text in Babbel in the meantime, a new text is refused: copy your text, reload the box, make your changes again and save. The text of a recorded story is changed in Knabbel, where it can be recorded again. A deleted story can be edited again once it is restored.
 
-The box counts the words against the **Woorden** setting, which also fills `{words}` in the prompt. `metadata.original_speech_text` keeps the AI output the story was made with; a text written before the story existed has none. The meta box needs the block editor.
+The box counts the words against the **Woorden** setting, which also fills `{words}` in the prompt.
 
 ## Comparison of AI and broadcast texts
 
-With the **Vergelijking** setting on (off by default), editors and administrators (`edit_others_posts`) get **Berichten > Radioteksten**. It lists this site's stories from the last 90 days, 50 per page, and rates each one by the share of words changed from `metadata.original_speech_text` to the text in Babbel now: unchanged up to 5%, edited up to 40%, rewritten above that. Words are matched as the weekly babbel-analyse report matches them (Python's `SequenceMatcher`), and the shares at the top count only expired stories with an AI text, as the report does. Opening a story shows the changes from the AI text side by side. Babbel, which also holds other sites' stories, is read in at most ten list calls of a hundred and cached for five minutes; when all ten are full, the page says older stories may be missing.
+With the **Vergelijking** setting on (off by default), the same users get **Berichten > Radioteksten**: the stories of the last 90 days, each rated by the share of words changed from the AI text to the text in Babbel now. Up to 5% is unchanged, up to 40% edited, and above that rewritten, as in the weekly babbel-analyse report. The shares at the top count only expired stories with an AI text. Opening a story shows both texts side by side. The page is cached for five minutes.
 
 ## Development
 
