@@ -382,34 +382,22 @@ final class Knabbel_E2E_Suite {
 			'knabbel_few_shot_examples',
 			array(
 				array(
-					'post_id'             => $post_id,
-					'input'               => 'Dit huidige artikel mag nooit zijn eigen voorbeeld worden.',
-					'output'              => 'Deze uitvoer moet buiten de AI-aanvraag blijven.',
-					'edit_score'          => 0.0,
-					'original_word_count' => 7,
-					'output_word_count'   => 7,
-					'sentence_count'      => 1,
-					'provenance'          => 'accepted',
+					'post_id'    => $post_id,
+					'input'      => 'Dit huidige artikel mag nooit zijn eigen voorbeeld worden.',
+					'output'     => 'Deze uitvoer moet buiten de AI-aanvraag blijven.',
+					'provenance' => 'accepted',
 				),
 				array(
-					'post_id'             => $post_id + 1001,
-					'input'               => $accepted_example_input,
-					'output'              => $accepted_example_output,
-					'edit_score'          => 0.0,
-					'original_word_count' => 5,
-					'output_word_count'   => 4,
-					'sentence_count'      => 1,
-					'provenance'          => 'accepted',
+					'post_id'    => $post_id + 1001,
+					'input'      => $accepted_example_input,
+					'output'     => $accepted_example_output,
+					'provenance' => 'accepted',
 				),
 				array(
-					'post_id'             => $post_id + 1000,
-					'input'               => $example_input,
-					'output'              => $example_output,
-					'edit_score'          => 25.0,
-					'original_word_count' => 6,
-					'output_word_count'   => 5,
-					'sentence_count'      => 1,
-					'provenance'          => 'edited',
+					'post_id'    => $post_id + 1000,
+					'input'      => $example_input,
+					'output'     => $example_output,
+					'provenance' => 'edited',
 				),
 			),
 			false
@@ -1662,13 +1650,22 @@ final class Knabbel_E2E_Suite {
 	private function test_few_shot_sync(): void {
 		$edited_text = 'Dit is een aantoonbaar door de redactie aangepaste radiospreektekst voor het nieuws. '
 			. 'De tweede zin maakt de tekst geschikt als recent voorbeeld.';
-		$this->update_in_babbel(
-			$this->published_story_id,
-			array(
-				'text'   => $edited_text,
-				'status' => 'active',
-			)
+
+		$pool = array_map( static fn ( int $id ): array => array( 'post_id' => $id ), range( 1, 9 ) );
+		update_option( 'knabbel_few_shot_examples', $pool, false );
+		$this->assert_same( range( 1, 8 ), array_column( KnabbelWP\get_few_shot_examples(), 'post_id' ), 'A request must get the newest eight examples.' );
+		$this->assert_same( range( 2, 9 ), array_column( KnabbelWP\get_few_shot_examples( 1 ), 'post_id' ), 'The ninth must replace the current post.' );
+
+		// The stub's text is so short that every example would count as rewritten.
+		$story = array(
+			'text'     => $edited_text,
+			'status'   => 'active',
+			'metadata' => array(
+				'wordpress_id'         => $this->published_post_id,
+				'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
+			),
 		);
+		$this->update_in_babbel( $this->published_story_id, $story );
 
 		as_enqueue_async_action( self::FEW_SHOT_HOOK, array(), self::ACTION_GROUP );
 		$calls  = $this->babbel_calls( fn() => $this->run_action_scheduler( self::FEW_SHOT_HOOK ) );
@@ -1679,12 +1676,19 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( 1, count( $examples ), 'Few-shot sync must cache the available candidate.' );
 		$this->assert_same( $edited_text, $examples[0]['output'] ?? null, 'Few-shot output must use editor-corrected Babbel text.' );
 		$this->assert_same( 'edited', $examples[0]['provenance'] ?? null, 'Few-shot sync must mark editor-corrected stories as edited.' );
-		$this->assert_same( true, (float) ( $examples[0]['edit_score'] ?? 0 ) > 0, 'Edited few-shot examples must have a positive edit score.' );
 		$this->assert_same(
 			wp_strip_all_tags( get_post_field( 'post_content', $this->published_post_id ) ),
 			$examples[0]['input'] ?? null,
 			'Few-shot input must use current WordPress content.'
 		);
+
+		$story['created_at']                       = gmdate( DATE_ATOM );
+		$story['metadata']['original_speech_text'] = $edited_text;
+		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $story ) );
+		$this->assert_same( 'accepted', $accepted[0]['provenance'] ?? null, 'An unchanged text must count as accepted.' );
+
+		$story['metadata']['original_speech_text'] = self::GENERATED_TEXT;
+		$this->assert_same( array(), KnabbelWP\build_few_shot_candidates( array( $story ) ), 'A rewritten text must not become an example.' );
 	}
 
 	/**

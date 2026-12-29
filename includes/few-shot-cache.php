@@ -2,8 +2,7 @@
 /**
  * Few-shot example caching for AI prompt improvement.
  *
- * Syncs a recent candidate pool from Babbel; the pure selection and scoring
- * logic lives in few-shot-selection.php.
+ * Syncs a pool of the newest usable texts from Babbel every night.
  *
  * @package KnabbelWP
  * @since   0.3.0
@@ -17,6 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+const KNABBEL_FEW_SHOT_COUNT          = 8;
 const KNABBEL_FEW_SHOT_MAX_AGE_MONTHS = 3;
 // Quality gates for candidate speech texts.
 const KNABBEL_FEW_SHOT_MIN_WORDS     = 20;
@@ -72,9 +72,6 @@ function few_shot_cutoff_timestamp(): int {
 /**
  * Refreshes the recent few-shot candidate pool from Babbel.
  *
- * Final selection happens for each AI request so the current WordPress post can
- * be excluded without reducing the configured example count.
- *
  * @since 0.3.0
  * @since 0.7.0 Stores a recent candidate pool for per-request selection.
  */
@@ -91,9 +88,7 @@ function sync_few_shot_examples(): void {
 		return;
 	}
 
-	// Keep enough diverse candidates to refill either side of the final mix
-	// after excluding the current post.
-	$pool = select_example_mix( build_few_shot_candidates( $stories ), ( KNABBEL_FEW_SHOT_COUNT * 2 ) + 2 );
+	$pool = build_few_shot_candidates( $stories );
 
 	if ( empty( $pool ) ) {
 		log( 'info', 'FewShotCache', 'No valid recent few-shot candidates found' );
@@ -113,21 +108,58 @@ function sync_few_shot_examples(): void {
 }
 
 /**
- * Matches recent Babbel stories with their WordPress sources.
+ * Normalizes whitespace in the example input and output.
+ *
+ * @since 0.7.0
+ * @param string $text Text to normalize.
+ * @return string Normalized text.
+ */
+function normalize_few_shot_text( string $text ): string {
+	$normalized = preg_replace( '/\s+/u', ' ', trim( $text ) );
+	return is_string( $normalized ) ? $normalized : trim( $text );
+}
+
+/**
+ * Counts whitespace-separated words containing a letter or number.
+ *
+ * @since 0.7.0
+ * @param string $text Text to count.
+ * @return int Word count.
+ */
+function few_shot_count_words( string $text ): int {
+	// Match the first letter or number and consume the rest of that word.
+	return (int) preg_match_all( '/[\p{L}\p{N}]\S*/u', $text );
+}
+
+/**
+ * Counts sentence-like units using the same boundary as the reference script.
+ *
+ * @since 0.7.0
+ * @param string $text Text to inspect.
+ * @return int Sentence count.
+ */
+function few_shot_count_sentences( string $text ): int {
+	$text      = trim( $text );
+	$sentences = '' === $text ? array() : preg_split( '/(?<=[.!?])\s+(?=(?:["\'“‘]?\p{Lu}|\d))/u', $text, -1, PREG_SPLIT_NO_EMPTY );
+	return is_array( $sentences ) ? count( $sentences ) : 1;
+}
+
+/**
+ * Builds the pool in Babbel's order, most recently updated first.
  *
  * @since 0.3.0
  * @since 0.7.0 Added age, quality, duplicate, and provenance handling.
+ * @since 2.4.0 Leaves out rewritten texts, rated as on the comparison page.
  * @param array<int, array<string, mixed>> $stories Stories from the Babbel API.
  * @return array<int, array<string, mixed>> Candidate examples.
  *
  * @phpstan-return list<FewShotCandidate>
  */
 function build_few_shot_candidates( array $stories ): array {
-	$candidates    = array();
-	$seen_post_ids = array();
-	$cutoff        = few_shot_cutoff_timestamp();
+	$candidates = array();
+	$cutoff     = few_shot_cutoff_timestamp();
 
-	// Warm the post cache in one query instead of one query per get_post() call below.
+	// Warm the post cache in one query instead of one query per post below.
 	$post_ids = array_filter( array_map( static fn ( array $story ): int => (int) ( $story['metadata']['wordpress_id'] ?? 0 ), $stories ) );
 	if ( array() !== $post_ids ) {
 		_prime_post_caches( array_values( $post_ids ), false, false );
@@ -141,74 +173,61 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$output          = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
-		$wp_post_id      = (int) ( $story['metadata']['wordpress_id'] ?? 0 );
-		$original_speech = normalize_few_shot_text( (string) ( $story['metadata']['original_speech_text'] ?? '' ) );
-
-		if ( '' === $output || $wp_post_id <= 0 || '' === $original_speech || isset( $seen_post_ids[ $wp_post_id ] ) ) {
+		$wp_post_id = (int) ( $story['metadata']['wordpress_id'] ?? 0 );
+		if ( $wp_post_id <= 0 || isset( $candidates[ $wp_post_id ] ) ) {
 			continue;
 		}
 
-		$output_word_count = few_shot_count_words( $output );
-		$sentence_count    = few_shot_count_sentences( $output );
-		if ( $output_word_count < KNABBEL_FEW_SHOT_MIN_WORDS || $sentence_count < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
+		$output = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
+		if ( few_shot_count_words( $output ) < KNABBEL_FEW_SHOT_MIN_WORDS || few_shot_count_sentences( $output ) < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
 			continue;
 		}
 
-		$post = get_post( $wp_post_id );
-		if ( ! $post || '' === trim( $post->post_content ) ) {
+		// A rewritten text often holds news the AI did not have.
+		$original_speech = (string) ( $story['metadata']['original_speech_text'] ?? '' );
+		$status          = comparison_compare( $original_speech, $output )['status'];
+		if ( 'no_ai' === $status || 'rewritten' === $status ) {
 			continue;
 		}
 
-		$input = normalize_few_shot_text( wp_strip_all_tags( $post->post_content ) );
+		$input = normalize_few_shot_text( wp_strip_all_tags( get_post_field( 'post_content', $wp_post_id, 'raw' ) ) );
 		if ( '' === $input ) {
 			continue;
 		}
 
-		$edit_score                   = calculate_edit_score( $original_speech, $output );
-		$candidates[]                 = array(
-			'post_id'             => $wp_post_id,
-			'input'               => $input,
-			'output'              => $output,
-			'edit_score'          => $edit_score,
-			'original_word_count' => few_shot_count_words( $original_speech ),
-			'output_word_count'   => $output_word_count,
-			'sentence_count'      => $sentence_count,
-			'provenance'          => $edit_score < KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE ? 'accepted' : 'edited',
+		$candidates[ $wp_post_id ] = array(
+			'post_id'    => $wp_post_id,
+			'input'      => $input,
+			'output'     => $output,
+			'provenance' => 'unchanged' === $status ? 'accepted' : 'edited',
 		);
-		$seen_post_ids[ $wp_post_id ] = true;
+
+		// Keep one spare because a request leaves out its own post.
+		if ( count( $candidates ) === KNABBEL_FEW_SHOT_COUNT + 1 ) {
+			break;
+		}
 	}
 
-	return $candidates;
+	return array_values( $candidates );
 }
 
 /**
- * Returns the per-post example mix from the cached candidate pool.
+ * Returns the newest cached examples, without the current post.
  *
  * @since 0.7.0
+ * @since 2.4.0 Takes the newest instead of a mix of the most extreme examples.
  * @param int $excluded_post_id Current WordPress post ID, if any.
  * @return array<int, array<string, mixed>> Selected examples.
  *
  * @phpstan-return list<FewShotCandidate>
  */
 function get_few_shot_examples( int $excluded_post_id = 0 ): array {
-	$cached = get_option( 'knabbel_few_shot_examples', array() );
-	if ( ! is_array( $cached ) ) {
-		return array();
-	}
-
-	$candidates = array();
-	foreach ( $cached as $candidate ) {
-		if ( ! is_array( $candidate ) ) {
-			continue;
-		}
-
-		$normalized = normalize_few_shot_candidate( $candidate );
-		if ( null === $normalized || $normalized['post_id'] === $excluded_post_id ) {
-			continue;
-		}
-		$candidates[] = $normalized;
-	}
-
-	return select_example_mix( $candidates, KNABBEL_FEW_SHOT_COUNT );
+	/**
+	 * The pool as the nightly sync wrote it.
+	 *
+	 * @var list<FewShotCandidate> $pool
+	 */
+	$pool = get_option( 'knabbel_few_shot_examples', array() );
+	$pool = array_filter( $pool, static fn ( array $example ): bool => $example['post_id'] !== $excluded_post_id );
+	return array_slice( $pool, 0, KNABBEL_FEW_SHOT_COUNT );
 }
