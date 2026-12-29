@@ -263,32 +263,30 @@ function render_recent_errors(): void {
 			<span class="dashicons dashicons-warning"></span>
 			<h2><?php esc_html_e( 'Recent Errors', 'zw-knabbel-wp' ); ?></h2>
 		</div>
-		<div class="knabbel-card-table">
-			<table>
-				<thead>
+		<table class="knabbel-card-table">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Time', 'zw-knabbel-wp' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Component', 'zw-knabbel-wp' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php if ( empty( $recent_errors ) ) : ?>
 					<tr>
-						<th scope="col"><?php esc_html_e( 'Time', 'zw-knabbel-wp' ); ?></th>
-						<th scope="col"><?php esc_html_e( 'Component', 'zw-knabbel-wp' ); ?></th>
-						<th scope="col"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></th>
+						<td colspan="3"><?php esc_html_e( 'No valid recent errors to display.', 'zw-knabbel-wp' ); ?></td>
 					</tr>
-				</thead>
-				<tbody>
-					<?php if ( empty( $recent_errors ) ) : ?>
+				<?php else : ?>
+					<?php foreach ( $recent_errors as $entry ) : ?>
 						<tr>
-							<td colspan="3"><?php esc_html_e( 'No valid recent errors to display.', 'zw-knabbel-wp' ); ?></td>
+							<td><?php echo esc_html( format_stored_datetime( $entry['timestamp'] ) ); ?></td>
+							<td class="mono"><?php echo esc_html( $entry['component'] ); ?></td>
+							<td class="error-message"><?php echo esc_html( $entry['message'] ); ?></td>
 						</tr>
-					<?php else : ?>
-						<?php foreach ( $recent_errors as $entry ) : ?>
-							<tr>
-								<td><?php echo esc_html( format_stored_datetime( $entry['timestamp'] ) ); ?></td>
-								<td class="mono"><?php echo esc_html( $entry['component'] ); ?></td>
-								<td class="error-message"><?php echo esc_html( $entry['message'] ); ?></td>
-							</tr>
-						<?php endforeach; ?>
-					<?php endif; ?>
-				</tbody>
-			</table>
-		</div>
+					<?php endforeach; ?>
+				<?php endif; ?>
+			</tbody>
+		</table>
 		<div class="knabbel-card-footer">
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="knabbel_clear_recent_errors" />
@@ -367,9 +365,7 @@ function render_babbel_api_card( array $settings ): void {
 						value="1"
 						<?php checked( ! empty( $settings['debug_mode'] ) ); ?> />
 					<span class="knabbel-toggle-track"></span>
-					<span>
-						<?php esc_html_e( 'Enable Debug Mode', 'zw-knabbel-wp' ); ?>
-					</span>
+					<?php esc_html_e( 'Enable Debug Mode', 'zw-knabbel-wp' ); ?>
 				</label>
 				<p class="knabbel-field-description" style="margin-left: 50px;">
 					<?php esc_html_e( 'Show debug information and status in the sidebar. Only enable for troubleshooting.', 'zw-knabbel-wp' ); ?>
@@ -494,112 +490,110 @@ function render_defaults_card( array $settings ): void {
 			<span class="dashicons dashicons-clock"></span>
 			<h2><?php esc_html_e( 'Story Defaults', 'zw-knabbel-wp' ); ?></h2>
 		</div>
-		<div class="knabbel-card-table">
-			<table>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Start Date (days from now)', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<div class="input-inline">
-							<input type="number"
-								name="knabbel_settings[start_days_offset]"
-								class="knabbel-field-input"
-								value="<?php echo esc_attr( $settings['start_days_offset'] ); ?>"
-								min="0" />
-							<span><?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?></span>
-						</div>
-					</td>
-				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'End Date (days from now)', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<div class="input-inline">
-							<input type="number"
-								name="knabbel_settings[end_days_offset]"
-								class="knabbel-field-input"
-								value="<?php echo esc_attr( $settings['end_days_offset'] ); ?>"
-								min="0" />
-							<span><?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?></span>
-						</div>
-					</td>
-				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Status', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<input type="hidden" name="knabbel_settings[default_status]" value="draft" />
-						<label class="knabbel-toggle">
-							<input type="checkbox"
-								name="knabbel_settings[default_status]"
-								value="active"
-								<?php checked( $is_active ); ?> />
-							<span class="knabbel-toggle-track"></span>
-							<span><?php esc_html_e( 'Active', 'zw-knabbel-wp' ); ?></span>
-						</label>
-					</td>
-				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Days', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<div class="knabbel-weekdays">
-							<?php foreach ( $weekdays as $key => $label ) : ?>
-								<?php $field_name = 'weekday_' . $key; ?>
-								<label class="knabbel-weekday">
-									<input type="checkbox"
-										name="knabbel_settings[<?php echo esc_attr( $field_name ); ?>]"
-										value="1"
-										<?php checked( ! empty( $settings[ $field_name ] ) ); ?> />
-									<?php echo esc_html( $label ); ?>
-								</label>
-							<?php endforeach; ?>
-						</div>
-						<p class="knabbel-field-description" style="margin-top: 8px;">
-							<?php esc_html_e( 'Which days the story may be broadcast.', 'zw-knabbel-wp' ); ?>
-						</p>
-					</td>
-				</tr>
-				<?php
-				$update_label = __( 'Update from WordPress', 'zw-knabbel-wp' );
-				$toggle_rows  = array(
-					'update_title'    => array(
-						__( 'Title', 'zw-knabbel-wp' ),
-						$update_label,
-						__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
-					),
-					'update_dates'    => array(
-						__( 'Dates', 'zw-knabbel-wp' ),
-						$update_label,
-						__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
-							. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
-					),
-					'speech_text_box' => array(
-						__( 'Speech text', 'zw-knabbel-wp' ),
-						__( 'Edit in the post editor', 'zw-knabbel-wp' ),
-						__( 'Adds a meta box under the editor for editors who may edit others\' posts.', 'zw-knabbel-wp' ),
-					),
-					'comparison_page' => array(
-						__( 'Comparison', 'zw-knabbel-wp' ),
-						__( 'Show under Posts', 'zw-knabbel-wp' ),
-						__( 'Adds a page under Posts for editors who may edit others\' posts that compares AI and broadcast texts.', 'zw-knabbel-wp' ),
-					),
-				);
-				foreach ( $toggle_rows as $key => list( $label, $toggle_label, $description ) ) :
-					?>
-				<tr>
-					<td class="label-cell"><?php echo esc_html( $label ); ?></td>
-					<td>
-						<label class="knabbel-toggle">
-							<input type="checkbox"
-								name="knabbel_settings[<?php echo esc_attr( $key ); ?>]"
-								value="1"
-								<?php checked( $settings[ $key ] ); ?> />
-							<span class="knabbel-toggle-track"></span>
-							<span><?php echo esc_html( $toggle_label ); ?></span>
-						</label>
-						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
-					</td>
-				</tr>
-				<?php endforeach; ?>
-			</table>
-		</div>
+		<table class="knabbel-card-table">
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Start Date (days from now)', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<div class="input-inline">
+						<input type="number"
+							name="knabbel_settings[start_days_offset]"
+							class="knabbel-field-input"
+							value="<?php echo esc_attr( $settings['start_days_offset'] ); ?>"
+							min="0" />
+						<?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?>
+					</div>
+				</td>
+			</tr>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'End Date (days from now)', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<div class="input-inline">
+						<input type="number"
+							name="knabbel_settings[end_days_offset]"
+							class="knabbel-field-input"
+							value="<?php echo esc_attr( $settings['end_days_offset'] ); ?>"
+							min="0" />
+						<?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?>
+					</div>
+				</td>
+			</tr>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Status', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<input type="hidden" name="knabbel_settings[default_status]" value="draft" />
+					<label class="knabbel-toggle">
+						<input type="checkbox"
+							name="knabbel_settings[default_status]"
+							value="active"
+							<?php checked( $is_active ); ?> />
+						<span class="knabbel-toggle-track"></span>
+						<?php esc_html_e( 'Active', 'zw-knabbel-wp' ); ?>
+					</label>
+				</td>
+			</tr>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Days', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<div class="knabbel-weekdays">
+						<?php foreach ( $weekdays as $key => $label ) : ?>
+							<?php $field_name = 'weekday_' . $key; ?>
+							<label class="knabbel-weekday">
+								<input type="checkbox"
+									name="knabbel_settings[<?php echo esc_attr( $field_name ); ?>]"
+									value="1"
+									<?php checked( ! empty( $settings[ $field_name ] ) ); ?> />
+								<?php echo esc_html( $label ); ?>
+							</label>
+						<?php endforeach; ?>
+					</div>
+					<p class="knabbel-field-description" style="margin-top: 8px;">
+						<?php esc_html_e( 'Which days the story may be broadcast.', 'zw-knabbel-wp' ); ?>
+					</p>
+				</td>
+			</tr>
+			<?php
+			$update_label = __( 'Update from WordPress', 'zw-knabbel-wp' );
+			$toggle_rows  = array(
+				'update_title'    => array(
+					__( 'Title', 'zw-knabbel-wp' ),
+					$update_label,
+					__( 'When off, the title is sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ),
+				),
+				'update_dates'    => array(
+					__( 'Dates', 'zw-knabbel-wp' ),
+					$update_label,
+					__( 'When off, the dates are sent only when the story is created, so a change in Babbel stays.', 'zw-knabbel-wp' ) . ' '
+						. __( 'A story sent again after a delete still gets new dates.', 'zw-knabbel-wp' ),
+				),
+				'speech_text_box' => array(
+					__( 'Speech text', 'zw-knabbel-wp' ),
+					__( 'Edit in the post editor', 'zw-knabbel-wp' ),
+					__( 'Adds a meta box under the editor for editors who may edit others\' posts.', 'zw-knabbel-wp' ),
+				),
+				'comparison_page' => array(
+					__( 'Comparison', 'zw-knabbel-wp' ),
+					__( 'Show under Posts', 'zw-knabbel-wp' ),
+					__( 'Adds a page under Posts for editors who may edit others\' posts that compares AI and broadcast texts.', 'zw-knabbel-wp' ),
+				),
+			);
+			foreach ( $toggle_rows as $key => list( $label, $toggle_label, $description ) ) :
+				?>
+			<tr>
+				<td class="label-cell"><?php echo esc_html( $label ); ?></td>
+				<td>
+					<label class="knabbel-toggle">
+						<input type="checkbox"
+							name="knabbel_settings[<?php echo esc_attr( $key ); ?>]"
+							value="1"
+							<?php checked( $settings[ $key ] ); ?> />
+						<span class="knabbel-toggle-track"></span>
+						<?php echo esc_html( $toggle_label ); ?>
+					</label>
+					<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
+				</td>
+			</tr>
+			<?php endforeach; ?>
+		</table>
 	</div>
 	<?php
 }
@@ -717,74 +711,72 @@ function render_articles_overview(): void {
 				<noscript><button class="button"><?php esc_html_e( 'Show', 'zw-knabbel-wp' ); ?></button></noscript>
 			</form>
 		</div>
-		<div class="knabbel-card-table">
-			<table>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Article', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<a href="<?php echo esc_url( get_edit_post_link( $selected->ID ) ); ?>" class="article-link">
-							<?php echo esc_html( get_the_title( $selected ) ); ?>
-						</a>
-						<span class="post-id">(Post ID: <?php echo intval( $selected->ID ); ?>)</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Status', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<span class="knabbel-status-badge <?php echo esc_attr( $slug ); ?>">
-							<span class="status-dot"></span>
-							<?php echo esc_html( $label ); ?>
-						</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Last status change', 'zw-knabbel-wp' ); ?></td>
-					<td>
-						<?php echo esc_html( format_stored_datetime( $selected_state['status_changed_at'] ) ); ?>
-					</td>
-				</tr>
-				<?php if ( $is_sent && ! empty( $selected_state['story_id'] ) ) : ?>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Babbel ID', 'zw-knabbel-wp' ); ?></td>
-					<td class="mono"><?php echo esc_html( $selected_state['story_id'] ); ?></td>
-				</tr>
-				<?php endif; ?>
-				<?php if ( $is_error && ! empty( $selected_state['message'] ) && null === $sync_error ) : ?>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></td>
-					<td class="error-message"><?php echo esc_html( $selected_state['message'] ); ?></td>
-				</tr>
-				<?php elseif ( 'processing' === $status ) : ?>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></td>
-					<td><?php esc_html_e( 'Story is being processed...', 'zw-knabbel-wp' ); ?></td>
-				</tr>
-				<?php elseif ( 'scheduled' === $status ) : ?>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Babbel ID', 'zw-knabbel-wp' ); ?></td>
-					<td class="muted">—</td>
-				</tr>
-				<?php endif; ?>
-				<?php if ( null !== $sync_error ) : ?>
-				<tr>
-					<td class="label-cell"><?php esc_html_e( 'Last sync error', 'zw-knabbel-wp' ); ?></td>
-					<td class="error-message">
-						<?php echo esc_html( $sync_error['message'] ); ?>
-						<?php if ( ! empty( $sync_error['operation'] ) ) : ?>
-							<div class="muted">
-								<?php esc_html_e( 'Operation', 'zw-knabbel-wp' ); ?>:
-								<code><?php echo esc_html( $sync_error['operation'] ); ?></code>
-							</div>
-						<?php endif; ?>
+		<table class="knabbel-card-table">
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Article', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<a href="<?php echo esc_url( get_edit_post_link( $selected->ID ) ); ?>" class="article-link">
+						<?php echo esc_html( get_the_title( $selected ) ); ?>
+					</a>
+					<span class="post-id">(Post ID: <?php echo intval( $selected->ID ); ?>)</span>
+				</td>
+			</tr>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Status', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<span class="knabbel-status-badge <?php echo esc_attr( $slug ); ?>">
+						<span class="status-dot"></span>
+						<?php echo esc_html( $label ); ?>
+					</span>
+				</td>
+			</tr>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Last status change', 'zw-knabbel-wp' ); ?></td>
+				<td>
+					<?php echo esc_html( format_stored_datetime( $selected_state['status_changed_at'] ) ); ?>
+				</td>
+			</tr>
+			<?php if ( $is_sent && ! empty( $selected_state['story_id'] ) ) : ?>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Babbel ID', 'zw-knabbel-wp' ); ?></td>
+				<td class="mono"><?php echo esc_html( $selected_state['story_id'] ); ?></td>
+			</tr>
+			<?php endif; ?>
+			<?php if ( $is_error && ! empty( $selected_state['message'] ) && null === $sync_error ) : ?>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></td>
+				<td class="error-message"><?php echo esc_html( $selected_state['message'] ); ?></td>
+			</tr>
+			<?php elseif ( 'processing' === $status ) : ?>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Message', 'zw-knabbel-wp' ); ?></td>
+				<td><?php esc_html_e( 'Story is being processed...', 'zw-knabbel-wp' ); ?></td>
+			</tr>
+			<?php elseif ( 'scheduled' === $status ) : ?>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Babbel ID', 'zw-knabbel-wp' ); ?></td>
+				<td class="muted">—</td>
+			</tr>
+			<?php endif; ?>
+			<?php if ( null !== $sync_error ) : ?>
+			<tr>
+				<td class="label-cell"><?php esc_html_e( 'Last sync error', 'zw-knabbel-wp' ); ?></td>
+				<td class="error-message">
+					<?php echo esc_html( $sync_error['message'] ); ?>
+					<?php if ( ! empty( $sync_error['operation'] ) ) : ?>
 						<div class="muted">
-							<?php esc_html_e( 'Occurred', 'zw-knabbel-wp' ); ?>:
-							<?php echo esc_html( format_stored_datetime( $sync_error['occurred_at'] ) ); ?>
+							<?php esc_html_e( 'Operation', 'zw-knabbel-wp' ); ?>:
+							<code><?php echo esc_html( $sync_error['operation'] ); ?></code>
 						</div>
-					</td>
-				</tr>
-				<?php endif; ?>
-			</table>
-		</div>
+					<?php endif; ?>
+					<div class="muted">
+						<?php esc_html_e( 'Occurred', 'zw-knabbel-wp' ); ?>:
+						<?php echo esc_html( format_stored_datetime( $sync_error['occurred_at'] ) ); ?>
+					</div>
+				</td>
+			</tr>
+			<?php endif; ?>
+		</table>
 		<div class="knabbel-card-footer">
 			<button type="button" class="knabbel-refresh" onclick="<?php echo esc_attr( $refresh_js ); ?>">
 				<?php esc_html_e( 'Refresh', 'zw-knabbel-wp' ); ?>

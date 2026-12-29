@@ -90,11 +90,9 @@
    Block editor - Babbel sync error
    ========================================================================== */
 
-/* PluginPostStatusInfo wraps the notice in a PanelRow, which adds its own margin
-   and minimum height. */
+/* PluginPostStatusInfo wraps the notice in a PanelRow, which has its own margin. */
 .knabbel-post-status.components-panel__row {
     margin: 0;
-    min-height: 0;
 }
 
 .knabbel-post-status > .components-notice {
@@ -264,7 +262,6 @@
 /* Core's selectors for input and select are stronger, so only the textarea has
    its own border and focus ring. */
 textarea.knabbel-field-input {
-    height: 120px;
     min-height: 120px;
     border-color: #8c8f94;
     border-radius: 4px;
@@ -284,7 +281,7 @@ textarea.knabbel-field-input:focus {
 }
 
 /* ==========================================================================
-   Settings Page - Weekday Buttons
+   Settings Page - Weekdays and Refresh
    ========================================================================== */
 
 .knabbel-weekdays {
@@ -304,6 +301,12 @@ textarea.knabbel-field-input:focus {
     background: #fff;
     transition: all 0.15s;
     user-select: none;
+}
+
+.knabbel-refresh {
+    margin-left: auto;
+    padding: 6px 12px;
+    background: none;
 }
 
 .knabbel-weekday,
@@ -331,7 +334,6 @@ textarea.knabbel-field-input:focus {
    ========================================================================== */
 
 .knabbel-btn {
-    display: inline-flex;
     padding: 8px 16px;
     font-weight: 500;
     border: 1px solid #2271b1;
@@ -354,12 +356,6 @@ textarea.knabbel-field-input:focus {
 .knabbel-btn-primary:hover {
     background: #135e96;
     border-color: #135e96;
-}
-
-.knabbel-refresh {
-    margin-left: auto;
-    padding: 6px 12px;
-    background: none;
 }
 
 .knabbel-card-footer {
@@ -394,7 +390,7 @@ textarea.knabbel-field-input:focus {
    Settings Page - Tables (core colors .error-message cells)
    ========================================================================== */
 
-.knabbel-card-table table {
+.knabbel-card-table {
     width: 100%;
     border-collapse: collapse;
 }
