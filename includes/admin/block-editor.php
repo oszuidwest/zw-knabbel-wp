@@ -38,20 +38,12 @@ function block_editor_add_meta_box(): void {
 	add_meta_box(
 		'knabbel-radionieuws-box',
 		__( 'Radio News', 'zw-knabbel-wp' ),
-		__NAMESPACE__ . '\\block_editor_render_meta_box',
+		// The script fills the box.
+		'__return_null',
 		'post',
 		'normal',
 		'high'
 	);
-}
-
-/**
- * Renders the element the script mounts the meta box in.
- *
- * @since 2.4.0
- */
-function block_editor_render_meta_box(): void {
-	echo '<div id="knabbel-radionieuws"></div>';
 }
 
 /**

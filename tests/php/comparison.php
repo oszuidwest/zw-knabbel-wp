@@ -39,7 +39,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/admin/comparison.php';
 	$ensure( 'edited' === KnabbelWP\comparison_compare( $words( 10 ), $words( 9 ) )['status'], 'One word in ten (10%) is edited.' );
 	$ensure( 'edited' === KnabbelWP\comparison_compare( $words( 10 ), $words( 6 ) )['status'], 'Four words in ten (40%) is still edited.' );
 	$ensure( 'rewritten' === KnabbelWP\comparison_compare( $words( 10 ), $words( 5 ) )['status'], 'Half the words changed is rewritten.' );
-	$ensure( 'no_ai' === KnabbelWP\comparison_compare( null, $ten )['status'], 'A story without an AI text has nothing to compare.' );
+	$ensure( 'no_ai' === KnabbelWP\comparison_compare( '', $ten )['status'], 'A story without an AI text has nothing to compare.' );
 	$ensure( 'no_ai' === KnabbelWP\comparison_compare( " \u{00A0}", $ten )['status'], 'A blank AI text is no AI text.' );
 
 	echo "Comparison tests passed.\n";

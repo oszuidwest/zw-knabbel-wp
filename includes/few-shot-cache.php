@@ -60,30 +60,29 @@ function few_shot_unschedule_sync(): void {
 }
 
 /**
- * Returns the oldest allowed candidate creation timestamp.
- *
- * @since 0.7.0
- * @return int Unix timestamp.
- */
-function few_shot_cutoff_timestamp(): int {
-	return (int) strtotime( sprintf( '-%d months', KNABBEL_FEW_SHOT_MAX_AGE_MONTHS ) );
-}
-
-/**
  * Refreshes the recent few-shot candidate pool from Babbel.
  *
  * @since 0.3.0
  * @since 0.7.0 Stores a recent candidate pool for per-request selection.
  */
 function sync_few_shot_examples(): void {
-	$stories = babbel_fetch_recent_stories( gmdate( DATE_ATOM, few_shot_cutoff_timestamp() ) );
+	$read    = babbel_site_stories(
+		array(
+			'sort'                    => '-updated_at',
+			'filter[status][ne]'      => 'draft',
+			'filter[created_at][gte]' => gmdate( DATE_ATOM, (int) strtotime( sprintf( '-%d months', KNABBEL_FEW_SHOT_MAX_AGE_MONTHS ) ) ),
+		),
+		1
+	);
+	$stories = iterator_to_array( $read );
+	$error   = $read->getReturn();
 
-	if ( is_wp_error( $stories ) ) {
+	if ( is_wp_error( $error ) ) {
 		log(
 			'error',
 			'FewShotCache',
 			'Failed to fetch stories for few-shot cache',
-			array( 'error' => $stories->get_error_message() )
+			array( 'error' => $error->get_error_message() )
 		);
 		return;
 	}
@@ -96,7 +95,7 @@ function sync_few_shot_examples(): void {
 		return;
 	}
 
-	// Store the candidate pool without autoloading it. Selection is post-specific.
+	// Not autoloaded, as only generating a text reads it.
 	update_option( 'knabbel_few_shot_examples', $pool, false );
 
 	log(
@@ -150,34 +149,18 @@ function few_shot_count_sentences( string $text ): int {
  * @since 0.3.0
  * @since 0.7.0 Added age, quality, duplicate, and provenance handling.
  * @since 2.4.0 Leaves out rewritten texts, rated as on the comparison page.
- * @param array<int, array<string, mixed>> $stories Stories from the Babbel API.
+ * @param array<int, array<string, mixed>> $stories Stories from the Babbel API, by post ID.
  * @return array<int, array<string, mixed>> Candidate examples.
  *
  * @phpstan-return list<FewShotCandidate>
  */
 function build_few_shot_candidates( array $stories ): array {
 	$candidates = array();
-	$cutoff     = few_shot_cutoff_timestamp();
 
 	// Warm the post cache in one query instead of one query per post below.
-	$post_ids = array_filter( array_map( static fn ( array $story ): int => (int) ( $story['metadata']['wordpress_id'] ?? 0 ), $stories ) );
-	if ( array() !== $post_ids ) {
-		_prime_post_caches( array_values( $post_ids ), false, false );
-	}
+	_prime_post_caches( array_keys( $stories ), false, false );
 
-	foreach ( $stories as $story ) {
-		// Re-check the cutoff; Babbel's filter drifts if its MySQL and server timezones differ.
-		$created_at = $story['created_at'] ?? null;
-		$created    = is_string( $created_at ) ? strtotime( $created_at ) : false;
-		if ( false === $created || $created < $cutoff ) {
-			continue;
-		}
-
-		$wp_post_id = (int) ( $story['metadata']['wordpress_id'] ?? 0 );
-		if ( $wp_post_id <= 0 || isset( $candidates[ $wp_post_id ] ) ) {
-			continue;
-		}
-
+	foreach ( $stories as $post_id => $story ) {
 		$output = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
 		if ( few_shot_count_words( $output ) < KNABBEL_FEW_SHOT_MIN_WORDS || few_shot_count_sentences( $output ) < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
 			continue;
@@ -190,13 +173,13 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$input = normalize_few_shot_text( wp_strip_all_tags( get_post_field( 'post_content', $wp_post_id, 'raw' ) ) );
+		$input = normalize_few_shot_text( wp_strip_all_tags( get_post_field( 'post_content', $post_id, 'raw' ) ) );
 		if ( '' === $input ) {
 			continue;
 		}
 
-		$candidates[ $wp_post_id ] = array(
-			'post_id'    => $wp_post_id,
+		$candidates[] = array(
+			'post_id'    => $post_id,
 			'input'      => $input,
 			'output'     => $output,
 			'provenance' => 'unchanged' === $status ? 'accepted' : 'edited',
@@ -208,7 +191,7 @@ function build_few_shot_candidates( array $stories ): array {
 		}
 	}
 
-	return array_values( $candidates );
+	return $candidates;
 }
 
 /**

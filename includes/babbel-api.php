@@ -356,23 +356,8 @@ function babbel_write( string $method, string $path, ?array $payload, int $expec
  * @phpstan-return BabbelApiResponse
  */
 function babbel_create_story( array $story_data ): array {
-	$payload = array(
-		'title'        => $story_data['title'],
-		'text'         => $story_data['text'],
-		'start_date'   => $story_data['start_date'],
-		'end_date'     => $story_data['end_date'],
-		'status'       => $story_data['status'] ?? 'draft',
-		'weekdays'     => $story_data['weekdays'] ?? WEEKDAY_ALL,
-		'external_id'  => $story_data['external_id'],
-		'external_url' => $story_data['external_url'],
-		'is_breaking'  => $story_data['is_breaking'] ?? false,
-	);
-	if ( isset( $story_data['metadata'] ) ) {
-		$payload['metadata'] = $story_data['metadata'];
-	}
-
 	$context = array( 'post_id' => $story_data['external_id'] );
-	$result  = babbel_write( 'POST', '/stories', $payload, 201, $context, __( 'Story created successfully', 'zw-knabbel-wp' ) );
+	$result  = babbel_write( 'POST', '/stories', $story_data, 201, $context, __( 'Story created successfully', 'zw-knabbel-wp' ) );
 	if ( ! $result['success'] ) {
 		return $result;
 	}
@@ -586,95 +571,69 @@ function babbel_list( string $path, array $query ): array|\WP_Error {
 }
 
 /**
- * Returns recent stories for few-shot examples.
+ * Yields the stories of this site that match a query, by post ID, page by page.
  *
- * Retrieves active and expired stories sorted by last update (most recently
- * edited first), which are most likely to have been reviewed by editors.
- *
- * @since 0.3.0
- * @since 0.7.0 Replaced the `$limit` parameter with `$created_after` and added response validation.
- * @since 0.8.0 Encodes query values and reports Problem Details errors.
- * @param string $created_after Inclusive RFC 3339 creation cutoff.
- * @return array<int, array<string, mixed>>|\WP_Error Array of story objects or WP_Error on failure.
+ * @since 2.4.1
+ * @param array<string, int|string> $query     Query parameters; `fields` must include external_id and external_url.
+ * @param int                       $max_pages How many pages of a hundred stories to read at most.
+ * @return \Generator<int, array<string, mixed>, mixed, bool|\WP_Error> Returns whether the end of the list was reached, or WP_Error.
  */
-function babbel_fetch_recent_stories( string $created_after ): array|\WP_Error {
-	$stories = babbel_list(
-		'/stories',
-		array(
-			'sort'                    => '-updated_at',
-			'limit'                   => 100,
-			'filter[status][ne]'      => 'draft',
-			'filter[created_at][gte]' => $created_after,
-		)
-	);
-
-	if ( ! is_wp_error( $stories ) ) {
-		log(
-			'info',
-			'BabbelApi',
-			'Fetched recent stories for few-shot examples',
-			array( 'count' => count( $stories ) )
-		);
+function babbel_site_stories( array $query, int $max_pages = PHP_INT_MAX ): \Generator {
+	$query['filter[external_id][null]'] = 'false';
+	$query['limit']                     = 100;
+	for ( $page = 0; $page < $max_pages; ++$page ) {
+		$query['offset'] = $page * $query['limit'];
+		$stories         = babbel_list( '/stories', $query );
+		if ( is_wp_error( $stories ) ) {
+			return $stories;
+		}
+		foreach ( $stories as $story ) {
+			// Babbel cannot filter on the link, which tells this site's stories from those of other sites.
+			$post_id = (int) ( $story['external_id'] ?? 0 );
+			if ( ( $story['external_url'] ?? null ) === story_external_url( $post_id ) ) {
+				yield $post_id => $story;
+			}
+		}
+		if ( count( $stories ) < $query['limit'] ) {
+			return true;
+		}
 	}
-
-	return $stories;
+	return false;
 }
 
 /**
  * Returns the post IDs of the live stories of this site that can still air.
  *
  * @since 2.3.0
- * @return array<int, int> Post IDs; when a page fails, those found before it.
+ * @return array<int, int> Post IDs; when a page fails, those found before it, as the next sweep reads the list again.
  */
 function babbel_live_story_post_ids(): array {
-	$post_ids = array();
-	$limit    = 100;
-	for ( $offset = 0; ; $offset += $limit ) {
-		$stories = babbel_list(
-			'/stories',
-			array(
-				'filter[external_id][null]' => 'false',
-				'filter[end_date][gte]'     => wp_date( 'Y-m-d' ),
-				'fields'                    => 'external_id,external_url',
-				'sort'                      => 'id',
-				'limit'                     => $limit,
-				'offset'                    => $offset,
-			)
-		);
-		if ( is_wp_error( $stories ) ) {
-			// The next sweep reads the list again from the start.
-			return $post_ids;
-		}
-		foreach ( $stories as $story ) {
-			// Babbel cannot filter on the link, which tells this site's stories from those of other sites.
-			$post_id = (int) ( $story['external_id'] ?? 0 );
-			if ( ( $story['external_url'] ?? null ) === story_external_url( $post_id ) ) {
-				$post_ids[] = $post_id;
-			}
-		}
-		if ( count( $stories ) < $limit ) {
-			return $post_ids;
-		}
-	}
+	$stories = babbel_site_stories(
+		array(
+			'filter[end_date][gte]' => wp_date( 'Y-m-d' ),
+			'fields'                => 'external_id,external_url',
+			'sort'                  => 'id',
+		)
+	);
+	return array_keys( iterator_to_array( $stories ) );
 }
 
 /**
- * Finds the story with an external ID and link, also when it was deleted.
+ * Finds the story of a post, also when it was deleted.
  *
  * @since 1.0.0
  * @since 2.2.0 Returns null when Babbel has no story with the external ID.
  * @since 2.4.0 Also returns the text, breaking flag, status, whether it has audio and its revision.
- * @param string $external_id  The external ID the story was created with.
- * @param string $external_url The link the story was created with.
+ * @param int $post_id Post ID.
  * @return array<string, mixed>|null|\WP_Error The story, null when there is no story, or WP_Error on failure.
  *
  * @phpstan-return BabbelStory|null|\WP_Error
  */
-function babbel_find_story_by_external_id( string $external_id, string $external_url ): array|null|\WP_Error {
+function babbel_find_story( int $post_id ): array|null|\WP_Error {
 	$stories = babbel_list(
 		'/stories',
 		array(
-			'filter[external_id]' => $external_id,
+			'filter[external_id]' => $post_id,
 			'trashed'             => 'with',
 		)
 	);
@@ -688,11 +647,11 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 	// The external ID is unique in Babbel, so there is at most one story.
 	$story = $stories[0];
 	if ( ! is_int( $story['id'] ?? null ) || ! is_string( $story['text'] ?? null ) || ! array_key_exists( 'deleted_at', $story ) ) {
-		log( 'error', 'BabbelApi', 'Invalid story for an external ID', array( 'post_id' => $external_id ) );
+		log( 'error', 'BabbelApi', 'Invalid story for an external ID', array( 'post_id' => $post_id ) );
 		return new \WP_Error( 'invalid_response', __( 'Invalid API response', 'zw-knabbel-wp' ) );
 	}
 	// A bare post ID is not unique across sites, but the link includes this site's address.
-	if ( ( $story['external_url'] ?? null ) !== $external_url ) {
+	if ( ( $story['external_url'] ?? null ) !== story_external_url( $post_id ) ) {
 		$message = __( 'Babbel has a story with this post ID, but its link does not point to this post on this site.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'other_link', $message, array( 'status' => 409 ) );
 	}
@@ -701,11 +660,11 @@ function babbel_find_story_by_external_id( string $external_id, string $external
 		'story_id'    => (string) $story['id'],
 		'deleted'     => null !== $story['deleted_at'],
 		'text'        => $story['text'],
-		'is_breaking' => true === ( $story['is_breaking'] ?? false ),
-		'status'      => is_string( $story['status'] ?? null ) ? $story['status'] : '',
-		'has_audio'   => is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'],
+		'is_breaking' => ! empty( $story['is_breaking'] ),
+		'status'      => (string) ( $story['status'] ?? '' ),
+		'has_audio'   => ! empty( $story['audio_file'] ),
 		// Null from a Babbel before story revisions.
-		'revision'    => is_int( $story['revision'] ?? null ) ? $story['revision'] : null,
+		'revision'    => $story['revision'] ?? null,
 	);
 }
 

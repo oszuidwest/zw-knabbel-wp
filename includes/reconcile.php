@@ -133,7 +133,7 @@ function reconcile_post( int $post_id ): void {
 	}
 	$state = get_story_state( $post_id );
 
-	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
+	$story = babbel_find_story( $post_id );
 	if ( is_wp_error( $story ) ) {
 		record_error( $post_id, $state, 'update', $story );
 		return;
@@ -307,11 +307,10 @@ function create_story( \WP_Post $post, array $state ): void {
 			$post_id,
 			$state,
 			array(
-				'story_id'              => $result['story_id'],
-				'status'                => StoryStatus::Sent->value,
-				'message'               => __( 'Story created successfully', 'zw-knabbel-wp' ),
-				'generated_speech_text' => $metadata['original_speech_text'] ?? '',
-				'synced'                => synced_values( $post ),
+				'story_id' => $result['story_id'],
+				'status'   => StoryStatus::Sent->value,
+				'message'  => __( 'Story created successfully', 'zw-knabbel-wp' ),
+				'synced'   => synced_values( $post ),
 			)
 		);
 		return;
@@ -319,7 +318,7 @@ function create_story( \WP_Post $post, array $state ): void {
 
 	if ( 'story.duplicate' === ( $result['code'] ?? '' ) ) {
 		// An earlier create went through but its answer was lost. Take over that story instead of making another.
-		$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
+		$story = babbel_find_story( $post_id );
 		if ( is_wp_error( $story ) ) {
 			record_error( $post_id, $state, 'create', $story );
 		} elseif ( null === $story ) {

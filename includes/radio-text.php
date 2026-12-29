@@ -47,7 +47,8 @@ function speech_text_box_enabled(): bool {
  * @since 2.4.0
  */
 function register_radio_text_meta(): void {
-	$auth = static fn( $allowed, $meta_key, $post_id ): bool => speech_text_box_enabled() && current_user_can( 'edit_post', $post_id );
+	// Core also asks for edit_post.
+	$auth = __NAMESPACE__ . '\\speech_text_box_enabled';
 	register_post_meta(
 		'post',
 		SPEECH_TEXT_META,
@@ -94,6 +95,9 @@ function register_radio_text_meta(): void {
  * @since 2.4.0
  */
 function radio_text_register_routes(): void {
+	// Whoever may write the text on the post; core refuses other post types, as only posts have this meta.
+	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( 'edit_post_meta', (int) $request['id'], SPEECH_TEXT_META );
+
 	register_rest_route(
 		'knabbel/v1',
 		'/posts/(?P<id>\d+)/radio-text',
@@ -106,12 +110,12 @@ function radio_text_register_routes(): void {
 			),
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
-				'permission_callback' => __NAMESPACE__ . '\\radio_text_permission',
+				'permission_callback' => $permission,
 				'callback'            => __NAMESPACE__ . '\\radio_text_get',
 			),
 			array(
 				'methods'             => 'PUT',
-				'permission_callback' => __NAMESPACE__ . '\\radio_text_permission',
+				'permission_callback' => $permission,
 				'callback'            => __NAMESPACE__ . '\\radio_text_save',
 				'args'                => array(
 					'text'        => array(
@@ -130,21 +134,6 @@ function radio_text_register_routes(): void {
 }
 
 /**
- * Whether the user may read and write the radio text of this post: the routes
- * belong to the meta box, so they follow its setting, and only posts have one.
- *
- * @since 2.4.0
- * @param \WP_REST_Request $request The request.
- * @return bool True when allowed.
- *
- * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
- */
-function radio_text_permission( \WP_REST_Request $request ): bool {
-	$post_id = (int) $request['id'];
-	return speech_text_box_enabled() && 'post' === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id );
-}
-
-/**
  * Reads the story of a post from Babbel, also when it is deleted there.
  *
  * Babbel's own error text stays in the log; editors get a plain message.
@@ -156,7 +145,7 @@ function radio_text_permission( \WP_REST_Request $request ): bool {
  * @phpstan-return BabbelStory|null|\WP_Error
  */
 function radio_text_story( int $post_id ): array|null|\WP_Error {
-	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
+	$story = babbel_find_story( $post_id );
 	if ( is_wp_error( $story ) && 'other_link' !== $story->get_error_code() ) {
 		$message = __( 'WordPress could not look up the story in Babbel. Try again in a moment.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );

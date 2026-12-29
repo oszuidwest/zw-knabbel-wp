@@ -423,7 +423,6 @@ final class Knabbel_E2E_Suite {
 		$dates_after = KnabbelWP\calculate_story_dates( 'now' );
 		$state       = KnabbelWP\get_story_state( $post_id );
 		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'The run must mark a created story sent.' );
-		$this->assert_same( self::GENERATED_TEXT, $state['generated_speech_text'] ?? null, 'The generated speech text must be persisted.' );
 		$ai_request = get_option( 'knabbel_e2e_ai_last_request', array() );
 		$this->assert_same( 2000, $ai_request['max_output_tokens'] ?? null, 'The native AI request must retain the output token limit.' );
 		$instructions = (string) ( $ai_request['instructions'] ?? '' );
@@ -1682,13 +1681,13 @@ final class Knabbel_E2E_Suite {
 			'Few-shot input must use current WordPress content.'
 		);
 
-		$story['created_at']                       = gmdate( DATE_ATOM );
 		$story['metadata']['original_speech_text'] = $edited_text;
-		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $story ) );
+		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $this->published_post_id => $story ) );
 		$this->assert_same( 'accepted', $accepted[0]['provenance'] ?? null, 'An unchanged text must count as accepted.' );
 
 		$story['metadata']['original_speech_text'] = self::GENERATED_TEXT;
-		$this->assert_same( array(), KnabbelWP\build_few_shot_candidates( array( $story ) ), 'A rewritten text must not become an example.' );
+		$rewritten                                 = KnabbelWP\build_few_shot_candidates( array( $this->published_post_id => $story ) );
+		$this->assert_same( array(), $rewritten, 'A rewritten text must not become an example.' );
 	}
 
 	/**
@@ -1977,14 +1976,13 @@ final class Knabbel_E2E_Suite {
 		$calls  = (int) get_option( 'knabbel_e2e_ai_call_count', 0 );
 		$writes = $this->babbel_writes( fn() => $this->publish_and_process( $post_id ) );
 		$this->assert_same(
-			array( 'POST /stories', $manual, true, array( 'wordpress_id' => $post_id ), $calls, '' ),
+			array( 'POST /stories', $manual, true, array( 'wordpress_id' => $post_id ), $calls ),
 			array(
 				$writes[0][0] ?? null,
 				$writes[0][1]['text'] ?? null,
 				$writes[0][1]['is_breaking'] ?? null,
 				$writes[0][1]['metadata'] ?? null,
 				(int) get_option( 'knabbel_e2e_ai_call_count', 0 ),
-				KnabbelWP\get_story_state( $post_id )['generated_speech_text'] ?? null,
 			),
 			'The story must be created from the draft text and flag, without an AI call or AI metadata.'
 		);
