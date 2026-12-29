@@ -22,6 +22,8 @@ const KNABBEL_FEW_SHOT_COUNT = 8;
 const KNABBEL_FEW_SHOT_ACCEPTED_RATIO = 0.4;
 // Edit scores below this percentage count as directly accepted.
 const KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE = 1.0;
+// From this percentage a text counts as rewritten, often with news the AI did not have, and is no example.
+const KNABBEL_FEW_SHOT_REWRITTEN_MIN_SCORE = 40.0;
 
 /**
  * Normalizes whitespace for metrics and comparison.
@@ -109,73 +111,26 @@ function normalize_few_shot_candidate( array $candidate ): ?array {
 		|| ! is_string( $output ) || '' === trim( $output )
 		|| $post_id <= 0
 		|| ! isset( $candidate['edit_score'] ) || ! is_numeric( $candidate['edit_score'] )
-		|| ! isset( $candidate['original_word_count'], $candidate['output_word_count'], $candidate['sentence_count'] )
 		|| ! in_array( $provenance, array( 'accepted', 'edited' ), true )
 	) {
 		return null;
 	}
 
 	return array(
-		'post_id'             => $post_id,
-		'input'               => $input,
-		'output'              => $output,
-		'edit_score'          => (float) $candidate['edit_score'],
-		'original_word_count' => (int) $candidate['original_word_count'],
-		'output_word_count'   => (int) $candidate['output_word_count'],
-		'sentence_count'      => (int) $candidate['sentence_count'],
-		'provenance'          => $provenance,
+		'post_id'    => $post_id,
+		'input'      => $input,
+		'output'     => $output,
+		'edit_score' => (float) $candidate['edit_score'],
+		'provenance' => $provenance,
 	);
 }
 
 /**
- * Selects examples spanning output length, edit score, source length and sentences.
- *
- * @since 0.3.0
- * @since 0.7.0 Diversifies across four metrics using the expanded candidate shape.
- * @param array<int, array<string, mixed>> $candidates Candidate examples.
- * @param int                              $max_count  Maximum examples to select.
- * @return array<int, array<string, mixed>> Selected examples.
- *
- * @phpstan-param list<FewShotCandidate> $candidates
- * @phpstan-return list<FewShotCandidate>
- */
-function select_diverse_examples( array $candidates, int $max_count ): array {
-	if ( $max_count <= 0 ) {
-		return array();
-	}
-
-	$remaining = $candidates;
-	if ( count( $remaining ) <= $max_count ) {
-		return $candidates;
-	}
-
-	$order    = array_flip( array_column( $remaining, 'post_id' ) );
-	$selected = array();
-	foreach ( array( 'output_word_count', 'edit_score', 'original_word_count', 'sentence_count' ) as $field ) {
-		foreach ( array( 1, -1 ) as $direction ) {
-			usort(
-				$remaining,
-				static function ( array $left, array $right ) use ( $direction, $field, $order ): int {
-					$result = $left[ $field ] <=> $right[ $field ];
-					return 0 === $result ? $order[ $left['post_id'] ] <=> $order[ $right['post_id'] ] : $direction * $result;
-				}
-			);
-			$selected[] = array_shift( $remaining );
-			if ( count( $selected ) === $max_count ) {
-				return $selected;
-			}
-		}
-	}
-
-	usort( $remaining, static fn ( array $left, array $right ): int => $order[ $left['post_id'] ] <=> $order[ $right['post_id'] ] );
-	return array_merge( $selected, array_slice( $remaining, 0, $max_count - count( $selected ) ) );
-}
-
-/**
- * Selects roughly 40% directly accepted and 60% editor-adjusted examples.
+ * Selects the newest examples, roughly 40% directly accepted and 60% editor-adjusted.
  *
  * @since 0.7.0
- * @param array<int, array<string, mixed>> $candidates Candidate examples.
+ * @since 2.4.0 Takes the newest instead of the most extreme examples and skips rewritten ones.
+ * @param array<int, array<string, mixed>> $candidates Candidate examples, newest first.
  * @param int                              $max_count  Maximum examples to select.
  * @return array<int, array<string, mixed>> Selected examples.
  *
@@ -192,7 +147,9 @@ function select_example_mix( array $candidates, int $max_count ): array {
 	foreach ( $candidates as $candidate ) {
 		if ( 'accepted' === $candidate['provenance'] ) {
 			$accepted[] = $candidate;
-		} elseif ( $candidate['edit_score'] >= KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE ) {
+		} elseif ( $candidate['edit_score'] >= KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE
+			&& $candidate['edit_score'] < KNABBEL_FEW_SHOT_REWRITTEN_MIN_SCORE
+		) {
 			$edited[] = $candidate;
 		}
 	}
@@ -200,15 +157,10 @@ function select_example_mix( array $candidates, int $max_count ): array {
 	$accepted_target = min( count( $accepted ), max( 1, (int) round( $max_count * KNABBEL_FEW_SHOT_ACCEPTED_RATIO ) ) );
 	$edited_target   = min( count( $edited ), $max_count - $accepted_target );
 	$accepted_target = min( count( $accepted ), $max_count - $edited_target );
-	$selected        = array_merge(
-		select_diverse_examples( $accepted, $accepted_target ),
-		select_diverse_examples( $edited, $edited_target )
-	);
 
-	usort(
-		$selected,
-		static fn ( array $left, array $right ): int => $left['output_word_count'] <=> $right['output_word_count']
+	// Both groups stay newest first: the cached pool goes through this function again for each request.
+	return array_merge(
+		array_slice( $accepted, 0, $accepted_target ),
+		array_slice( $edited, 0, $edited_target )
 	);
-
-	return $selected;
 }

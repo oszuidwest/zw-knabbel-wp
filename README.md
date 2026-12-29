@@ -7,7 +7,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 - adds a **Radionieuws** row (Ja/Nee) to the Summary panel of the block editor, with the last Babbel sync warning under it; with the **Leestekst** setting on, a meta box under the editor holds the switch, the speech text and breaking news instead
 - generates provider-independent speech text through the WordPress AI Client
 - creates, updates, and deletes the matching Babbel story, and restores a story only when the Babbel account Knabbel uses deleted it
-- refreshes a nightly pool of Babbel examples from the last three months, then selects eight per AI request: three directly accepted and five editor-adjusted texts when available
+- refreshes a nightly pool of Babbel examples from the last three months, then selects the newest eight per AI request: three directly accepted and five editor-adjusted texts when available, without texts the editors rewrote
 - excludes the current WordPress post from its own few-shot examples
 - processes publication work asynchronously with Action Scheduler
 

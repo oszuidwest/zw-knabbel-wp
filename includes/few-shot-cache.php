@@ -91,8 +91,7 @@ function sync_few_shot_examples(): void {
 		return;
 	}
 
-	// Keep enough diverse candidates to refill either side of the final mix
-	// after excluding the current post.
+	// Keep enough candidates to refill either side of the final mix after excluding the current post.
 	$pool = select_example_mix( build_few_shot_candidates( $stories ), ( KNABBEL_FEW_SHOT_COUNT * 2 ) + 2 );
 
 	if ( empty( $pool ) ) {
@@ -149,9 +148,7 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$output_word_count = few_shot_count_words( $output );
-		$sentence_count    = few_shot_count_sentences( $output );
-		if ( $output_word_count < KNABBEL_FEW_SHOT_MIN_WORDS || $sentence_count < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
+		if ( few_shot_count_words( $output ) < KNABBEL_FEW_SHOT_MIN_WORDS || few_shot_count_sentences( $output ) < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
 			continue;
 		}
 
@@ -167,14 +164,11 @@ function build_few_shot_candidates( array $stories ): array {
 
 		$edit_score                   = calculate_edit_score( $original_speech, $output );
 		$candidates[]                 = array(
-			'post_id'             => $wp_post_id,
-			'input'               => $input,
-			'output'              => $output,
-			'edit_score'          => $edit_score,
-			'original_word_count' => few_shot_count_words( $original_speech ),
-			'output_word_count'   => $output_word_count,
-			'sentence_count'      => $sentence_count,
-			'provenance'          => $edit_score < KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE ? 'accepted' : 'edited',
+			'post_id'    => $wp_post_id,
+			'input'      => $input,
+			'output'     => $output,
+			'edit_score' => $edit_score,
+			'provenance' => $edit_score < KNABBEL_FEW_SHOT_ACCEPTED_MAX_SCORE ? 'accepted' : 'edited',
 		);
 		$seen_post_ids[ $wp_post_id ] = true;
 	}

@@ -382,34 +382,25 @@ final class Knabbel_E2E_Suite {
 			'knabbel_few_shot_examples',
 			array(
 				array(
-					'post_id'             => $post_id,
-					'input'               => 'Dit huidige artikel mag nooit zijn eigen voorbeeld worden.',
-					'output'              => 'Deze uitvoer moet buiten de AI-aanvraag blijven.',
-					'edit_score'          => 0.0,
-					'original_word_count' => 7,
-					'output_word_count'   => 7,
-					'sentence_count'      => 1,
-					'provenance'          => 'accepted',
+					'post_id'    => $post_id,
+					'input'      => 'Dit huidige artikel mag nooit zijn eigen voorbeeld worden.',
+					'output'     => 'Deze uitvoer moet buiten de AI-aanvraag blijven.',
+					'edit_score' => 0.0,
+					'provenance' => 'accepted',
 				),
 				array(
-					'post_id'             => $post_id + 1001,
-					'input'               => $accepted_example_input,
-					'output'              => $accepted_example_output,
-					'edit_score'          => 0.0,
-					'original_word_count' => 5,
-					'output_word_count'   => 4,
-					'sentence_count'      => 1,
-					'provenance'          => 'accepted',
+					'post_id'    => $post_id + 1001,
+					'input'      => $accepted_example_input,
+					'output'     => $accepted_example_output,
+					'edit_score' => 0.0,
+					'provenance' => 'accepted',
 				),
 				array(
-					'post_id'             => $post_id + 1000,
-					'input'               => $example_input,
-					'output'              => $example_output,
-					'edit_score'          => 25.0,
-					'original_word_count' => 6,
-					'output_word_count'   => 5,
-					'sentence_count'      => 1,
-					'provenance'          => 'edited',
+					'post_id'    => $post_id + 1000,
+					'input'      => $example_input,
+					'output'     => $example_output,
+					'edit_score' => 25.0,
+					'provenance' => 'edited',
 				),
 			),
 			false
@@ -1665,8 +1656,13 @@ final class Knabbel_E2E_Suite {
 		$this->update_in_babbel(
 			$this->published_story_id,
 			array(
-				'text'   => $edited_text,
-				'status' => 'active',
+				'text'     => $edited_text,
+				'status'   => 'active',
+				// The stub's text is so short that every example would count as rewritten.
+				'metadata' => array(
+					'wordpress_id'         => $this->published_post_id,
+					'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
+				),
 			)
 		);
 

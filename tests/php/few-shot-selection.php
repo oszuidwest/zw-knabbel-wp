@@ -20,32 +20,28 @@ require_once dirname( __DIR__, 2 ) . '/includes/few-shot-selection.php';
 		}
 	};
 
-	$candidates = array();
-	for ( $index = 1; $index <= 14; ++$index ) {
-		$accepted     = $index <= 6;
+	$candidates  = array();
+	$edit_scores = array( 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 39.9, 40.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0 );
+	foreach ( $edit_scores as $index => $edit_score ) {
 		$candidates[] = array(
-			'post_id'             => $index,
-			'input'               => "Bronartikel {$index}",
-			'output'              => "Radiotekst {$index}. Tweede zin voor voorbeeld {$index}.",
-			'edit_score'          => $accepted ? 0.0 : (float) ( $index * 3 ),
-			'original_word_count' => 25 + ( $index * 5 ),
-			'output_word_count'   => 20 + ( $index * 3 ),
-			'sentence_count'      => 2 + ( $index % 5 ),
-			'provenance'          => $accepted ? 'accepted' : 'edited',
+			'post_id'    => $index + 1,
+			'input'      => "Bronartikel {$index}",
+			'output'     => "Radiotekst {$index}. Tweede zin voor voorbeeld {$index}.",
+			'edit_score' => $edit_score,
+			'provenance' => 0.0 === $edit_score ? 'accepted' : 'edited',
 		);
 	}
 
 	$selected = KnabbelWP\select_example_mix( $candidates, 8 );
 
-	// Accepted 1-6 and edited 7-14 grow in output length; ties in edit score fall back to the pool order.
-	// The first examples of each group would give 1, 2, 3, 7, 8, 9, 10 and 11.
-	$selected_ids = array_column( $selected, 'post_id' );
-	$ensure( array( 1, 2, 6, 7, 8, 9, 13, 14 ) === $selected_ids, 'Selection must be diverse and sorted by output length.' );
 	$ensure(
-		array( 'accepted', 'accepted', 'accepted', 'edited', 'edited', 'edited', 'edited', 'edited' ) === array_column( $selected, 'provenance' ),
-		'Selection must keep the provenance.'
+		array( 1, 2, 3, 7, 9, 10, 11, 12 ) === array_column( $selected, 'post_id' ),
+		'Selection must take the three newest accepted and the five newest edited examples without rewritten ones.'
 	);
-	$ensure( KnabbelWP\select_example_mix( $candidates, 8 ) === $selected, 'Selection must be deterministic.' );
+	$ensure(
+		KnabbelWP\select_example_mix( KnabbelWP\select_example_mix( $candidates, 10 ), 8 ) === $selected,
+		'Selecting from the cached pool must give the newest examples too.'
+	);
 	$ensure( 0.0 === KnabbelWP\calculate_edit_score( " Zelfde\ntekst ", 'zelfde tekst' ), 'Whitespace and case must normalize.' );
 	$ensure( 0.0 === KnabbelWP\calculate_edit_score( 'zelfde tekst', " ZELFDE\ttekst " ), 'Whitespace and case must normalize in the editor text too.' );
 	$ensure( 0.0 < KnabbelWP\calculate_edit_score( 'Eerste tekst.', 'Volledig andere tekst.' ), 'Changed text must score positively.' );
