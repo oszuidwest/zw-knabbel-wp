@@ -7,8 +7,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 - adds a **Radionieuws** switch to the block editor and shows the last Babbel sync warning there
 - generates provider-independent speech text through the WordPress AI Client
 - creates, updates, and deletes the matching Babbel story, and restores a story only when the Babbel account Knabbel uses deleted it
-- refreshes a nightly pool of Babbel examples from the last three months and sends the eight most recently updated with each AI request, without texts the editors rewrote
-- excludes the current WordPress post from its own few-shot examples
+- refreshes a nightly pool of Babbel examples from the last three months and sends up to eight with each AI request, the most recently updated first, without rewritten texts and the current post
 - processes publication work asynchronously with Action Scheduler
 
 ## Requirements
@@ -24,7 +23,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 1. Install the latest ZIP from [GitHub Releases](https://github.com/oszuidwest/zw-knabbel-wp/releases).
 2. Activate the plugin. To generate the speech text, configure an AI provider under **Settings > Connectors**.
 3. Configure Babbel and story defaults under **Settings > ZuidWest Knabbel**.
-4. Enable **Radionieuws** on a post; publishing queues the story for generation and delivery.
+4. Enable **Radionieuws** on a post; publishing or scheduling it queues the story.
 
 ## Radio text workflow
 
@@ -40,7 +39,7 @@ The box counts the words against the **Woorden** setting, which also fills `{wor
 
 ## Comparison of AI and broadcast texts
 
-With the **Vergelijking** setting on (off by default), the same users get **Berichten > Radioteksten**: the stories of the last 90 days, each rated by the share of words changed from the AI text to the text in Babbel now. Up to 5% is unchanged, up to 40% edited, and above that rewritten, as in the weekly babbel-analyse report. The shares at the top count only expired stories with an AI text. Opening a story shows both texts side by side. The page is cached for five minutes.
+With the **Vergelijking** setting on (off by default), the same users get **Berichten > Radioteksten**. It lists the stories of the last 90 days and rates those with an AI text by the share of words changed from that text to the text in Babbel now. Up to 5% is unchanged, up to 40% edited, and above that rewritten, as in the weekly babbel-analyse report. The shares at the top count only expired stories with an AI text. Opening a story shows the changes side by side. The stories are cached for five minutes.
 
 ## Development
 

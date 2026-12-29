@@ -738,22 +738,12 @@ final class Knabbel_E2E_Suite {
 		$this->assert_story_status( $post_id, StoryStatus::Deleted, 'Precondition: the plugin must have deleted the story.' );
 
 		// Between the audit read and the restore, another user restores the story and deletes it again.
-		$url     = self::BABBEL_BASE_URL . '/stories/' . $story_id;
-		$between = function ( false|array|WP_Error $pre, array $args, string $request_url ) use ( &$between, $url, $story_id ): false|array|WP_Error {
-			if ( $url === $request_url && 'PATCH' === ( $args['method'] ?? '' ) && empty( $args['headers'][ self::CLIENT_HEADER ] ) ) {
-				remove_filter( 'pre_http_request', $between, 5 );
-				$this->restore_in_babbel( $story_id, 'other' );
-				$this->delete_in_babbel( $story_id, 'other' );
-			}
-			return $pre;
+		$between = function () use ( $story_id ): void {
+			$this->restore_in_babbel( $story_id, 'other' );
+			$this->delete_in_babbel( $story_id, 'other' );
 		};
 		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
-		add_filter( 'pre_http_request', $between, 5, 3 );
-		try {
-			$this->run_story( $post_id );
-		} finally {
-			remove_filter( 'pre_http_request', $between, 5 );
-		}
+		$this->during_request( fn() => $this->run_story( $post_id ), $between, '/stories/' . $story_id );
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
 		$this->assert_same( $this->babbel_user_id( 'other' ), $this->latest_delete_event( $story_id )['user_id'] ?? null, 'The later delete must stay.' );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'A refused restore must queue a run that reads the new delete.' );

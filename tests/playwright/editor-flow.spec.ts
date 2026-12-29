@@ -281,12 +281,7 @@ test.describe
             page,
         }) => {
             await openEditor(page, undefined, 'page');
-            await openSidebar(page);
-            // Wait for core's Summary rows first.
-            const summary = page.locator('.editor-post-summary');
-            await expect(
-                summary.getByText('Status', { exact: true }),
-            ).toBeVisible();
+            const summary = await openSidebar(page);
             await expect(
                 summary.getByText('Radio News', { exact: true }),
             ).toHaveCount(0);
@@ -308,11 +303,6 @@ test.describe
 
             const box = await openRadioNewsBox(page, postID);
             await openSidebar(page);
-            await expect(
-                page
-                    .locator('.editor-post-summary')
-                    .getByText('Status', { exact: true }),
-            ).toBeVisible();
             await expect(radioNewsButton(page)).toHaveCount(0);
             await expect(radioNewsSwitch(box)).toBeChecked();
             await expect(radioTextField(box)).toHaveValue(generatedText);
