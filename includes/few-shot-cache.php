@@ -72,9 +72,6 @@ function few_shot_cutoff_timestamp(): int {
 /**
  * Refreshes the recent few-shot candidate pool from Babbel.
  *
- * Final selection happens for each AI request so the current WordPress post can
- * be excluded without reducing the configured example count.
- *
  * @since 0.3.0
  * @since 0.7.0 Stores a recent candidate pool for per-request selection.
  */
@@ -91,8 +88,7 @@ function sync_few_shot_examples(): void {
 		return;
 	}
 
-	// One more than a request uses, as the request leaves out its own post.
-	$pool = array_slice( build_few_shot_candidates( $stories ), 0, KNABBEL_FEW_SHOT_COUNT + 1 );
+	$pool = build_few_shot_candidates( $stories );
 
 	if ( empty( $pool ) ) {
 		log( 'info', 'FewShotCache', 'No valid recent few-shot candidates found' );
@@ -112,7 +108,7 @@ function sync_few_shot_examples(): void {
 }
 
 /**
- * Normalizes whitespace for metrics and comparison.
+ * Normalizes whitespace in the example input and output.
  *
  * @since 0.7.0
  * @param string $text Text to normalize.
@@ -131,13 +127,8 @@ function normalize_few_shot_text( string $text ): string {
  * @return int Word count.
  */
 function few_shot_count_words( string $text ): int {
-	$tokens = preg_split( '/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY );
-	return false === $tokens ? 0 : count(
-		array_filter(
-			$tokens,
-			static fn ( string $token ): bool => 1 === preg_match( '/[\p{L}\p{N}]/u', $token )
-		)
-	);
+	// Match the first letter or number and consume the rest of that word.
+	return (int) preg_match_all( '/[\p{L}\p{N}]\S*/u', $text );
 }
 
 /**
@@ -154,7 +145,7 @@ function few_shot_count_sentences( string $text ): int {
 }
 
 /**
- * Matches recent Babbel stories with their WordPress sources.
+ * Builds the pool in Babbel's order, most recently updated first.
  *
  * @since 0.3.0
  * @since 0.7.0 Added age, quality, duplicate, and provenance handling.
@@ -165,9 +156,8 @@ function few_shot_count_sentences( string $text ): int {
  * @phpstan-return list<FewShotCandidate>
  */
 function build_few_shot_candidates( array $stories ): array {
-	$candidates    = array();
-	$seen_post_ids = array();
-	$cutoff        = few_shot_cutoff_timestamp();
+	$candidates = array();
+	$cutoff     = few_shot_cutoff_timestamp();
 
 	// Warm the post cache in one query instead of one query per get_post() call below.
 	$post_ids = array_filter( array_map( static fn ( array $story ): int => (int) ( $story['metadata']['wordpress_id'] ?? 0 ), $stories ) );
@@ -183,26 +173,25 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$output          = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
-		$wp_post_id      = (int) ( $story['metadata']['wordpress_id'] ?? 0 );
-		$original_speech = normalize_few_shot_text( (string) ( $story['metadata']['original_speech_text'] ?? '' ) );
-
-		if ( '' === $output || $wp_post_id <= 0 || '' === $original_speech || isset( $seen_post_ids[ $wp_post_id ] ) ) {
+		$wp_post_id = (int) ( $story['metadata']['wordpress_id'] ?? 0 );
+		if ( $wp_post_id <= 0 || isset( $candidates[ $wp_post_id ] ) ) {
 			continue;
 		}
 
+		$output = normalize_few_shot_text( (string) ( $story['text'] ?? '' ) );
 		if ( few_shot_count_words( $output ) < KNABBEL_FEW_SHOT_MIN_WORDS || few_shot_count_sentences( $output ) < KNABBEL_FEW_SHOT_MIN_SENTENCES ) {
 			continue;
 		}
 
 		// A rewritten text often holds news the AI did not have.
-		$status = comparison_compare( $original_speech, $output )['status'];
-		if ( 'rewritten' === $status ) {
+		$original_speech = (string) ( $story['metadata']['original_speech_text'] ?? '' );
+		$status          = comparison_compare( $original_speech, $output )['status'];
+		if ( 'no_ai' === $status || 'rewritten' === $status ) {
 			continue;
 		}
 
 		$post = get_post( $wp_post_id );
-		if ( ! $post || '' === trim( $post->post_content ) ) {
+		if ( ! $post ) {
 			continue;
 		}
 
@@ -211,16 +200,20 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$candidates[]                 = array(
+		$candidates[ $wp_post_id ] = array(
 			'post_id'    => $wp_post_id,
 			'input'      => $input,
 			'output'     => $output,
 			'provenance' => 'unchanged' === $status ? 'accepted' : 'edited',
 		);
-		$seen_post_ids[ $wp_post_id ] = true;
+
+		// Keep one spare because a request leaves out its own post.
+		if ( count( $candidates ) === KNABBEL_FEW_SHOT_COUNT + 1 ) {
+			break;
+		}
 	}
 
-	return $candidates;
+	return array_values( $candidates );
 }
 
 /**

@@ -1656,18 +1656,16 @@ final class Knabbel_E2E_Suite {
 		$this->assert_same( range( 1, 8 ), array_column( KnabbelWP\get_few_shot_examples(), 'post_id' ), 'A request must get the newest eight examples.' );
 		$this->assert_same( range( 2, 9 ), array_column( KnabbelWP\get_few_shot_examples( 1 ), 'post_id' ), 'The ninth must replace the current post.' );
 
-		$this->update_in_babbel(
-			$this->published_story_id,
-			array(
-				'text'     => $edited_text,
-				'status'   => 'active',
-				// The stub's text is so short that every example would count as rewritten.
-				'metadata' => array(
-					'wordpress_id'         => $this->published_post_id,
-					'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
-				),
-			)
+		// The stub's text is so short that every example would count as rewritten.
+		$story = array(
+			'text'     => $edited_text,
+			'status'   => 'active',
+			'metadata' => array(
+				'wordpress_id'         => $this->published_post_id,
+				'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
+			),
 		);
+		$this->update_in_babbel( $this->published_story_id, $story );
 
 		as_enqueue_async_action( self::FEW_SHOT_HOOK, array(), self::ACTION_GROUP );
 		$calls  = $this->babbel_calls( fn() => $this->run_action_scheduler( self::FEW_SHOT_HOOK ) );
@@ -1684,7 +1682,10 @@ final class Knabbel_E2E_Suite {
 			'Few-shot input must use current WordPress content.'
 		);
 
-		$story = $this->get_babbel_story( $this->published_story_id );
+		$story['created_at']                       = gmdate( DATE_ATOM );
+		$story['metadata']['original_speech_text'] = $edited_text;
+		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $story ) );
+		$this->assert_same( 'accepted', $accepted[0]['provenance'] ?? null, 'An unchanged text must count as accepted.' );
 
 		$story['metadata']['original_speech_text'] = self::GENERATED_TEXT;
 		$this->assert_same( array(), KnabbelWP\build_few_shot_candidates( array( $story ) ), 'A rewritten text must not become an example.' );
