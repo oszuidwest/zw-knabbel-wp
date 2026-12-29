@@ -137,9 +137,7 @@ function radio_text_register_routes(): void {
  *
  * A text is refused when Babbel's text is no longer the one the editor started
  * from, and when the story has been recorded: the newsreader changes that text
- * in Knabbel and records it again. A text write sends the revision of the
- * read, so Babbel refuses it when Knabbel changed the story in between; a
- * Babbel without revisions writes regardless. A breaking-only write sends no revision.
+ * in Knabbel and records it again.
  *
  * @since 2.4.0
  * @param \WP_REST_Request $request The request.
@@ -157,9 +155,6 @@ function radio_text_handle( \WP_REST_Request $request ): array|\WP_Error {
 		$message = __( 'WordPress could not look up the story in Babbel. Try again in a moment.', 'zw-knabbel-wp' );
 		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
 	}
-	// Only a save uses the revision, the one of its own read; the box never sends it back.
-	$revision = $story['revision'] ?? null;
-	unset( $story['revision'] );
 	if ( ! $request->is_method( 'PUT' ) ) {
 		return array( 'story' => $story );
 	}
@@ -175,7 +170,8 @@ function radio_text_handle( \WP_REST_Request $request ): array|\WP_Error {
 			return new \WP_Error( 'knabbel_radio_text_recorded', $message, array( 'status' => 409 ) );
 		}
 		if ( $request['base_text'] !== $story['text'] ) {
-			return radio_text_conflict();
+			$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
+			return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
 		}
 		$fields['text'] = $request['text'];
 	}
@@ -184,25 +180,11 @@ function radio_text_handle( \WP_REST_Request $request ): array|\WP_Error {
 	}
 
 	if ( array() !== $fields ) {
-		$result = babbel_update_story( $story['story_id'], $fields, isset( $fields['text'] ) ? $revision : null );
-		if ( 'story.modified' === ( $result['code'] ?? '' ) ) {
-			return radio_text_conflict();
-		}
+		$result = babbel_update_story( $story['story_id'], $fields );
 		if ( ! $result['success'] ) {
 			$message = __( 'WordPress could not confirm that Babbel saved the change. Try again in a moment.', 'zw-knabbel-wp' );
 			return new \WP_Error( 'knabbel_radio_text_not_saved', $message, array( 'status' => 502 ) );
 		}
 	}
 	return array( 'story' => array_merge( $story, $fields ) );
-}
-
-/**
- * Refuses a save made over a story that changed since the editor read it.
- *
- * @since 2.4.0
- * @return \WP_Error The refusal; the box keeps the typing and offers a reload.
- */
-function radio_text_conflict(): \WP_Error {
-	$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
-	return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
 }

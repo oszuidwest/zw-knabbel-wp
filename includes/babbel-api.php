@@ -290,18 +290,16 @@ function babbel_make_authenticated_request( string $url, array $args = array() )
  * @param int                       $expected HTTP status of a success.
  * @param array<string, mixed>      $context  Log context, such as the post or story ID.
  * @param string                    $done     Message of a success.
- * @param array<string, string>     $headers  Request headers, such as a condition.
  * @return array{success: bool, message: string, transient?: bool, code?: string, body?: string} The result, with the answer
  *                                                                                              body on success.
  *
  * @phpstan-return BabbelApiResponse
  */
-function babbel_write( string $method, string $path, ?array $payload, int $expected, array $context, string $done, array $headers = array() ): array {
+function babbel_write( string $method, string $path, ?array $payload, int $expected, array $context, string $done ): array {
 	$context['endpoint'] = babbel_get_credentials()['base_url'] . $path;
 	$args                = array(
 		'method'  => $method,
 		'timeout' => 30,
-		'headers' => $headers,
 	);
 	if ( null !== $payload ) {
 		$json = wp_json_encode( $payload );
@@ -312,8 +310,8 @@ function babbel_write( string $method, string $path, ?array $payload, int $expec
 				'message' => __( 'Could not encode story data', 'zw-knabbel-wp' ),
 			);
 		}
-		$args['headers']['Content-Type'] = 'application/json';
-		$args['body']                    = $json;
+		$args['headers'] = array( 'Content-Type' => 'application/json' );
+		$args['body']    = $json;
 	}
 
 	$response = babbel_make_authenticated_request( $context['endpoint'], $args );
@@ -430,21 +428,18 @@ function babbel_test_connection(): array {
  * @since 0.8.0 Reports Problem Details errors.
  * @since 2.1.0 Reports a story deleted in Babbel.
  * @since 2.2.0 Reports whether trying again can help and the Babbel error code instead of a deleted flag.
- * @since 2.4.0 Also sends the speech text and breaking flag, and writes only over a given revision.
+ * @since 2.4.0 Also sends the speech text and breaking flag.
  * @param string               $story_id   The Babbel story ID.
  * @param array<string, mixed> $story_data The story data to update.
- * @param int|null             $revision   The revision the story must still have, or null to write regardless.
  * @return array{success: bool, message: string, transient?: bool, code?: string} Success status and message; on failure, whether
  *                                                                                trying again can help and the Babbel error code.
  *
  * @phpstan-param StoryUpdateData $story_data
  * @phpstan-return BabbelApiResponse
  */
-function babbel_update_story( string $story_id, array $story_data, ?int $revision = null ): array {
+function babbel_update_story( string $story_id, array $story_data ): array {
 	$context = array( 'story_id' => $story_id );
-	// Babbel answers 412 with code story.modified when the story has another revision, and writes nothing.
-	$headers = null === $revision ? array() : array( 'If-Match' => '"' . $revision . '"' );
-	return babbel_write( 'PUT', '/stories/' . $story_id, $story_data, 200, $context, __( 'Story updated successfully', 'zw-knabbel-wp' ), $headers );
+	return babbel_write( 'PUT', '/stories/' . $story_id, $story_data, 200, $context, __( 'Story updated successfully', 'zw-knabbel-wp' ) );
 }
 
 /**
@@ -623,7 +618,7 @@ function babbel_live_story_post_ids(): array {
  *
  * @since 1.0.0
  * @since 2.2.0 Returns null when Babbel has no story with the external ID.
- * @since 2.4.0 Also returns the text, breaking flag, status, whether it has audio and its revision.
+ * @since 2.4.0 Also returns the text, breaking flag, status and whether it has audio.
  * @param int $post_id Post ID.
  * @return array<string, mixed>|null|\WP_Error The story, null when there is no story, or WP_Error on failure.
  *
@@ -663,8 +658,6 @@ function babbel_find_story( int $post_id ): array|null|\WP_Error {
 		'is_breaking' => ! empty( $story['is_breaking'] ),
 		'status'      => (string) ( $story['status'] ?? '' ),
 		'has_audio'   => ! empty( $story['audio_file'] ),
-		// Null from a Babbel before story revisions.
-		'revision'    => $story['revision'] ?? null,
 	);
 }
 

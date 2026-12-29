@@ -16,7 +16,7 @@ Publishes selected WordPress posts as radio stories in the [Babbel API](https://
 - PHP 8.4 or 8.5
 - Posts edited in the block editor; the Classic Editor is not supported
 - A compatible AI provider configured under **Settings > Connectors**, to generate the speech text
-- A running instance of the [Babbel API](https://github.com/oszuidwest/zwfm-babbel) v1.1.0 or later
+- A running instance of the [Babbel API](https://github.com/oszuidwest/zwfm-babbel) v1.4.1 or later
 
 ## Setup
 

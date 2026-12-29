@@ -1904,37 +1904,14 @@ final class Knabbel_E2E_Suite {
 			'A save from an older text must be refused and leave Babbel alone.'
 		);
 
-		// Knabbel changes the text between the save's read and its write, the save's only request to this URL.
-		$later               = 'Tijdens het opslaan in Knabbel aangepast.';
-		list( $code, $data ) = $this->during_request(
-			fn() => $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel ),
-			fn() => $this->update_in_babbel( $story_id, array( 'text' => $later ) ),
-			'/stories/' . $story_id
-		);
-
-		$story = $this->get_babbel_story( $story_id );
-		// A Babbel before story revisions takes the write regardless.
-		$this->assert_same(
-			isset( $story['revision'] ) ? array( 409, 'knabbel_radio_text_conflict', $later ) : array( 200, null, 'Mijn versie over de Knabbel-tekst.' ),
-			array( $code, $data['code'] ?? null, $story['text'] ?? null ),
-			'With story revisions, a save must be refused when Knabbel changed the story between its read and its write.'
-		);
-		$knabbel = $story['text'];
-
 		$this->record_in_babbel( $story_id );
 		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Een nieuwe tekst na de opname.', $knabbel );
-		// Knabbel renames the story while the flag saves; a flag needs no unchanged story.
-		$renamed          = 'In Knabbel hernoemd.';
-		list( $breaking ) = $this->during_request(
-			fn() => $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) ),
-			fn() => $this->update_in_babbel( $story_id, array( 'title' => $renamed ) ),
-			'/stories/' . $story_id
-		);
-		$story            = $this->get_babbel_story( $story_id );
+		list( $breaking )    = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
+		$story               = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true, $renamed ),
-			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null, $story['title'] ?? null ),
-			'A recorded story must refuse a new text and take the breaking flag during a rename.'
+			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true ),
+			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null ),
+			'A recorded story must refuse a new text and take the breaking flag.'
 		);
 
 		$down = fn() => $this->http_response( 503, 'Unavailable' );

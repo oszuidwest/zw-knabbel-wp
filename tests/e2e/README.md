@@ -13,7 +13,7 @@ Prerequisites:
 - Docker with Docker Compose
 - Composer dependencies installed in this plugin repository
 - Node.js dependencies and the Playwright Chromium browser installed
-- A local `zwfm-babbel` checkout, v1.3.0 or later (Babbel creates its own schema)
+- A local `zwfm-babbel` checkout, v1.4.1 or later (Babbel creates its own schema)
 
 From the plugin root:
 
