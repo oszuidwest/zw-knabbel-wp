@@ -24,7 +24,6 @@ const WEEKDAY_WEDNESDAY = 8;
 const WEEKDAY_THURSDAY  = 16;
 const WEEKDAY_FRIDAY    = 32;
 const WEEKDAY_SATURDAY  = 64;
-const WEEKDAY_ALL       = 127;
 
 /**
  * Maps day names to bitmask values.

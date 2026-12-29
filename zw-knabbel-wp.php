@@ -492,7 +492,8 @@ function init(): void {
 	// Run one-time migrations only when the installed version changes.
 	if ( KNABBEL_VERSION !== get_option( 'knabbel_version' ) ) {
 		cleanup_legacy_data();
-		// Activation does not run on an update. A lost sweep comes back with Action Scheduler's daily check below.
+		// Activation does not run on an update. A lost schedule comes back with Action Scheduler's daily check below.
+		few_shot_schedule_sync();
 		schedule_reconcile_sweep();
 		add_role(
 			'knabbel_prompt_bot',
@@ -502,7 +503,7 @@ function init(): void {
 				SPEECH_PROMPT_CAPABILITY => true,
 			)
 		);
-		update_option( 'knabbel_version', KNABBEL_VERSION, false );
+		update_option( 'knabbel_version', KNABBEL_VERSION, true );
 	}
 	// Its own flag, so it runs once whatever version it ships in; autoloaded, so checking it costs no query. Set after
 	// the pass, so a pass that stops halfway goes on in the next request; requests at the same time skip what is done.
@@ -510,11 +511,9 @@ function init(): void {
 		update_option( 'knabbel_reconcile_states', 1, true );
 	}
 
-	// Register few-shot example sync hook and ensure it is scheduled.
-	// Schedule check runs on every init because activation hooks do not fire on plugin updates.
 	few_shot_register_hook();
-	few_shot_schedule_sync();
 	// Not on every request, which would cost a queue lookup each time.
+	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\few_shot_schedule_sync' );
 	add_action( 'action_scheduler_ensure_recurring_actions', __NAMESPACE__ . '\\schedule_reconcile_sweep' );
 
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\speech_prompt_register_routes' );
@@ -522,7 +521,6 @@ function init(): void {
 	register_radio_text_meta();
 
 	// Register global post hooks for REST API, CLI, and cron support.
-	// This file contains only sync logic, no admin UI code.
 	require_once KNABBEL_PLUGIN_DIR . 'includes/post-hooks.php';
 	register_post_hooks();
 

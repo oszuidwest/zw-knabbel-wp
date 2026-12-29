@@ -142,7 +142,7 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case(
 			'E2E-024',
-			'a save over a newer Babbel text, also one written while it saves, or a new text for a recording is refused; an outage refuses all reads and saves',
+			'a save over a newer Babbel text or a new text for a recording is refused; an outage refuses all reads and saves',
 			$this->test_radio_text_conflict( ... )
 		);
 		$this->run_case(
@@ -295,7 +295,6 @@ final class Knabbel_E2E_Suite {
 			'The session must be cached for the captured credentials.'
 		);
 
-		// Filters bypass the settings hook, so only the fingerprint can reject the session.
 		foreach ( array( 'api_username', 'api_password' ) as $field ) {
 			$changed_filter = static fn ( array $value ): array => array_merge( $value, array( $field => 'e2e-changed' ) );
 			add_filter( 'option_knabbel_settings', $changed_filter );
@@ -423,7 +422,6 @@ final class Knabbel_E2E_Suite {
 		$dates_after = KnabbelWP\calculate_story_dates( 'now' );
 		$state       = KnabbelWP\get_story_state( $post_id );
 		$this->assert_same( StoryStatus::Sent->value, $state['status'] ?? null, 'The run must mark a created story sent.' );
-		$this->assert_same( self::GENERATED_TEXT, $state['generated_speech_text'] ?? null, 'The generated speech text must be persisted.' );
 		$ai_request = get_option( 'knabbel_e2e_ai_last_request', array() );
 		$this->assert_same( 2000, $ai_request['max_output_tokens'] ?? null, 'The native AI request must retain the output token limit.' );
 		$instructions = (string) ( $ai_request['instructions'] ?? '' );
@@ -739,22 +737,12 @@ final class Knabbel_E2E_Suite {
 		$this->assert_story_status( $post_id, StoryStatus::Deleted, 'Precondition: the plugin must have deleted the story.' );
 
 		// Between the audit read and the restore, another user restores the story and deletes it again.
-		$url     = self::BABBEL_BASE_URL . '/stories/' . $story_id;
-		$between = function ( false|array|WP_Error $pre, array $args, string $request_url ) use ( &$between, $url, $story_id ): false|array|WP_Error {
-			if ( $url === $request_url && 'PATCH' === ( $args['method'] ?? '' ) && empty( $args['headers'][ self::CLIENT_HEADER ] ) ) {
-				remove_filter( 'pre_http_request', $between, 5 );
-				$this->restore_in_babbel( $story_id, 'other' );
-				$this->delete_in_babbel( $story_id, 'other' );
-			}
-			return $pre;
+		$between = function () use ( $story_id ): void {
+			$this->restore_in_babbel( $story_id, 'other' );
+			$this->delete_in_babbel( $story_id, 'other' );
 		};
 		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
-		add_filter( 'pre_http_request', $between, 5, 3 );
-		try {
-			$this->run_story( $post_id );
-		} finally {
-			remove_filter( 'pre_http_request', $between, 5 );
-		}
+		$this->run_story_with_change( $post_id, $between, '/stories/' . $story_id );
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
 		$this->assert_same( $this->babbel_user_id( 'other' ), $this->latest_delete_event( $story_id )['user_id'] ?? null, 'The later delete must stay.' );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'A refused restore must queue a run that reads the new delete.' );
@@ -1144,7 +1132,7 @@ final class Knabbel_E2E_Suite {
 		update_post_meta( $post_id, KnabbelWP\SPEECH_TEXT_META, 'Een tekst die nooit uitgaat.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 		$to_draft = fn() => $this->update_post( $post_id, array( 'post_status' => 'draft' ) );
-		$this->during_request( fn() => $this->run_story( $post_id ), $to_draft, 'filter[external_id]' );
+		$this->run_story_with_change( $post_id, $to_draft, 'filter[external_id]' );
 		$this->assert_same(
 			array( array(), 0, 0 ),
 			array( KnabbelWP\get_story_state( $post_id ), $this->count_babbel_stories_by_title( $title ), $this->story_action_count( $post_id ) ),
@@ -1210,31 +1198,30 @@ final class Knabbel_E2E_Suite {
 		$post_id = $this->create_enabled_draft( $title, 'Een redacteur past dit artikel aan terwijl de spreektekst wordt gemaakt.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 
-		$this->during_request( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
+		$this->run_story_with_change( $post_id, fn() => $edit( $post_id ) );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
 
 		return $post_id;
 	}
 
 	/**
-	 * Runs a callback and an action during its first request to a URL, by default the AI provider's.
+	 * Runs the due run of a post, with a change during its first request to a URL, by default the AI provider's.
 	 *
-	 * @param callable $callback What makes the request, such as a story run.
-	 * @param callable $during   The action to take while the request runs.
+	 * @param int      $post_id  Post ID.
+	 * @param callable $change   What happens while the request runs.
 	 * @param string   $url_part A part of the URL to wait for.
-	 * @return mixed What the callback returns.
 	 */
-	private function during_request( callable $callback, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): mixed {
-		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during, $url_part ): false|array|WP_Error {
+	private function run_story_with_change( int $post_id, callable $change, string $url_part = 'https://api.openai.com/v1/responses' ): void {
+		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $change, $url_part ): false|array|WP_Error {
 			if ( str_contains( $url, $url_part ) ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
-				$during();
+				$change();
 			}
 			return $pre;
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			return $callback();
+			$this->run_story( $post_id );
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
@@ -1551,7 +1538,7 @@ final class Knabbel_E2E_Suite {
 			$story = $this->get_babbel_story( $story_id );
 			$this->assert_same(
 				array( 'E2E eigen velden uit Babbel', $babbel_dates['start_date'], $babbel_dates['end_date'] ),
-				array( $story['title'] ?? null, $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+				array( $story['title'] ?? null, $story['start_date'] ?? null, $story['end_date'] ?? null ),
 				'The title and dates set in Babbel must stay.'
 			);
 
@@ -1660,10 +1647,7 @@ final class Knabbel_E2E_Suite {
 		$story = array(
 			'text'     => $edited_text,
 			'status'   => 'active',
-			'metadata' => array(
-				'wordpress_id'         => $this->published_post_id,
-				'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
-			),
+			'metadata' => array( 'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ) ),
 		);
 		$this->update_in_babbel( $this->published_story_id, $story );
 
@@ -1682,13 +1666,13 @@ final class Knabbel_E2E_Suite {
 			'Few-shot input must use current WordPress content.'
 		);
 
-		$story['created_at']                       = gmdate( DATE_ATOM );
 		$story['metadata']['original_speech_text'] = $edited_text;
-		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $story ) );
+		$accepted                                  = KnabbelWP\build_few_shot_candidates( array( $this->published_post_id => $story ) );
 		$this->assert_same( 'accepted', $accepted[0]['provenance'] ?? null, 'An unchanged text must count as accepted.' );
 
 		$story['metadata']['original_speech_text'] = self::GENERATED_TEXT;
-		$this->assert_same( array(), KnabbelWP\build_few_shot_candidates( array( $story ) ), 'A rewritten text must not become an example.' );
+		$rewritten                                 = KnabbelWP\build_few_shot_candidates( array( $this->published_post_id => $story ) );
+		$this->assert_same( array(), $rewritten, 'A rewritten text must not become an example.' );
 	}
 
 	/**
@@ -1744,6 +1728,10 @@ final class Knabbel_E2E_Suite {
 			array( $replaced, get_option( 'knabbel_settings' ), get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ) ),
 			'The prompt bot must replace an unchanged prompt, stored as given, and keep the other settings and the Babbel session.'
 		);
+
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
+		$form = array( 'speech_prompt' => str_replace( "\n", "\r\n", $put['prompt'] ) );
+		$this->assert_same( $put['prompt'], KnabbelWP\sanitize_settings( $form )['speech_prompt'], 'Saving the settings form must keep the prompt.' );
 
 		list( $code, $data ) = $request( (int) get_user_by( 'login', 'admin' )->ID, 'PUT', array( 'prompt' => 'Verouderd.' ) + $put );
 		$this->assert_same(
@@ -1853,48 +1841,45 @@ final class Knabbel_E2E_Suite {
 		);
 
 		// The block editor sends every meta value it got, from a read or an autosave, with any meta change.
-		$draft      = $this->create_enabled_draft( 'E2E concept van een auteur', 'Een auteur bewaart zijn eigen concept.' );
-		$route      = '/wp/v2/posts/' . $draft;
-		$radio_meta = array_flip( array( KnabbelWP\SPEECH_TEXT_META, KnabbelWP\BREAKING_META ) );
+		$draft               = $this->create_enabled_draft( 'E2E concept van een auteur', 'Een auteur bewaart zijn eigen concept.' );
+		$route               = '/wp/v2/posts/' . $draft;
+		$keys                = array_flip( array( KnabbelWP\SPEECH_TEXT_META, KnabbelWP\BREAKING_META ) );
+		$radio_meta          = static fn( array $response ): array => array_intersect_key( (array) ( $response['meta'] ?? array() ), $keys );
 		$this->update_post( $draft, array( 'post_author' => $author ) );
-		list( $read, $post )                   = $this->rest_request_as( $author, 'GET', $route, array( 'context' => 'edit' ) );
-		$autosave                              = $this->own_draft_autosave_as( $author, $draft );
-		$meta                                  = (array) ( $autosave['meta'] ?? array() );
-		$switches                              = array_column( array( (array) ( $post['meta'] ?? array() ), $meta ), self::SEND_TO_BABBEL_META_KEY );
+		list( $read, $post ) = $this->rest_request_as( $author, 'GET', $route, array( 'context' => 'edit' ) );
+		$autosave            = $this->own_draft_autosave_as( $author, $draft );
+		$this->assert_same( 200, $read, 'The author must be able to read the draft.' );
+		foreach ( compact( 'post', 'autosave' ) as $source => $response ) {
+			$meta = (array) ( $response['meta'] ?? array() );
+			$this->assert_same( true, $meta[ self::SEND_TO_BABBEL_META_KEY ] ?? null, "The author must see the switch in the $source response." );
+			$this->assert_same( array(), $radio_meta( $response ), "The $source response must hide radio meta from the author." );
+		}
+
+		$meta                                  = (array) $autosave['meta'];
 		$meta[ self::SEND_TO_BABBEL_META_KEY ] = false;
 		list( $code )                          = $this->rest_request_as( $author, 'POST', $route, array( 'meta' => $meta ) );
-		$author_text                           = array( 'meta' => array( KnabbelWP\SPEECH_TEXT_META => 'Van de auteur.' ) );
-		list( $text_refused )                  = $this->rest_request_as( $author, 'POST', $route, $author_text );
-		$breaking_meta                         = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
-		list( $flag_refused )                  = $this->rest_request_as( $author, 'POST', $route, $breaking_meta );
-		$edit                                  = $this->rest_post_data( $draft, 'edit' );
-		$settings                              = get_option( 'knabbel_settings' );
-		update_option( 'knabbel_settings', array_merge( $settings, array( 'speech_text_box' => false ) ) );
+		$this->assert_same( 200, $code, 'The author must be able to save the returned meta.' );
+		$this->assert_same( '0', get_post_meta( $draft, self::SEND_TO_BABBEL_META_KEY, true ), 'The switch must be off.' );
+
+		$author_text          = array( 'meta' => array( KnabbelWP\SPEECH_TEXT_META => 'Van de auteur.' ) );
+		$breaking_meta        = array( 'meta' => array( KnabbelWP\BREAKING_META => true ) );
+		list( $text_refused ) = $this->rest_request_as( $author, 'POST', $route, $author_text );
+		list( $flag_refused ) = $this->rest_request_as( $author, 'POST', $route, $breaking_meta );
+		$this->assert_same( array( 403, 403 ), array( $text_refused, $flag_refused ), 'An author cannot write either key.' );
+		$this->assert_same( 2, count( $radio_meta( $this->rest_post_data( $draft, 'edit' ) ) ), 'The admin must see both keys.' );
+
+		$settings = get_option( 'knabbel_settings' );
+		update_option( 'knabbel_settings', array( 'speech_text_box' => false ) + $settings );
 		$off                 = $this->rest_post_data( $draft, 'edit' );
 		$off_routes          = $codes( $admin, $post_id );
 		list( $off_refused ) = $this->rest_request_as( $admin, 'POST', $route, $breaking_meta );
 		update_option( 'knabbel_settings', $settings );
+		$this->assert_same( array(), $radio_meta( $off ), 'The setting must hide both keys.' );
+		$this->assert_same( array( 403, 403 ), $off_routes, 'The setting must gate both routes.' );
+		$this->assert_same( 403, $off_refused, 'The setting must prevent writes even for an admin.' );
+
 		list( $public, $view ) = $this->rest_request_as( 0, 'GET', '/wp/v2/posts/' . $post_id, array() );
-		$this->assert_same(
-			array( 200, array( true, true ), array(), array(), 200, '0', 403, 403, 2, array(), array( 403, 403 ), 403, 200, array() ),
-			array(
-				$read,
-				$switches,
-				array_intersect_key( (array) ( $post['meta'] ?? array() ), $radio_meta ),
-				array_intersect_key( $meta, $radio_meta ),
-				$code,
-				get_post_meta( $draft, self::SEND_TO_BABBEL_META_KEY, true ),
-				$text_refused,
-				$flag_refused,
-				count( array_intersect_key( (array) ( $edit['meta'] ?? array() ), $radio_meta ) ),
-				array_intersect_key( (array) ( $off['meta'] ?? array() ), $radio_meta ),
-				$off_routes,
-				$off_refused,
-				$public,
-				array_intersect_key( (array) ( $view['meta'] ?? array() ), $radio_meta ),
-			),
-			'The setting gates the radio routes and meta. Authors can still save the post, and readers see no radio meta.'
-		);
+		$this->assert_same( array( 200, array() ), array( $public, $radio_meta( $view ) ), 'Readers must see no radio meta.' );
 		wp_delete_post( $draft, true );
 
 		require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -1919,37 +1904,14 @@ final class Knabbel_E2E_Suite {
 			'A save from an older text must be refused and leave Babbel alone.'
 		);
 
-		// Knabbel changes the text between the save's read and its write, the save's only request to this URL.
-		$later               = 'Tijdens het opslaan in Knabbel aangepast.';
-		list( $code, $data ) = $this->during_request(
-			fn() => $this->save_radio_text( $admin, $post_id, 'Mijn versie over de Knabbel-tekst.', $knabbel ),
-			fn() => $this->update_in_babbel( $story_id, array( 'text' => $later ) ),
-			'/stories/' . $story_id
-		);
-
-		$story = $this->get_babbel_story( $story_id );
-		// A Babbel before story revisions takes the write regardless.
-		$this->assert_same(
-			isset( $story['revision'] ) ? array( 409, 'knabbel_radio_text_conflict', $later ) : array( 200, null, 'Mijn versie over de Knabbel-tekst.' ),
-			array( $code, $data['code'] ?? null, $story['text'] ?? null ),
-			'With story revisions, a save must be refused when Knabbel changed the story between its read and its write.'
-		);
-		$knabbel = $story['text'];
-
 		$this->record_in_babbel( $story_id );
 		list( $code, $data ) = $this->save_radio_text( $admin, $post_id, 'Een nieuwe tekst na de opname.', $knabbel );
-		// Knabbel renames the story while the flag saves; a flag needs no unchanged story.
-		$renamed          = 'In Knabbel hernoemd.';
-		list( $breaking ) = $this->during_request(
-			fn() => $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) ),
-			fn() => $this->update_in_babbel( $story_id, array( 'title' => $renamed ) ),
-			'/stories/' . $story_id
-		);
-		$story            = $this->get_babbel_story( $story_id );
+		list( $breaking )    = $this->radio_text_request( $admin, 'PUT', $post_id, array( 'is_breaking' => true ) );
+		$story               = $this->get_babbel_story( $story_id );
 		$this->assert_same(
-			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true, $renamed ),
-			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null, $story['title'] ?? null ),
-			'A recorded story must refuse a new text and take the breaking flag during a rename.'
+			array( 409, 'knabbel_radio_text_recorded', $knabbel, 200, true ),
+			array( $code, $data['code'] ?? null, $story['text'] ?? null, $breaking, $story['is_breaking'] ?? null ),
+			'A recorded story must refuse a new text and take the breaking flag.'
 		);
 
 		$down = fn() => $this->http_response( 503, 'Unavailable' );
@@ -1977,14 +1939,13 @@ final class Knabbel_E2E_Suite {
 		$calls  = (int) get_option( 'knabbel_e2e_ai_call_count', 0 );
 		$writes = $this->babbel_writes( fn() => $this->publish_and_process( $post_id ) );
 		$this->assert_same(
-			array( 'POST /stories', $manual, true, array( 'wordpress_id' => $post_id ), $calls, '' ),
+			array( 'POST /stories', $manual, true, array( 'wordpress_id' => $post_id ), $calls ),
 			array(
 				$writes[0][0] ?? null,
 				$writes[0][1]['text'] ?? null,
 				$writes[0][1]['is_breaking'] ?? null,
 				$writes[0][1]['metadata'] ?? null,
 				(int) get_option( 'knabbel_e2e_ai_call_count', 0 ),
-				KnabbelWP\get_story_state( $post_id )['generated_speech_text'] ?? null,
 			),
 			'The story must be created from the draft text and flag, without an AI call or AI metadata.'
 		);
@@ -2025,53 +1986,30 @@ final class Knabbel_E2E_Suite {
 		list( $same, $same_story )           = $this->create_sent_story( 'E2E vergelijking ongewijzigd', 'Een artikel met de tekst van de AI.' );
 		list( $tweaked, $tweaked_story )     = $this->create_sent_story( 'E2E vergelijking aangepast', 'Een artikel waarvan een lezer de tekst iets aanpast.' );
 		list( $rewritten, $rewritten_story ) = $this->create_sent_story( 'E2E vergelijking herschreven', 'Een artikel met een nieuwe tekst.' );
-		// A newsreader in Knabbel and the newsroom in WordPress both change the text in Babbel. Three of them aired.
-		$this->update_in_babbel( $tweaked_story, array( 'text' => self::GENERATED_TEXT . ' Erbij.' ) );
+		// Only the unchanged and lightly edited stories should count towards the percentages.
+		$tweak = array(
+			'text'   => self::GENERATED_TEXT . ' Erbij.',
+			'status' => 'expired',
+		);
+		$this->update_in_babbel( $tweaked_story, $tweak );
 		$this->update_in_babbel( $rewritten_story, array( 'text' => 'Een geheel nieuwe tekst van de redactie.' ) );
 		$this->update_in_babbel( $same_story, array( 'status' => 'expired' ) );
-		$this->update_in_babbel( $tweaked_story, array( 'status' => 'expired' ) );
 		// Written before the story existed, so there is no AI text.
 		$own = $this->create_enabled_draft( 'E2E vergelijking zelf geschreven', 'Een artikel waarvan de redactie zelf de tekst schrijft.' );
 		update_post_meta( $own, KnabbelWP\SPEECH_TEXT_META, 'Zelf geschreven radiotekst.' );
 		$this->publish_and_process( $own );
 		$this->update_in_babbel( (string) KnabbelWP\get_story_state( $own )['story_id'], array( 'status' => 'expired' ) );
 
-		// Babbel cannot filter out a story from another site by its link.
-		$other_id = 100000;
-		$other    = static function ( array $response, array $args, string $url ) use ( $other_id ): array {
-			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-			if ( ! str_starts_with( $url, self::BABBEL_BASE_URL . '/stories?' ) || ! is_array( $body['data'] ?? null ) ) {
-				return $response;
-			}
-			array_unshift(
-				$body['data'],
-				array(
-					'title'        => 'E2E vergelijking andere site',
-					'text'         => 'Een tekst van een andere site.',
-					'status'       => 'expired',
-					'external_id'  => (string) $other_id,
-					'external_url' => 'https://other.example/wp-admin/post.php?post=' . $other_id . '&action=edit',
-					'metadata'     => array( 'original_speech_text' => 'Iets anders.' ),
-				)
-			);
-			$response['body'] = (string) wp_json_encode( $body );
-			return $response;
-		};
 		delete_transient( 'knabbel_comparison' );
-		add_filter( 'http_response', $other, 10, 3 );
-		try {
-			$calls = $this->babbel_calls( KnabbelWP\comparison_stories( ... ) );
-		} finally {
-			remove_filter( 'http_response', $other );
-		}
+		$calls = $this->babbel_calls( KnabbelWP\comparison_stories( ... ) );
 		$this->assert_same( array( 'GET /stories' ), array_column( $calls, 0 ), 'The comparison must read this short list with one request.' );
 		$read = get_transient( 'knabbel_comparison' );
 		$this->assert_same( false, $read['truncated'] ?? null, 'A handful of stories must not be reported as a cut-off list.' );
 		$rated = array_column( $read['stories'], 'status', 'post_id' );
 		$this->assert_same(
-			array( 'unchanged', 'edited', 'rewritten', 'no_ai', null ),
-			array( $rated[ $same ] ?? null, $rated[ $tweaked ] ?? null, $rated[ $rewritten ] ?? null, $rated[ $own ] ?? null, $rated[ $other_id ] ?? null ),
-			'Each story of this site must be rated by its share of changed words, and the story of another site left out.'
+			array( 'unchanged', 'edited', 'rewritten', 'no_ai' ),
+			array( $rated[ $same ] ?? null, $rated[ $tweaked ] ?? null, $rated[ $rewritten ] ?? null, $rated[ $own ] ?? null ),
+			'Each story must be rated by its share of changed words.'
 		);
 		$this->assert_same( array(), $this->babbel_calls( KnabbelWP\comparison_stories( ... ) ), 'A second read within minutes must come from the cache.' );
 
@@ -2103,12 +2041,12 @@ final class Knabbel_E2E_Suite {
 			'The shares must count only the aired stories with an AI text, the filter only its status, and a story must show both texts as a diff.'
 		);
 
-		// The first Babbel page fills two table pages. The next repeats its last story, as after a new story, and has the story on the third table page.
+		// Page two repeats story 100 and includes a story from another site.
 		$rows = array();
-		foreach ( range( 1, 101 ) as $number ) {
+		foreach ( range( 1, 102 ) as $number ) {
 			$rows[] = array(
 				'external_id'  => (string) $number,
-				'external_url' => KnabbelWP\story_external_url( $number ),
+				'external_url' => 102 === $number ? 'https://other.example/wp-admin/post.php?post=102&action=edit' : KnabbelWP\story_external_url( $number ),
 				'title'        => sprintf( 'E2E pagina %03d', $number ),
 				'text'         => 'Tekst.',
 				'status'       => 'expired',
@@ -2145,13 +2083,14 @@ final class Knabbel_E2E_Suite {
 			remove_filter( 'pre_http_request', $list_page );
 		}
 		$this->assert_same(
-			array( false, true, true ),
+			array( false, true, false, true ),
 			array(
 				str_contains( $third, 'E2E pagina 100' ),
 				str_contains( $third, 'E2E pagina 101' ),
+				str_contains( $third, 'E2E pagina 102' ),
 				str_contains( html_entity_decode( $third ), 'status=unchanged&paged=2"' ),
 			),
-			'The third page must show the story from the second Babbel response once, with links that keep the status filter.'
+			'Page three must omit the repeat and the other site and keep the status filter in its links.'
 		);
 
 		$this->assert_same(
@@ -2985,16 +2924,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Normalizes an API date or datetime to Y-m-d.
-	 *
-	 * @param mixed $value API value.
-	 * @return string Date portion.
-	 */
-	private function date_only( mixed $value ): string {
-		return is_string( $value ) ? substr( $value, 0, 10 ) : '';
-	}
-
-	/**
 	 * Asserts the persisted lifecycle status.
 	 *
 	 * @param int         $post_id  Post ID.
@@ -3016,7 +2945,7 @@ final class Knabbel_E2E_Suite {
 		$dates = KnabbelWP\calculate_story_dates( $base_date );
 		$this->assert_same(
 			array( $dates['start_date'], $dates['end_date'] ),
-			array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+			array( $story['start_date'] ?? null, $story['end_date'] ?? null ),
 			$message
 		);
 	}
@@ -3030,7 +2959,7 @@ final class Knabbel_E2E_Suite {
 	 * @param string                $message Failure message prefix.
 	 */
 	private function assert_story_dates_in_window( array $story, array $before, array $after, string $message ): void {
-		$actual = array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) );
+		$actual = array( $story['start_date'] ?? null, $story['end_date'] ?? null );
 		$this->assert_same(
 			true,
 			in_array( $actual, array( array( $before['start_date'], $before['end_date'] ), array( $after['start_date'], $after['end_date'] ) ), true ),

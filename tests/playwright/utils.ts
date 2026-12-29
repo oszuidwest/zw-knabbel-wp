@@ -183,15 +183,19 @@ export async function expectBabbelEnabled(
 }
 
 /**
- * Open the editor's settings sidebar. The choice is stored per user, so it
- * carries over to the next editor that opens.
+ * Open the editor's settings sidebar and wait until core has drawn the Summary
+ * rows. The choice is stored per user, so it carries over to the next editor
+ * that opens.
  */
-export async function openSidebar(page: Page): Promise<void> {
+export async function openSidebar(page: Page): Promise<Locator> {
     await page.evaluate(() => {
         window.wp.data
             .dispatch('core/interface')
             .enableComplementaryArea('core', 'edit-post/document');
     });
+    const summary = page.locator('.editor-post-summary');
+    await expect(summary.getByText('Status', { exact: true })).toBeVisible();
+    return summary;
 }
 
 export function radioNewsButton(page: Page): Locator {

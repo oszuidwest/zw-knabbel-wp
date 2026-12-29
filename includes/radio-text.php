@@ -47,7 +47,8 @@ function speech_text_box_enabled(): bool {
  * @since 2.4.0
  */
 function register_radio_text_meta(): void {
-	$auth = static fn( $allowed, $meta_key, $post_id ): bool => speech_text_box_enabled() && current_user_can( 'edit_post', $post_id );
+	// Core also asks for edit_post.
+	$auth = __NAMESPACE__ . '\\speech_text_box_enabled';
 	register_post_meta(
 		'post',
 		SPEECH_TEXT_META,
@@ -76,10 +77,8 @@ function register_radio_text_meta(): void {
 		)
 	);
 	$hide = static function ( \WP_REST_Response $response ): \WP_REST_Response {
-		$data = $response->get_data();
-		if ( isset( $data['meta'][ SPEECH_TEXT_META ] ) && ! speech_text_box_enabled() ) {
-			unset( $data['meta'][ SPEECH_TEXT_META ], $data['meta'][ BREAKING_META ] );
-			$response->set_data( $data );
+		if ( isset( $response->data['meta'][ SPEECH_TEXT_META ] ) && ! speech_text_box_enabled() ) {
+			unset( $response->data['meta'][ SPEECH_TEXT_META ], $response->data['meta'][ BREAKING_META ] );
 		}
 		return $response;
 	};
@@ -94,6 +93,9 @@ function register_radio_text_meta(): void {
  * @since 2.4.0
  */
 function radio_text_register_routes(): void {
+	// Whoever may write the text on the post; core refuses other post types, as only posts have this meta.
+	$permission = static fn( \WP_REST_Request $request ): bool => current_user_can( 'edit_post_meta', (int) $request['id'], SPEECH_TEXT_META );
+
 	register_rest_route(
 		'knabbel/v1',
 		'/posts/(?P<id>\d+)/radio-text',
@@ -106,13 +108,13 @@ function radio_text_register_routes(): void {
 			),
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
-				'permission_callback' => __NAMESPACE__ . '\\radio_text_permission',
-				'callback'            => __NAMESPACE__ . '\\radio_text_get',
+				'permission_callback' => $permission,
+				'callback'            => __NAMESPACE__ . '\\radio_text_handle',
 			),
 			array(
 				'methods'             => 'PUT',
-				'permission_callback' => __NAMESPACE__ . '\\radio_text_permission',
-				'callback'            => __NAMESPACE__ . '\\radio_text_save',
+				'permission_callback' => $permission,
+				'callback'            => __NAMESPACE__ . '\\radio_text_handle',
 				'args'                => array(
 					'text'        => array(
 						'type'      => 'string',
@@ -130,78 +132,31 @@ function radio_text_register_routes(): void {
 }
 
 /**
- * Whether the user may read and write the radio text of this post: the routes
- * belong to the meta box, so they follow its setting, and only posts have one.
- *
- * @since 2.4.0
- * @param \WP_REST_Request $request The request.
- * @return bool True when allowed.
- *
- * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
- */
-function radio_text_permission( \WP_REST_Request $request ): bool {
-	$post_id = (int) $request['id'];
-	return speech_text_box_enabled() && 'post' === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id );
-}
-
-/**
- * Reads the story of a post from Babbel, also when it is deleted there.
- *
- * Babbel's own error text stays in the log; editors get a plain message.
- *
- * @since 2.4.0
- * @param int $post_id Post ID.
- * @return array<string, mixed>|null|\WP_Error The story, null when Babbel has none for the post, or WP_Error on failure.
- *
- * @phpstan-return BabbelStory|null|\WP_Error
- */
-function radio_text_story( int $post_id ): array|null|\WP_Error {
-	$story = babbel_find_story_by_external_id( (string) $post_id, story_external_url( $post_id ) );
-	if ( is_wp_error( $story ) && 'other_link' !== $story->get_error_code() ) {
-		$message = __( 'WordPress could not look up the story in Babbel. Try again in a moment.', 'zw-knabbel-wp' );
-		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
-	}
-	return $story;
-}
-
-/**
- * Answers the meta box's read of the story of a post.
- *
- * @since 2.4.0
- * @param \WP_REST_Request $request The request.
- * @return array<string, mixed>|\WP_Error An array whose `story` is the story, or null when there is none yet; or WP_Error.
- *
- * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
- */
-function radio_text_get( \WP_REST_Request $request ): array|\WP_Error {
-	$story = radio_text_story( (int) $request['id'] );
-	if ( is_wp_error( $story ) ) {
-		return $story;
-	}
-	// Only a save uses the revision, the one of its own read; the box never sends it back.
-	unset( $story['revision'] );
-	return array( 'story' => $story );
-}
-
-/**
- * Writes the editor's text or breaking flag to the story in Babbel.
+ * Reads the story of a post from Babbel, and on a PUT writes the editor's text
+ * or breaking flag to it.
  *
  * A text is refused when Babbel's text is no longer the one the editor started
  * from, and when the story has been recorded: the newsreader changes that text
- * in Knabbel and records it again. A text write sends the revision of the
- * read, so Babbel refuses it when Knabbel changed the story in between; a
- * Babbel without revisions writes regardless. A breaking-only write sends no revision.
+ * in Knabbel and records it again.
  *
  * @since 2.4.0
  * @param \WP_REST_Request $request The request.
- * @return array<string, mixed>|\WP_Error An array whose `story` is the story as it is now, or WP_Error.
+ * @return array<string, mixed>|\WP_Error An array whose `story` is the story as it is now, or null when there is none yet; or WP_Error.
  *
  * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
  */
-function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
-	$story = radio_text_story( (int) $request['id'] );
+function radio_text_handle( \WP_REST_Request $request ): array|\WP_Error {
+	$story = babbel_find_story( (int) $request['id'] );
 	if ( is_wp_error( $story ) ) {
-		return $story;
+		if ( 'other_link' === $story->get_error_code() ) {
+			return $story;
+		}
+		// Babbel's own error text stays in the log.
+		$message = __( 'WordPress could not look up the story in Babbel. Try again in a moment.', 'zw-knabbel-wp' );
+		return new \WP_Error( 'knabbel_radio_text_unreachable', $message, array( 'status' => 503 ) );
+	}
+	if ( ! $request->is_method( 'PUT' ) ) {
+		return array( 'story' => $story );
 	}
 	if ( null === $story || $story['deleted'] ) {
 		$message = __( 'This post has no story in Babbel to change. Reload the box.', 'zw-knabbel-wp' );
@@ -215,7 +170,8 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 			return new \WP_Error( 'knabbel_radio_text_recorded', $message, array( 'status' => 409 ) );
 		}
 		if ( $request['base_text'] !== $story['text'] ) {
-			return radio_text_conflict();
+			$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
+			return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
 		}
 		$fields['text'] = $request['text'];
 	}
@@ -224,26 +180,11 @@ function radio_text_save( \WP_REST_Request $request ): array|\WP_Error {
 	}
 
 	if ( array() !== $fields ) {
-		$result = babbel_update_story( $story['story_id'], $fields, isset( $fields['text'] ) ? $story['revision'] : null );
-		if ( 'story.modified' === ( $result['code'] ?? '' ) ) {
-			return radio_text_conflict();
-		}
+		$result = babbel_update_story( $story['story_id'], $fields );
 		if ( ! $result['success'] ) {
 			$message = __( 'WordPress could not confirm that Babbel saved the change. Try again in a moment.', 'zw-knabbel-wp' );
 			return new \WP_Error( 'knabbel_radio_text_not_saved', $message, array( 'status' => 502 ) );
 		}
 	}
-	unset( $story['revision'] );
 	return array( 'story' => array_merge( $story, $fields ) );
-}
-
-/**
- * Refuses a save made over a story that changed since the editor read it.
- *
- * @since 2.4.0
- * @return \WP_Error The refusal; the box keeps the typing and offers a reload.
- */
-function radio_text_conflict(): \WP_Error {
-	$message = __( 'The text was changed in the meantime. Copy your text, reload the box, then make your changes again and save.', 'zw-knabbel-wp' );
-	return new \WP_Error( 'knabbel_radio_text_conflict', $message, array( 'status' => 409 ) );
 }

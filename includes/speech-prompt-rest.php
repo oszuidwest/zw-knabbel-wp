@@ -22,7 +22,7 @@ const SPEECH_PROMPT_CAPABILITY = 'knabbel_manage_speech_prompt';
 /**
  * Registers the speech prompt route.
  *
- * The prompt is stored as given, without the settings form sanitizer.
+ * The prompt is stored as given.
  *
  * @since 2.4.0
  */

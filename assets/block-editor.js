@@ -22,11 +22,6 @@
     // Generating the speech text can take a while.
     const POLL_LIMIT = 3 * 60 * 1000;
 
-    function words(value) {
-        const trimmed = value.trim();
-        return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
-    }
-
     // The state of the story in Babbel. A draft with audio is recorded and
     // waits to go on air.
     function storyLabel(story) {
@@ -105,6 +100,7 @@
             } catch (err) {
                 // A recording made meanwhile: the recorded notice says so and offers Reload.
                 if (err.code === 'knabbel_radio_text_recorded') {
+                    setFailure(null);
                     setStory({ ...story, has_audio: true });
                 } else {
                     setFailure(err);
@@ -137,7 +133,7 @@
         const value = story
             ? (draft?.value ?? story.text)
             : (meta?.[TEXT_META] ?? '');
-        const count = words(value);
+        const count = value.match(/\S+/g)?.length ?? 0;
         // The draft fields wait while the post saves or a run runs: either can make the story.
         const waiting = syncPending || postSaving;
         const locked = busy || (story ? !live : waiting);
@@ -176,23 +172,18 @@
             story &&
                 el('p', null, i18n.sprintf(t.babbelStatus, storyLabel(story))),
             failureNotice,
-            story?.deleted &&
-                el(
-                    components.Notice,
-                    { status: 'info', isDismissible: false },
-                    t.deleted,
-                ),
-            recorded &&
+            (story?.deleted || recorded) &&
                 el(
                     components.Notice,
                     {
                         status: 'info',
                         isDismissible: false,
-                        actions: draft
-                            ? [{ label: t.reload, onClick: reload }]
-                            : [],
+                        actions:
+                            recorded && draft
+                                ? [{ label: t.reload, onClick: reload }]
+                                : [],
                     },
-                    t.recorded,
+                    recorded ? t.recorded : t.deleted,
                 ),
             textarea,
             live &&
@@ -308,7 +299,7 @@
         }, [message, actions, createWarningNotice, removeNotice]);
 
         // The meta box of the speech text setting, with the Radio News switch.
-        const box = document.getElementById('knabbel-radionieuws');
+        const box = document.querySelector('#knabbel-radionieuws-box .inside');
         const enabled = Boolean(meta?.[SWITCH_META]);
 
         return el(

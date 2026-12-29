@@ -122,12 +122,12 @@ function comparison_edit_fraction( string $from, string $to ): float {
  * Rates the AI text of a story against its text now.
  *
  * @since 2.4.0
- * @param string|null $ai_text The AI text, or null when the story has none.
- * @param string      $text    The text as it is now.
+ * @param string $ai_text The AI text, blank when the story has none.
+ * @param string $text    The text as it is now.
  * @return array{status: string, fraction: float} The status (unchanged, edited, rewritten or no_ai) and the share of words changed.
  */
-function comparison_compare( ?string $ai_text, string $text ): array {
-	if ( null === $ai_text || 1 !== preg_match( '/\S/u', $ai_text ) ) {
+function comparison_compare( string $ai_text, string $text ): array {
+	if ( 1 !== preg_match( '/\S/u', $ai_text ) ) {
 		return array(
 			'status'   => 'no_ai',
 			'fraction' => 0.0,
@@ -142,18 +142,6 @@ function comparison_compare( ?string $ai_text, string $text ): array {
 		},
 		'fraction' => $fraction,
 	);
-}
-
-/**
- * Counts the stories per status.
- *
- * @since 2.4.0
- * @param array<int, array{status: string}> $rows Rated stories.
- * @return array<string, int> Count per status, plus all.
- */
-function comparison_counts( array $rows ): array {
-	$counts = array_count_values( array_column( $rows, 'status' ) );
-	return array( 'all' => count( $rows ) ) + $counts + array_fill_keys( array_keys( comparison_status_labels() ), 0 );
 }
 
 /**
@@ -175,55 +163,37 @@ function comparison_stories(): array|\WP_Error {
 		return $cached;
 	}
 
-	$since   = gmdate( 'Y-m-d\TH:i:s\Z', time() - COMPARISON_DAYS * DAY_IN_SECONDS );
+	$read    = babbel_site_stories(
+		array(
+			'filter[created_at][gte]' => gmdate( DATE_ATOM, time() - COMPARISON_DAYS * DAY_IN_SECONDS ),
+			'sort'                    => '-created_at,-id',
+			'fields'                  => 'title,text,status,external_id,external_url,audio_file,created_at,metadata',
+		),
+		COMPARISON_MAX_PAGES
+	);
 	$stories = array();
-	// Only a short page shows that the list reached its end.
-	$truncated = true;
-	$limit     = 100;
-	for ( $page_number = 0; $page_number < COMPARISON_MAX_PAGES; ++$page_number ) {
-		$page = babbel_list(
-			'/stories',
-			array(
-				'filter[external_id][null]' => 'false',
-				'filter[created_at][gte]'   => $since,
-				'sort'                      => '-created_at,-id',
-				'fields'                    => 'title,text,status,external_id,external_url,audio_file,created_at,metadata',
-				'limit'                     => $limit,
-				'offset'                    => $page_number * $limit,
-			)
-		);
-		if ( is_wp_error( $page ) ) {
-			return $page;
-		}
-		foreach ( $page as $story ) {
-			$post_id = (int) ( $story['external_id'] ?? 0 );
-			// Babbel cannot filter on the link, which tells this site's stories from those of other sites.
-			if ( ( $story['external_url'] ?? null ) !== story_external_url( $post_id ) || ! is_string( $story['text'] ?? null ) ) {
-				continue;
-			}
-			$ai     = $story['metadata']['original_speech_text'] ?? null;
-			$ai     = is_string( $ai ) ? $ai : null;
-			$status = is_string( $story['status'] ?? null ) ? $story['status'] : '';
-			// Keyed by post, as a story added during the read pushes the last one of a page onto the next.
-			$stories[ $post_id ] = array(
-				'post_id'    => $post_id,
-				'title'      => is_string( $story['title'] ?? null ) ? $story['title'] : '',
-				'ai_text'    => $ai,
-				'text'       => $story['text'],
-				// A draft with audio is recorded and waits to be made active.
-				'state'      => 'draft' === $status && is_string( $story['audio_file'] ?? null ) && '' !== $story['audio_file'] ? 'recorded' : $status,
-				'created_at' => is_string( $story['created_at'] ?? null ) ? $story['created_at'] : '',
-			) + comparison_compare( $ai, $story['text'] );
-		}
-		if ( count( $page ) < $limit ) {
-			$truncated = false;
-			break;
-		}
+	foreach ( $read as $post_id => $story ) {
+		$ai_text = (string) ( $story['metadata']['original_speech_text'] ?? '' );
+		$status  = (string) ( $story['status'] ?? '' );
+		// Keyed by post, as a story added during the read pushes the last one of a page onto the next.
+		$stories[ $post_id ] = array(
+			'post_id'    => $post_id,
+			'title'      => (string) ( $story['title'] ?? '' ),
+			'ai_text'    => $ai_text,
+			'text'       => $story['text'],
+			// A draft with audio is recorded and waits to be made active.
+			'state'      => 'draft' === $status && ! empty( $story['audio_file'] ) ? 'recorded' : $status,
+			'created_at' => (string) ( $story['created_at'] ?? '' ),
+		) + comparison_compare( $ai_text, $story['text'] );
+	}
+	$complete = $read->getReturn();
+	if ( is_wp_error( $complete ) ) {
+		return $complete;
 	}
 
 	$result = array(
 		'stories'   => array_values( $stories ),
-		'truncated' => $truncated,
+		'truncated' => ! $complete,
 	);
 	set_transient( 'knabbel_comparison', $result, 5 * MINUTE_IN_SECONDS );
 	return $result;
@@ -282,15 +252,22 @@ function comparison_page(): void {
 function comparison_render_list( array $rows, bool $truncated ): void {
 	$labels = comparison_status_labels();
 	$states = story_state_labels();
-	$counts = comparison_counts( $rows );
-	// Like the weekly report, the shares count only stories that aired, expired in Babbel, with an AI text: a story
-	// still in the works can change, and one without an AI text has nothing to compare.
-	$aired = comparison_counts( array_filter( $rows, static fn( array $row ): bool => 'expired' === $row['state'] && 'no_ai' !== $row['status'] ) );
-	$share = static fn( string $status ): string => $aired['all'] > 0 ? round( $aired[ $status ] / $aired['all'] * 100 ) . '%' : '-';
+	$counts = array_fill_keys( array_keys( $labels ), 0 );
+	$aired  = $counts;
+	foreach ( $rows as $row ) {
+		++$counts[ $row['status'] ];
+		// Like the weekly report, the shares count only stories that aired: a story still in the works can change.
+		if ( 'expired' === $row['state'] && 'no_ai' !== $row['status'] ) {
+			++$aired[ $row['status'] ];
+		}
+	}
+	$counts['all'] = count( $rows );
+	$aired['all']  = array_sum( $aired );
+	$share         = static fn( string $status ): string => $aired['all'] > 0 ? round( $aired[ $status ] / $aired['all'] * 100 ) . '%' : '-';
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
-	$filter = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
-	$filter = isset( $labels[ $filter ] ) ? $filter : '';
-	$shown  = '' === $filter ? $rows : array_filter( $rows, static fn( array $row ): bool => $row['status'] === $filter );
+	$filter = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'all';
+	$filter = isset( $labels[ $filter ] ) ? $filter : 'all';
+	$shown  = 'all' === $filter ? $rows : wp_list_filter( $rows, array( 'status' => $filter ) );
 
 	/* translators: %d: number of days */
 	$intro = __( 'Radio stories of the last %d days, with the AI text next to the text in Babbel now. Up to 5%% of the words changed is unchanged, up to 40%% edited, and above that rewritten.', 'zw-knabbel-wp' ); // phpcs:ignore Generic.Files.LineLength.TooLong -- One translatable sentence.
@@ -303,12 +280,13 @@ function comparison_render_list( array $rows, bool $truncated ): void {
 		echo '<div class="notice notice-info inline"><p>' . esc_html( $message ) . '</p></div>';
 	}
 
+	$base  = menu_page_url( COMPARISON_PAGE, false );
 	$links = array();
-	foreach ( array( '' => __( 'All', 'zw-knabbel-wp' ) ) + $labels as $status => $label ) {
+	foreach ( array( 'all' => __( 'All', 'zw-knabbel-wp' ) ) + $labels as $status => $label ) {
 		$current = $status === $filter ? ' class="current" aria-current="page"' : '';
-		$url     = comparison_url( '' === $status ? array() : array( 'status' => $status ) );
+		$url     = add_query_arg( 'status', $status, $base );
 		$links[] = '<li><a href="' . esc_url( $url ) . '"' . $current . '>' . esc_html( $label )
-			. ' <span class="count">(' . esc_html( (string) $counts[ '' === $status ? 'all' : $status ] ) . ')</span></a>';
+			. ' <span class="count">(' . esc_html( (string) $counts[ $status ] ) . ')</span></a>';
 	}
 	echo '<ul class="subsubsub">' . wp_kses_post( implode( ' |</li>', $links ) ) . '</li></ul><br class="clear">';
 
@@ -335,14 +313,14 @@ function comparison_render_list( array $rows, bool $truncated ): void {
 			<?php foreach ( $shown as $row ) : ?>
 			<tr>
 				<td>
-					<a href="<?php echo esc_url( comparison_url( array( 'post_id' => (string) $row['post_id'] ) ) ); ?>">
+					<a href="<?php echo esc_url( add_query_arg( 'post_id', $row['post_id'], $base ) ); ?>">
 						<?php echo esc_html( $row['title'] ); ?>
 					</a>
 				</td>
 				<td><?php echo esc_html( $labels[ $row['status'] ] ); ?></td>
 				<td><?php echo esc_html( 'no_ai' === $row['status'] ? '-' : number_format_i18n( $row['fraction'] * 100, 1 ) . '%' ); ?></td>
 				<td><?php echo esc_html( $states[ $row['state'] ] ?? $row['state'] ); ?></td>
-				<td><?php echo esc_html( '' !== $row['created_at'] ? wp_date( 'j M Y H:i', (int) strtotime( $row['created_at'] ) ) : '-' ); ?></td>
+				<td><?php echo esc_html( '' !== $row['created_at'] ? format_stored_datetime( (int) strtotime( $row['created_at'] ) ) : '-' ); ?></td>
 			</tr>
 			<?php endforeach; ?>
 		</tbody>
@@ -370,7 +348,7 @@ function comparison_render_list( array $rows, bool $truncated ): void {
  * @phpstan-param list<ComparisonStory> $rows
  */
 function comparison_render_story( array $rows, int $post_id ): void {
-	echo '<p><a href="' . esc_url( comparison_url() ) . '">&larr; ' . esc_html__( 'Back to the overview', 'zw-knabbel-wp' ) . '</a>';
+	echo '<p><a href="' . esc_url( menu_page_url( COMPARISON_PAGE, false ) ) . '">&larr; ' . esc_html__( 'Back to the overview', 'zw-knabbel-wp' ) . '</a>';
 	$edit = get_edit_post_link( $post_id );
 	if ( $edit ) {
 		echo ' | <a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit post', 'zw-knabbel-wp' ) . '</a>';
@@ -400,15 +378,4 @@ function comparison_render_story( array $rows, int $post_id ): void {
 	);
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output of wp_text_diff(), escaped by core.
 	echo '' !== $diff ? $diff : '<p>' . esc_html__( 'No changes.', 'zw-knabbel-wp' ) . '</p>';
-}
-
-/**
- * Returns the URL of the comparison page.
- *
- * @since 2.4.0
- * @param array<string, string> $args Extra query arguments.
- * @return string The URL.
- */
-function comparison_url( array $args = array() ): string {
-	return add_query_arg( array( 'page' => COMPARISON_PAGE ) + $args, admin_url( 'edit.php' ) );
 }
