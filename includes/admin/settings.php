@@ -178,7 +178,7 @@ function settings_page(): void {
 	wp_enqueue_script(
 		'zw-knabbel-wp-admin',
 		KNABBEL_PLUGIN_URL . 'assets/admin.js',
-		array( 'jquery' ),
+		array(),
 		KNABBEL_VERSION,
 		true
 	);
@@ -259,14 +259,12 @@ function render_recent_errors(): void {
 
 	?>
 	<div id="knabbel-recent-errors" class="knabbel-settings-card" style="margin-top: 24px;">
-		<div class="knabbel-card-title knabbel-articles-header">
-			<div class="header-left">
-				<span class="dashicons dashicons-warning card-icon"></span>
-				<h2><?php esc_html_e( 'Recent Errors', 'zw-knabbel-wp' ); ?></h2>
-			</div>
+		<div class="knabbel-card-title">
+			<span class="dashicons dashicons-warning"></span>
+			<h2><?php esc_html_e( 'Recent Errors', 'zw-knabbel-wp' ); ?></h2>
 		</div>
-		<div class="knabbel-card-content" style="padding: 0;">
-			<table class="knabbel-articles-table">
+		<div class="knabbel-card-table">
+			<table>
 				<thead>
 					<tr>
 						<th scope="col"><?php esc_html_e( 'Time', 'zw-knabbel-wp' ); ?></th>
@@ -291,11 +289,11 @@ function render_recent_errors(): void {
 				</tbody>
 			</table>
 		</div>
-		<div class="knabbel-articles-footer">
+		<div class="knabbel-card-footer">
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="knabbel_clear_recent_errors" />
 				<?php wp_nonce_field( 'knabbel_clear_recent_errors' ); ?>
-				<button type="submit" class="knabbel-btn knabbel-btn-secondary">
+				<button type="submit" class="knabbel-btn">
 					<?php esc_html_e( 'Clear Errors', 'zw-knabbel-wp' ); ?>
 				</button>
 			</form>
@@ -314,7 +312,7 @@ function render_babbel_api_card( array $settings ): void {
 	?>
 	<div class="knabbel-settings-card">
 		<div class="knabbel-card-title">
-			<span class="dashicons dashicons-cloud card-icon"></span>
+			<span class="dashicons dashicons-cloud"></span>
 			<h2><?php esc_html_e( 'Babbel API', 'zw-knabbel-wp' ); ?></h2>
 		</div>
 		<div class="knabbel-card-content">
@@ -369,7 +367,7 @@ function render_babbel_api_card( array $settings ): void {
 						value="1"
 						<?php checked( ! empty( $settings['debug_mode'] ) ); ?> />
 					<span class="knabbel-toggle-track"></span>
-					<span class="knabbel-toggle-label">
+					<span>
 						<?php esc_html_e( 'Enable Debug Mode', 'zw-knabbel-wp' ); ?>
 					</span>
 				</label>
@@ -378,8 +376,8 @@ function render_babbel_api_card( array $settings ): void {
 				</p>
 			</div>
 
-			<div class="knabbel-test-connection">
-				<button type="button" id="test-babbel-api" class="knabbel-btn knabbel-btn-secondary">
+			<div class="knabbel-card-footer">
+				<button type="button" id="test-babbel-api" class="knabbel-btn">
 					<?php esc_html_e( 'Test API Connection', 'zw-knabbel-wp' ); ?>
 				</button>
 				<span id="api-test-result" class="knabbel-test-result" role="status"></span>
@@ -401,7 +399,7 @@ function render_ai_card( array $settings ): void {
 	?>
 	<div class="knabbel-settings-card">
 		<div class="knabbel-card-title">
-			<span class="dashicons dashicons-lightbulb card-icon"></span>
+			<span class="dashicons dashicons-lightbulb"></span>
 			<h2><?php esc_html_e( 'AI Generation', 'zw-knabbel-wp' ); ?></h2>
 		</div>
 		<div class="knabbel-card-content">
@@ -493,11 +491,11 @@ function render_defaults_card( array $settings ): void {
 	?>
 	<div class="knabbel-settings-card full-width">
 		<div class="knabbel-card-title">
-			<span class="dashicons dashicons-clock card-icon"></span>
+			<span class="dashicons dashicons-clock"></span>
 			<h2><?php esc_html_e( 'Story Defaults', 'zw-knabbel-wp' ); ?></h2>
 		</div>
-		<div class="knabbel-card-content" style="padding: 0;">
-			<table class="knabbel-form-table">
+		<div class="knabbel-card-table">
+			<table>
 				<tr>
 					<td class="label-cell"><?php esc_html_e( 'Start Date (days from now)', 'zw-knabbel-wp' ); ?></td>
 					<td>
@@ -507,7 +505,7 @@ function render_defaults_card( array $settings ): void {
 								class="knabbel-field-input"
 								value="<?php echo esc_attr( $settings['start_days_offset'] ); ?>"
 								min="0" />
-							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?></span>
+							<span><?php esc_html_e( 'Number of days from publication for start date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
 					</td>
 				</tr>
@@ -520,7 +518,7 @@ function render_defaults_card( array $settings ): void {
 								class="knabbel-field-input"
 								value="<?php echo esc_attr( $settings['end_days_offset'] ); ?>"
 								min="0" />
-							<span class="input-suffix"><?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?></span>
+							<span><?php esc_html_e( 'Number of days from publication for end date.', 'zw-knabbel-wp' ); ?></span>
 						</div>
 					</td>
 				</tr>
@@ -534,7 +532,7 @@ function render_defaults_card( array $settings ): void {
 								value="active"
 								<?php checked( $is_active ); ?> />
 							<span class="knabbel-toggle-track"></span>
-							<span class="knabbel-toggle-label"><?php esc_html_e( 'Active', 'zw-knabbel-wp' ); ?></span>
+							<span><?php esc_html_e( 'Active', 'zw-knabbel-wp' ); ?></span>
 						</label>
 					</td>
 				</tr>
@@ -543,15 +541,12 @@ function render_defaults_card( array $settings ): void {
 					<td>
 						<div class="knabbel-weekdays">
 							<?php foreach ( $weekdays as $key => $label ) : ?>
-								<?php
-								$field_name = 'weekday_' . $key;
-								$checked    = ! empty( $settings[ $field_name ] );
-								?>
-								<label class="knabbel-weekday <?php echo $checked ? 'checked' : ''; ?>">
+								<?php $field_name = 'weekday_' . $key; ?>
+								<label class="knabbel-weekday">
 									<input type="checkbox"
 										name="knabbel_settings[<?php echo esc_attr( $field_name ); ?>]"
 										value="1"
-										<?php checked( $checked ); ?> />
+										<?php checked( ! empty( $settings[ $field_name ] ) ); ?> />
 									<?php echo esc_html( $label ); ?>
 								</label>
 							<?php endforeach; ?>
@@ -597,7 +592,7 @@ function render_defaults_card( array $settings ): void {
 								value="1"
 								<?php checked( $settings[ $key ] ); ?> />
 							<span class="knabbel-toggle-track"></span>
-							<span class="knabbel-toggle-label"><?php echo esc_html( $toggle_label ); ?></span>
+							<span><?php echo esc_html( $toggle_label ); ?></span>
 						</label>
 						<p class="knabbel-field-description"><?php echo esc_html( $description ); ?></p>
 					</td>
@@ -705,16 +700,13 @@ function render_articles_overview(): void {
 	$refresh_js = "location.href=location.pathname + '?page=' + encodeURIComponent('" . esc_js( $page_slug ) . "') + '&knabbel_debug_post=' + encodeURIComponent(document.getElementById('knabbel_debug_post').value) + '#knabbel-debug-overview'";
 	?>
 	<div id="knabbel-debug-overview" class="knabbel-settings-card" style="margin-top: 24px;">
-		<div class="knabbel-card-title knabbel-articles-header">
-			<div class="header-left">
-				<span class="dashicons dashicons-clipboard card-icon"></span>
-				<h2><?php esc_html_e( 'Knabbel Story Debug Overview', 'zw-knabbel-wp' ); ?></h2>
-			</div>
-			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>" style="display:inline;">
+		<div class="knabbel-card-title">
+			<span class="dashicons dashicons-clipboard"></span>
+			<h2><?php esc_html_e( 'Knabbel Story Debug Overview', 'zw-knabbel-wp' ); ?></h2>
+			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 				<input type="hidden" name="page" value="<?php echo esc_attr( $page_slug ); ?>" />
 				<select id="knabbel_debug_post"
 					name="knabbel_debug_post"
-					class="knabbel-articles-select"
 					<?php // phpcs:ignore Generic.Files.LineLength.TooLong -- Inline JS for anchor navigation ?>
 					onchange="location.href=this.form.action + '?page=' + this.form.page.value + '&knabbel_debug_post=' + this.value + '#knabbel-debug-overview';">
 					<?php
@@ -725,8 +717,8 @@ function render_articles_overview(): void {
 				<noscript><button class="button"><?php esc_html_e( 'Show', 'zw-knabbel-wp' ); ?></button></noscript>
 			</form>
 		</div>
-		<div class="knabbel-card-content" style="padding: 0;">
-			<table class="knabbel-articles-table">
+		<div class="knabbel-card-table">
+			<table>
 				<tr>
 					<td class="label-cell"><?php esc_html_e( 'Article', 'zw-knabbel-wp' ); ?></td>
 					<td>
@@ -793,12 +785,10 @@ function render_articles_overview(): void {
 				<?php endif; ?>
 			</table>
 		</div>
-		<div class="knabbel-articles-footer">
-			<div class="footer-right">
-				<button type="button" class="knabbel-refresh" onclick="<?php echo esc_attr( $refresh_js ); ?>">
-					<?php esc_html_e( 'Refresh', 'zw-knabbel-wp' ); ?>
-				</button>
-			</div>
+		<div class="knabbel-card-footer">
+			<button type="button" class="knabbel-refresh" onclick="<?php echo esc_attr( $refresh_js ); ?>">
+				<?php esc_html_e( 'Refresh', 'zw-knabbel-wp' ); ?>
+			</button>
 		</div>
 	</div>
 	<?php

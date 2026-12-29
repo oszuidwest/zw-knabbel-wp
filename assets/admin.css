@@ -60,12 +60,6 @@
 
 .knabbel-status-list {
     margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.knabbel-status-list li {
-    margin-bottom: 6px;
 }
 
 .knabbel-status-muted {
@@ -104,7 +98,6 @@
 }
 
 .knabbel-post-status > .components-notice {
-    margin: 0;
     width: 100%;
 }
 
@@ -116,10 +109,12 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    color: #50575e;
     cursor: pointer;
 }
 
-.knabbel-toggle input[type="checkbox"] {
+.knabbel-toggle input,
+.knabbel-weekday input {
     position: absolute;
     opacity: 0;
     width: 0;
@@ -161,16 +156,10 @@
     box-shadow: 0 0 0 2px rgba(34, 113, 177, 0.3);
 }
 
-.knabbel-toggle-label {
-    font-size: 13px;
-    color: #50575e;
-}
-
 /* ==========================================================================
    Settings Page - Card-based Layout
    ========================================================================== */
 
-/* Page Header */
 .knabbel-page-header {
     display: flex;
     justify-content: space-between;
@@ -178,18 +167,15 @@
     margin-bottom: 24px;
 }
 
-.knabbel-page-header h1 {
-    font-size: 23px;
-    font-weight: 400;
-    color: #1d2327;
-    margin: 0;
-}
-
-/* Settings Grid */
-.knabbel-settings-grid {
+.knabbel-settings-grid,
+.knabbel-field-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 20px;
+}
+
+.knabbel-field-row {
+    gap: 16px;
 }
 
 .knabbel-settings-grid .full-width {
@@ -197,12 +183,12 @@
 }
 
 @media (max-width: 782px) {
-    .knabbel-settings-grid {
+    .knabbel-settings-grid,
+    .knabbel-field-row {
         grid-template-columns: 1fr;
     }
 }
 
-/* Settings Card */
 .knabbel-settings-card {
     background: #fff;
     border: 1px solid #e2e4e7;
@@ -221,17 +207,16 @@
 
 .knabbel-card-title h2 {
     font-size: 14px;
-    font-weight: 600;
-    color: #1d2327;
     margin: 0;
 }
 
-.knabbel-card-title .card-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
+.knabbel-card-title .dashicons {
     color: #787c82;
     flex-shrink: 0;
+}
+
+.knabbel-card-title form {
+    margin-inline-start: auto;
 }
 
 .knabbel-card-content {
@@ -239,7 +224,6 @@
 }
 
 .knabbel-card-description {
-    font-size: 13px;
     color: #646970;
     margin-bottom: 16px;
 }
@@ -248,17 +232,12 @@
    Settings Page - Form Fields
    ========================================================================== */
 
-.knabbel-field {
+.knabbel-field:not(:last-child) {
     margin-bottom: 16px;
-}
-
-.knabbel-field:last-child {
-    margin-bottom: 0;
 }
 
 .knabbel-field-label {
     display: block;
-    font-size: 13px;
     font-weight: 500;
     color: #1d2327;
     margin-bottom: 6px;
@@ -271,53 +250,37 @@
 
 .knabbel-field-input {
     width: 100%;
-    padding: 8px 12px;
     font-size: 13px;
     line-height: 1.5;
-    border: 1px solid #8c8f94;
-    border-radius: 4px;
-    background: #fff;
-    color: #1d2327;
     transition:
         border-color 0.15s,
         box-shadow 0.15s;
-}
-
-.knabbel-field-input:focus {
-    border-color: #2271b1;
-    box-shadow: 0 0 0 1px #2271b1;
-    outline: none;
 }
 
 .knabbel-field-input::placeholder {
     color: #a7aaad;
 }
 
+/* Core's selectors for input and select are stronger, so only the textarea has
+   its own border and focus ring. */
 textarea.knabbel-field-input {
     height: 120px;
     min-height: 120px;
-    resize: vertical;
-    font-family: inherit;
+    border-color: #8c8f94;
+    border-radius: 4px;
+    color: #1d2327;
+}
+
+textarea.knabbel-field-input:focus {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+    outline: none;
 }
 
 .knabbel-field-description {
     font-size: 12px;
     color: #646970;
     margin-top: 6px;
-    line-height: 1.5;
-}
-
-/* Field Row (side-by-side) */
-.knabbel-field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
-@media (max-width: 782px) {
-    .knabbel-field-row {
-        grid-template-columns: 1fr;
-    }
 }
 
 /* ==========================================================================
@@ -336,30 +299,28 @@ textarea.knabbel-field-input {
     justify-content: center;
     width: 44px;
     height: 36px;
-    border: 1px solid #c3c4c7;
-    border-radius: 4px;
     font-size: 12px;
     font-weight: 500;
-    color: #50575e;
     background: #fff;
-    cursor: pointer;
     transition: all 0.15s;
     user-select: none;
 }
 
-.knabbel-weekday input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
+.knabbel-weekday,
+.knabbel-refresh {
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    color: #50575e;
+    cursor: pointer;
 }
 
-.knabbel-weekday:hover {
+.knabbel-weekday:hover,
+.knabbel-refresh:hover {
     border-color: #2271b1;
     color: #2271b1;
 }
 
-.knabbel-weekday.checked {
+.knabbel-weekday:has(:checked) {
     background: #2271b1;
     border-color: #2271b1;
     color: #fff;
@@ -371,34 +332,22 @@ textarea.knabbel-field-input {
 
 .knabbel-btn {
     display: inline-flex;
-    align-items: center;
     padding: 8px 16px;
-    font-size: 13px;
     font-weight: 500;
+    border: 1px solid #2271b1;
     border-radius: 4px;
+    background: #fff;
+    color: #2271b1;
     cursor: pointer;
     transition:
         background-color 0.15s,
         border-color 0.15s,
         color 0.15s;
-    border: 1px solid;
-    text-decoration: none;
 }
 
-.knabbel-btn-secondary {
-    background: #fff;
-    border-color: #2271b1;
-    color: #2271b1;
-}
-
-.knabbel-btn-secondary:hover {
-    background: #2271b1;
-    color: #fff;
-}
-
+.knabbel-btn:hover,
 .knabbel-btn-primary {
     background: #2271b1;
-    border-color: #2271b1;
     color: #fff;
 }
 
@@ -407,14 +356,23 @@ textarea.knabbel-field-input {
     border-color: #135e96;
 }
 
-/* Test Connection */
-.knabbel-test-connection {
+.knabbel-refresh {
+    margin-left: auto;
+    padding: 6px 12px;
+    background: none;
+}
+
+.knabbel-card-footer {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 16px 20px;
+    padding: 12px 20px;
     background: #f9f9f9;
     border-top: 1px solid #f0f0f1;
+}
+
+.knabbel-card-content .knabbel-card-footer {
+    padding: 16px 20px;
     margin: 0 -20px -20px;
 }
 
@@ -422,7 +380,6 @@ textarea.knabbel-field-input {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
 }
 
 .knabbel-test-result.success {
@@ -434,122 +391,61 @@ textarea.knabbel-field-input {
 }
 
 /* ==========================================================================
-   Settings Page - Table Form Layout
+   Settings Page - Tables (core colors .error-message cells)
    ========================================================================== */
 
-.knabbel-form-table {
+.knabbel-card-table table {
     width: 100%;
     border-collapse: collapse;
 }
 
-.knabbel-form-table td,
-.knabbel-articles-table td {
+.knabbel-card-table td {
     padding: 14px 20px;
+}
+
+.knabbel-card-table tr:not(:last-child) td {
     border-bottom: 1px solid #f0f0f1;
 }
 
-.knabbel-form-table td {
-    vertical-align: middle;
-}
-
-.knabbel-form-table tr:last-child td,
-.knabbel-articles-table tr:last-child td {
-    border-bottom: none;
-}
-
-.knabbel-form-table .label-cell,
-.knabbel-articles-table .label-cell {
+.knabbel-card-table .label-cell {
     font-weight: 500;
     width: 180px;
     color: #1d2327;
 }
 
-.knabbel-form-table .input-inline {
+.knabbel-card-table .input-inline {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.knabbel-form-table .input-inline .knabbel-field-input {
-    width: 70px;
-}
-
-.knabbel-form-table .input-suffix {
     color: #646970;
 }
 
-/* ==========================================================================
-   Verzonden Artikelen - Overview Card
-   ========================================================================== */
-
-.knabbel-articles-header {
-    justify-content: space-between;
+.knabbel-card-table .knabbel-field-input {
+    width: 70px;
 }
 
-.knabbel-articles-header .header-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.knabbel-articles-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.knabbel-articles-table .article-link {
+.knabbel-card-table .article-link {
     color: #2271b1;
     text-decoration: none;
     font-weight: 500;
 }
 
-.knabbel-articles-table .article-link:hover {
+.knabbel-card-table .article-link:hover {
     color: #135e96;
     text-decoration: underline;
 }
 
-.knabbel-articles-table .post-id {
+.knabbel-card-table .post-id {
     color: #787c82;
     font-size: 12px;
     margin-left: 8px;
 }
 
-.knabbel-articles-table .error-message {
-    color: #d63638;
-}
-
-.knabbel-articles-table .mono {
+.knabbel-card-table .mono {
     font-family: Menlo, Consolas, Monaco, monospace;
     color: #50575e;
 }
 
-.knabbel-articles-table .muted {
+.knabbel-card-table .muted {
     color: #787c82;
-}
-
-.knabbel-articles-footer {
-    padding: 12px 20px;
-    background: #f9f9f9;
-    border-top: 1px solid #f0f0f1;
-    display: flex;
-    align-items: center;
-}
-
-.knabbel-articles-footer .footer-right {
-    margin-left: auto;
-}
-
-.knabbel-refresh {
-    background: none;
-    border: 1px solid #c3c4c7;
-    border-radius: 4px;
-    padding: 6px 12px;
-    font-size: 13px;
-    color: #50575e;
-    cursor: pointer;
-}
-
-.knabbel-refresh:hover {
-    border-color: #2271b1;
-    color: #2271b1;
 }
