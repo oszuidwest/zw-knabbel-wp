@@ -142,7 +142,7 @@ final class Knabbel_E2E_Suite {
 		);
 		$this->run_case(
 			'E2E-024',
-			'a save over a newer Babbel text, also one written while it saves, or a new text for a recording is refused; an outage refuses all reads and saves',
+			'a save over a newer Babbel text or a new text for a recording is refused; an outage refuses all reads and saves',
 			$this->test_radio_text_conflict( ... )
 		);
 		$this->run_case(
@@ -742,7 +742,7 @@ final class Knabbel_E2E_Suite {
 			$this->delete_in_babbel( $story_id, 'other' );
 		};
 		update_post_meta( $post_id, self::SEND_TO_BABBEL_META_KEY, 1 );
-		$this->during_request( fn() => $this->run_story( $post_id ), $between, '/stories/' . $story_id );
+		$this->run_story_with_change( $post_id, $between, '/stories/' . $story_id );
 		$this->assert_babbel_response_code( 404, 'GET', '/stories/' . $story_id );
 		$this->assert_same( $this->babbel_user_id( 'other' ), $this->latest_delete_event( $story_id )['user_id'] ?? null, 'The later delete must stay.' );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'A refused restore must queue a run that reads the new delete.' );
@@ -1132,7 +1132,7 @@ final class Knabbel_E2E_Suite {
 		update_post_meta( $post_id, KnabbelWP\SPEECH_TEXT_META, 'Een tekst die nooit uitgaat.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 		$to_draft = fn() => $this->update_post( $post_id, array( 'post_status' => 'draft' ) );
-		$this->during_request( fn() => $this->run_story( $post_id ), $to_draft, 'filter[external_id]' );
+		$this->run_story_with_change( $post_id, $to_draft, 'filter[external_id]' );
 		$this->assert_same(
 			array( array(), 0, 0 ),
 			array( KnabbelWP\get_story_state( $post_id ), $this->count_babbel_stories_by_title( $title ), $this->story_action_count( $post_id ) ),
@@ -1198,31 +1198,30 @@ final class Knabbel_E2E_Suite {
 		$post_id = $this->create_enabled_draft( $title, 'Een redacteur past dit artikel aan terwijl de spreektekst wordt gemaakt.' );
 		$this->update_post( $post_id, array( 'post_status' => 'publish' ) );
 
-		$this->during_request( fn() => $this->run_story( $post_id ), fn() => $edit( $post_id ) );
+		$this->run_story_with_change( $post_id, fn() => $edit( $post_id ) );
 		$this->assert_same( 1, $this->story_action_count( $post_id ), 'The edit during the run must queue another run.' );
 
 		return $post_id;
 	}
 
 	/**
-	 * Runs a callback and an action during its first request to a URL, by default the AI provider's.
+	 * Runs the due run of a post, with a change during its first request to a URL, by default the AI provider's.
 	 *
-	 * @param callable $callback What makes the request, such as a story run.
-	 * @param callable $during   The action to take while the request runs.
+	 * @param int      $post_id  Post ID.
+	 * @param callable $change   What happens while the request runs.
 	 * @param string   $url_part A part of the URL to wait for.
-	 * @return mixed What the callback returns.
 	 */
-	private function during_request( callable $callback, callable $during, string $url_part = 'https://api.openai.com/v1/responses' ): mixed {
-		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $during, $url_part ): false|array|WP_Error {
+	private function run_story_with_change( int $post_id, callable $change, string $url_part = 'https://api.openai.com/v1/responses' ): void {
+		$filter = static function ( false|array|WP_Error $pre, array $args, string $url ) use ( &$filter, $change, $url_part ): false|array|WP_Error {
 			if ( str_contains( $url, $url_part ) ) {
 				remove_filter( 'pre_http_request', $filter, 5 );
-				$during();
+				$change();
 			}
 			return $pre;
 		};
 		add_filter( 'pre_http_request', $filter, 5, 3 );
 		try {
-			return $callback();
+			$this->run_story( $post_id );
 		} finally {
 			remove_filter( 'pre_http_request', $filter, 5 );
 		}
@@ -1539,7 +1538,7 @@ final class Knabbel_E2E_Suite {
 			$story = $this->get_babbel_story( $story_id );
 			$this->assert_same(
 				array( 'E2E eigen velden uit Babbel', $babbel_dates['start_date'], $babbel_dates['end_date'] ),
-				array( $story['title'] ?? null, $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+				array( $story['title'] ?? null, $story['start_date'] ?? null, $story['end_date'] ?? null ),
 				'The title and dates set in Babbel must stay.'
 			);
 
@@ -2925,16 +2924,6 @@ final class Knabbel_E2E_Suite {
 	}
 
 	/**
-	 * Normalizes an API date or datetime to Y-m-d.
-	 *
-	 * @param mixed $value API value.
-	 * @return string Date portion.
-	 */
-	private function date_only( mixed $value ): string {
-		return is_string( $value ) ? substr( $value, 0, 10 ) : '';
-	}
-
-	/**
 	 * Asserts the persisted lifecycle status.
 	 *
 	 * @param int         $post_id  Post ID.
@@ -2956,7 +2945,7 @@ final class Knabbel_E2E_Suite {
 		$dates = KnabbelWP\calculate_story_dates( $base_date );
 		$this->assert_same(
 			array( $dates['start_date'], $dates['end_date'] ),
-			array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) ),
+			array( $story['start_date'] ?? null, $story['end_date'] ?? null ),
 			$message
 		);
 	}
@@ -2970,7 +2959,7 @@ final class Knabbel_E2E_Suite {
 	 * @param string                $message Failure message prefix.
 	 */
 	private function assert_story_dates_in_window( array $story, array $before, array $after, string $message ): void {
-		$actual = array( $this->date_only( $story['start_date'] ?? '' ), $this->date_only( $story['end_date'] ?? '' ) );
+		$actual = array( $story['start_date'] ?? null, $story['end_date'] ?? null );
 		$this->assert_same(
 			true,
 			in_array( $actual, array( array( $before['start_date'], $before['end_date'] ), array( $after['start_date'], $after['end_date'] ) ), true ),
