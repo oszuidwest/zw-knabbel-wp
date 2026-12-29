@@ -394,25 +394,28 @@ test.describe
             await expect(box).not.toContainText(unsaved);
         });
 
-        test('een opgenomen verhaal heeft een vaste tekst, maar breaking werkt', async ({
+        test('een verhaal dat tijdens het typen is opgenomen krijgt een vaste tekst, maar breaking werkt', async ({
             page,
+            expectedBrowserErrors,
         }) => {
-            // Suite E2E covers a real recording; here the read says the story has audio.
-            await page.route(radioPath, async (route) => {
-                if (route.request().method() !== 'GET') {
-                    return route.continue();
-                }
-                const response = await route.fetch();
-                const { story } = await response.json();
-                return route.fulfill({
-                    response,
-                    json: { story: { ...story, has_audio: true } },
-                });
-            });
+            expectedBrowserErrors.push(refusedSave);
+            // Suite E2E covers a real recording; here the save of a text runs into one.
+            await page.route(radioPath, (route) =>
+                route.request().postData()?.includes('base_text')
+                    ? route.fulfill({
+                          status: 409,
+                          json: { code: 'knabbel_radio_text_recorded' },
+                      })
+                    : route.continue(),
+            );
             const box = await openRadioNewsBox(page, postID);
+            const mine = 'Getypt terwijl de nieuwslezer opneemt.';
+            await radioTextField(box).fill(mine);
+            await box.getByRole('button', { name: 'Save text' }).click();
             await expect(box).toContainText(
                 'This story has been recorded. Change its text in Knabbel.',
             );
+            await expect(radioTextField(box)).toHaveValue(mine);
             await expect(radioTextField(box)).not.toBeEditable();
             const breaking = box.getByLabel('Breaking news');
             await breaking.click();

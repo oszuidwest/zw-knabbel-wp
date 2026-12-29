@@ -98,7 +98,12 @@
                 }
                 setFailure(null);
             } catch (err) {
-                setFailure(err);
+                // A recording made meanwhile: the recorded notice says so and offers Reload.
+                if (err.code === 'knabbel_radio_text_recorded') {
+                    setStory({ ...story, has_audio: true });
+                } else {
+                    setFailure(err);
+                }
             } finally {
                 setBusy(false);
             }
@@ -166,23 +171,18 @@
             story &&
                 el('p', null, i18n.sprintf(t.babbelStatus, storyLabel(story))),
             failureNotice,
-            story?.deleted &&
-                el(
-                    components.Notice,
-                    { status: 'info', isDismissible: false },
-                    t.deleted,
-                ),
-            recorded &&
+            (story?.deleted || recorded) &&
                 el(
                     components.Notice,
                     {
                         status: 'info',
                         isDismissible: false,
-                        actions: draft
-                            ? [{ label: t.reload, onClick: reload }]
-                            : [],
+                        actions:
+                            recorded && draft
+                                ? [{ label: t.reload, onClick: reload }]
+                                : [],
                     },
-                    t.recorded,
+                    recorded ? t.recorded : t.deleted,
                 ),
             textarea,
             live &&
