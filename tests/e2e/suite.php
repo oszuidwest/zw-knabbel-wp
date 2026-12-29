@@ -1648,10 +1648,7 @@ final class Knabbel_E2E_Suite {
 		$story = array(
 			'text'     => $edited_text,
 			'status'   => 'active',
-			'metadata' => array(
-				'wordpress_id'         => $this->published_post_id,
-				'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ),
-			),
+			'metadata' => array( 'original_speech_text' => str_replace( 'aantoonbaar door de redactie aangepaste ', '', $edited_text ) ),
 		);
 		$this->update_in_babbel( $this->published_story_id, $story );
 
@@ -1732,6 +1729,10 @@ final class Knabbel_E2E_Suite {
 			array( $replaced, get_option( 'knabbel_settings' ), get_transient( KnabbelWP\KNABBEL_SESSION_TRANSIENT ) ),
 			'The prompt bot must replace an unchanged prompt, stored as given, and keep the other settings and the Babbel session.'
 		);
+
+		require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
+		$form = array( 'speech_prompt' => str_replace( "\n", "\r\n", $put['prompt'] ) );
+		$this->assert_same( $put['prompt'], KnabbelWP\sanitize_settings( $form )['speech_prompt'], 'Saving the settings form must keep the prompt.' );
 
 		list( $code, $data ) = $request( (int) get_user_by( 'login', 'admin' )->ID, 'PUT', array( 'prompt' => 'Verouderd.' ) + $put );
 		$this->assert_same(

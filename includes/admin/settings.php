@@ -121,7 +121,8 @@ function sanitize_settings( array $input ): array {
 	}
 
 	if ( isset( $input['speech_prompt'] ) ) {
-		$sanitized['speech_prompt'] = sanitize_textarea_field( $input['speech_prompt'] );
+		// Stored as given, like the REST route does; a browser sends line ends as CRLF.
+		$sanitized['speech_prompt'] = str_replace( "\r\n", "\n", (string) $input['speech_prompt'] );
 	}
 
 	// Integer fields.
