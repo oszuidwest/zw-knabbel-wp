@@ -42,11 +42,11 @@ require_once KNABBEL_PLUGIN_DIR . 'includes/story-status.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/weekdays.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/babbel-api.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/ai-handler.php';
-require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-selection.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/few-shot-cache.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/reconcile.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/speech-prompt-rest.php';
 require_once KNABBEL_PLUGIN_DIR . 'includes/radio-text.php';
+require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
 
 // Register plugin lifecycle hooks.
 add_action( 'init', __NAMESPACE__ . '\\init' );
@@ -541,7 +541,6 @@ function admin_init(): void {
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/settings.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/metabox.php';
 	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/block-editor.php';
-	require_once KNABBEL_PLUGIN_DIR . 'includes/admin/comparison.php';
 
 	// Initialize admin functionality.
 	settings_init();
