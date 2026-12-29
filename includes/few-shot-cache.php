@@ -159,7 +159,7 @@ function build_few_shot_candidates( array $stories ): array {
 	$candidates = array();
 	$cutoff     = few_shot_cutoff_timestamp();
 
-	// Warm the post cache in one query instead of one query per get_post() call below.
+	// Warm the post cache in one query instead of one query per post below.
 	$post_ids = array_filter( array_map( static fn ( array $story ): int => (int) ( $story['metadata']['wordpress_id'] ?? 0 ), $stories ) );
 	if ( array() !== $post_ids ) {
 		_prime_post_caches( array_values( $post_ids ), false, false );
@@ -190,12 +190,7 @@ function build_few_shot_candidates( array $stories ): array {
 			continue;
 		}
 
-		$post = get_post( $wp_post_id );
-		if ( ! $post ) {
-			continue;
-		}
-
-		$input = normalize_few_shot_text( wp_strip_all_tags( $post->post_content ) );
+		$input = normalize_few_shot_text( wp_strip_all_tags( get_post_field( 'post_content', $wp_post_id, 'raw' ) ) );
 		if ( '' === $input ) {
 			continue;
 		}
